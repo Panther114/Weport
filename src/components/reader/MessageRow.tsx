@@ -13,7 +13,8 @@
  * 单条消息的 DOM 预算 ≈ 200 节点：普通文本 6 个，媒体 10 个左右，最复杂的
  * 群聊引用 + 标记 + 备注 ≈ 30 个。
  */
-import { memo } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
+import FloatingLayer from '../ui/FloatingLayer'
 import { AlertTriangle, ArrowRightLeft, Ban, Gift, Megaphone, MessageSquareQuote, Phone, Sparkles } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import type { ReaderMessage } from './readerTypes'
@@ -40,6 +41,7 @@ export interface MessageRowProps {
   message: ReaderMessage
   /** 群聊里显示发送者昵称与头像。 */
   group: boolean
+  previous?: ReaderMessage
   showDay: boolean
   showUnreadAnchor: boolean
   marked: boolean
@@ -200,6 +202,7 @@ function isCentered(message: ReaderMessage): boolean {
 export const MessageRow = memo(function MessageRow({
   message,
   group,
+  previous,
   showDay,
   showUnreadAnchor,
   marked,
@@ -220,7 +223,38 @@ export const MessageRow = memo(function MessageRow({
   actions,
 }: MessageRowProps) {
   const centered = isCentered(message)
-  const showSender = group && !message.isSend && !centered
+  const incoming = group && !message.isSend && !centered
+  const grouped = incoming && previous && !previous.isSend && !isCentered(previous) &&
+    !showDay && !showUnreadAnchor && !!message.senderUsername && previous.senderUsername === message.senderUsername &&
+    message.ts >= previous.ts && message.ts - previous.ts < 5 * 60_000
+  const showSender = incoming && !grouped
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const controls = useRef<HTMLDivElement>(null)
+  const exact = message.ts ? new Date(message.ts).toLocaleString('zh-CN', { hour12: false }) : '时间未知'
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (e: Event) => {
+      if (e.target instanceof Node && !controls.current?.contains(e.target) && !anchor.current?.contains(e.target)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpen(false)
+        anchor.current?.focus({ preventScroll: true })
+      }
+    }
+    const frame = requestAnimationFrame(() => controls.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true }))
+    document.addEventListener('pointerdown', closeOutside, true)
+    document.addEventListener('focusin', closeOutside, true)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('pointerdown', closeOutside, true)
+      document.removeEventListener('focusin', closeOutside, true)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [open])
   return (
     <div className="reader-row-wrap" data-active={active ? 'true' : undefined}>
       {showDay && (
@@ -237,6 +271,7 @@ export const MessageRow = memo(function MessageRow({
         className="reader-row"
         data-send={message.isSend ? 'true' : 'false'}
         data-centered={centered ? 'true' : undefined}
+        data-grouped={grouped || undefined}
         data-kind={message.kind}
         data-marked={marked ? 'true' : undefined}
         data-pickable={pickable ? 'true' : undefined}
@@ -250,6 +285,7 @@ export const MessageRow = memo(function MessageRow({
         onKeyDown={
           pickable
             ? (event) => {
+                if (event.target !== event.currentTarget) return
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
                   onPick(message)
@@ -280,10 +316,16 @@ export const MessageRow = memo(function MessageRow({
               actions={actions}
             />
           </div>
-          <div className="reader-meta" onClick={(event) => event.stopPropagation()}>
-            <span className="reader-time">{formatClock(message.ts)}</span>
-            {note ? <span className="reader-note" title={note}>备注：{note}</span> : null}
-            <div className="reader-actions">
+          {note && <span className="reader-note" title={note}>备注：{note}</span>}
+        </div>
+        <button type="button" ref={anchor} className="reader-time" title={exact + ' · 消息操作'}
+          aria-label={exact + ' · 消息操作'} aria-expanded={open}
+          onClick={event => { event.stopPropagation(); setOpen(value => !value) }}>
+          {marked && <span aria-label="已标记">★ </span>}{formatClock(message.ts) || '···'}
+        </button>
+        <FloatingLayer anchor={anchor} open={open} className="reader-action-layer"
+          placement={message.isSend ? 'bottom-end' : 'bottom-start'} role="group" aria-label="消息操作">
+            <div className="reader-actions" ref={controls} onClick={event => event.stopPropagation()}>
               <StarAction
                 marked={marked}
                 disabled={!annotationsReady}
@@ -291,17 +333,16 @@ export const MessageRow = memo(function MessageRow({
                 onToggle={() => onToggleMark(message)}
               />
               <CopyAction message={message} onCopy={onCopy} />
-              {!centered && actions.onReferences ? <button type="button" className="icon-btn-ghost" title="查看引用此消息的消息" aria-label="查看引用此消息的消息" onClick={() => actions.onReferences?.(message)}><MessageSquareQuote size={13} /></button> : null}
+              {!centered && actions.onReferences ? <button type="button" className="icon-btn-ghost" title="查看引用此消息的消息" aria-label="查看引用此消息的消息" onClick={() => { setOpen(false); actions.onReferences?.(message) }}><MessageSquareQuote size={13} /></button> : null}
               {!centered && (
                 <NoteAction
                   disabled={!annotationsReady}
                   note={note}
-                  onSave={(value) => onEditNote(message, value)}
+                  onSave={(value) => { onEditNote(message, value); setOpen(false) }}
                 />
               )}
             </div>
-          </div>
-        </div>
+        </FloatingLayer>
       </div>
     </div>
   )

@@ -17,9 +17,14 @@ export default function ConnectorsPanel() {
   const [message, setMessage] = useState<{ id: string; kind: 'ok' | 'error'; text: string } | null>(null)
   const [targets, setTargets] = useState<Record<string, ConnectorTarget[]>>({})
   const [allowAgentWrite, setAllowAgentWrite] = useState(true)
+  const [error, setError] = useState('')
+  const [preview, setPreview] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [recent, setRecent] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
 
   const refresh = useCallback(async () => {
+    setError('')
     try {
       const [list, agentSettings] = await Promise.all([
         window.electronAPI.connectors.list(),
@@ -27,7 +32,7 @@ export default function ConnectorsPanel() {
       ])
       setConnectors(Array.isArray(list) ? list : [])
       setAllowAgentWrite(agentSettings?.allowAgentWrite !== false)
-    } finally {
+    } catch (e) { setError(String(e)) } finally {
       setLoading(false)
     }
   }, [])
@@ -35,6 +40,10 @@ export default function ConnectorsPanel() {
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  useEffect(() => {
+    if (message) setRecent(old => [new Date().toLocaleTimeString() + ' · ' + message.id + ' · ' + (message.kind === 'ok' ? message.text : '操作失败'), ...old].slice(0, 5))
+  }, [message])
 
   const connect = async (id: string) => {
     const token = String(drafts[id] || '').trim()
@@ -53,7 +62,7 @@ export default function ConnectorsPanel() {
       setDrafts((prev) => ({ ...prev, [id]: '' }))
       setMessage({ id, kind: 'ok', text: '连接成功，令牌已验证并加密存储' })
       await refresh()
-    } finally {
+    } catch (e) { setMessage({ id, kind:'error', text:String(e) }) } finally {
       setBusy('')
     }
   }
@@ -65,7 +74,7 @@ export default function ConnectorsPanel() {
       const result = await window.electronAPI.connectors.verify(id)
       setMessage({ id, kind: result.success ? 'ok' : 'error', text: result.success ? '令牌仍然有效' : result.error || '验证失败' })
       await refresh()
-    } finally {
+    } catch (e) { setMessage({ id, kind:'error', text:String(e) }) } finally {
       setBusy('')
     }
   }
@@ -74,11 +83,12 @@ export default function ConnectorsPanel() {
     setBusy(id)
     setMessage(null)
     try {
-      await window.electronAPI.connectors.disconnect(id)
+      const result = await window.electronAPI.connectors.disconnect(id)
+      if (!result.success) throw Error(result.error || '断开失败')
       setTargets((prev) => ({ ...prev, [id]: [] }))
       setMessage({ id, kind: 'ok', text: '已断开，令牌已从本机删除' })
       await refresh()
-    } finally {
+    } catch (e) { setMessage({ id, kind:'error', text:String(e) }) } finally {
       setBusy('')
     }
   }
@@ -93,7 +103,8 @@ export default function ConnectorsPanel() {
         return
       }
       setTargets((prev) => ({ ...prev, [id]: result.data || [] }))
-    } finally {
+      setMessage({id,kind:'ok',text:'读取到 ' + (result.data?.length || 0) + ' 个目标'})
+    } catch (e) { setMessage({ id, kind:'error', text:String(e) }) } finally {
       setBusy('')
     }
   }
@@ -108,6 +119,7 @@ export default function ConnectorsPanel() {
         <span className="status-bar-note">让 Weport 把整理结果写进你在用的第三方工具</span>
       </div>
 
+      {error && <p role="alert">{error} <button className="chip" onClick={() => void refresh()}>重试</button></p>}
       {loading ? (
         <p className="hint">正在读取连接状态…</p>
       ) : (
@@ -201,6 +213,13 @@ export default function ConnectorsPanel() {
                 </ul>
               ) : null}
 
+              <details>
+                <summary>权限与操作预览</summary>
+                <p>读取目标：{descriptor.capabilities.read || descriptor.capabilities.hasTargets ? '支持' : '不支持'} · AI 创建待办：{descriptor.capabilities.write && connected && allowAgentWrite ? '允许' : '不可用'}</p>
+                {connector.lastCheck && <p>上次验证 {new Date(connector.lastCheck.at).toLocaleString()} · {connector.lastCheck.ok ? '通过' : '未通过'}</p>}
+                <label>模拟待办（仅本机预览）<input className="ui-input" value={preview} maxLength={120} placeholder="周五整理会议纪要" onChange={e => setPreview(e.target.value)} /></label>
+                <p>示例指令：在 {descriptor.name} 的默认列表创建「{preview.trim() || '周五整理会议纪要'}」。实际执行会把待办内容交给第三方，重新验证令牌不会创建待办。</p>
+              </details>
               {message?.id === connector.id ? (
                 <p className="connector-message" data-kind={message.kind}>
                   {message.kind === 'ok' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />} {message.text}
@@ -211,6 +230,7 @@ export default function ConnectorsPanel() {
         })
       )}
 
+      {!!recent.length && <details><summary>本页最近操作</summary>{recent.map((line,i) => <p key={i}>{line}</p>)}</details>}
       <div className="setting-row connector-agent-row">
         <div className="setting-label">
           <AlertCircle size={14} />
@@ -224,11 +244,14 @@ export default function ConnectorsPanel() {
         <label className="switch">
           <input
             type="checkbox"
+            disabled={saving || loading || !!error}
             checked={allowAgentWrite}
             onChange={(event) => {
               const next = event.target.checked
-              setAllowAgentWrite(next)
+              setSaving(true)
               void window.electronAPI.connectors.setAgentSettings({ allowAgentWrite: next })
+                .then(result => setAllowAgentWrite(result.allowAgentWrite))
+                .catch(e => setError('权限保存失败：' + String(e))).finally(() => setSaving(false))
             }}
           />
           <span className="track" />

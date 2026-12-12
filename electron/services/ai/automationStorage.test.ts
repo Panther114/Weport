@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
-import { loadChatIndexes, persistChatIndexes } from './automationStorage'
+import { findUnindexedChats, loadChatIndexes, persistChatIndexes } from './automationStorage'
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
@@ -79,4 +79,16 @@ describe('account-local automation history migration', () => {
     writeFileSync(join(data, 'index.json'), JSON.stringify({ chats: [{ id: '../other' }] }))
     expect(() => loadChatIndexes(data, workspace)).toThrow('Invalid stored chat ID')
   })
+})
+
+it('recovers only complete unindexed matching transcripts from the selected folder', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'weport-recover-'))
+  roots.push(dir)
+  for (const name of ['ok','known','wrong','legacy']) {
+    writeFileSync(join(dir, name + '.json'), JSON.stringify({ chatId: name === 'wrong' ? 'other' : name,
+      messages: [{ role: 'user', content: name === 'legacy' ? '这是 WeBot 定时任务的自动执行（' : 'topic' }] }))
+  }
+  writeFileSync(join(dir, 'broken.json'), '{')
+  expect(findUnindexedChats(dir, [{ id: 'known' }])).toMatchObject([{ id: 'ok', memoryEnabled: false }])
+  expect(readFileSync(join(dir,'broken.json'), 'utf8')).toBe('{')
 })

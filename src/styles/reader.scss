@@ -118,10 +118,15 @@
 }
 
 .reader-session-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
 }
 
 .reader-session-summary {
+  flex: 1;
+  min-width: 0;
   display: block;
   font-size: 11.5px;
   color: var(--text-dim);
@@ -131,10 +136,13 @@
 }
 
 .reader-session-foot {
+  max-width: 58%;
+  overflow: hidden;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -537,12 +545,15 @@
   margin-top: 2px;
 }
 
+.reader-row[data-grouped] { padding-left: 40px; }
+
 .reader-bubble-col {
+  align-items: flex-start;
   display: flex;
   flex-direction: column;
   gap: 0;
   min-width: 0;
-  max-width: min(680px, 82%);
+  max-width: min(680px, calc(100% - 104px));
 
   .reader-row[data-send='true'] & {
     align-items: flex-end;
@@ -550,7 +561,7 @@
 
   .reader-row[data-centered='true'] & {
     align-items: center;
-    max-width: 92%;
+    max-width: calc(100% - 74px);
   }
 }
 
@@ -583,18 +594,23 @@
   }
 }
 
-.reader-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 16px;
-  font-size: 10.5px;
+.reader-row .reader-time {
+  align-self: center;
+  flex: none;
+  min-height: 26px;
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-faint);
-
-  .reader-row[data-send='true'] & {
-    flex-direction: row-reverse;
-  }
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 2px 5px;
+  background: transparent;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+  &:hover, &:focus-visible, &[aria-expanded=true] { color: var(--accent); background: var(--accent-soft); }
 }
+.reader-row[data-marked=true] .reader-time { color: var(--accent); }
 
 .reader-note {
   max-width: 260px;
@@ -604,19 +620,18 @@
   color: var(--text-dim);
 }
 
-// 操作条默认隐形，悬停/聚焦时才出现：一屏几十条消息，常驻按钮会让人分不清
-// 哪一行是"当前"的那一行。
+.reader-action-layer {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--elevated);
+  box-shadow: 0 6px 22px rgb(0 0 0 / 18%);
+}
 .reader-actions {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity 0.14s ease;
-
-  .reader-row:hover &,
-  .reader-row:focus-within & {
-    opacity: 1;
-  }
+  gap: 4px;
+  padding: 5px;
+  button, input { min-height: 26px; }
 }
 
 .reader-action {

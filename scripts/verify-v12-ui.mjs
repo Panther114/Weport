@@ -267,6 +267,8 @@ try {
   let payloads = []
   for (let i = 0; i < 100 && !payloads.length; i++) {
     await page.waitForTimeout(300)
+    const failure = await page.locator('.toast[data-kind="err"]').allTextContents()
+    if (failure.length) throw Error('Poster export failed: ' + failure.join(' / '))
     payloads = await app.evaluate(() => globalThis.__weportQaExports)
   }
   if (!payloads.length) throw new Error('Poster export did not produce a PNG')

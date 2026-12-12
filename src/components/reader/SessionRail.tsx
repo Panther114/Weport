@@ -71,8 +71,7 @@ const SessionItem = memo(function SessionItem({
         </div>
         <div className="reader-session-sub">
           <span className="reader-session-summary">{session.summary || '（没有可显示的摘要）'}</span>
-        </div>
-        <div className="reader-session-foot">
+          <div className="reader-session-foot">
           <span className="reader-session-count" title="消息条数">
             {formatCount(session.messageCount)} 条
           </span>
@@ -103,6 +102,7 @@ const SessionItem = memo(function SessionItem({
             </span>
           ))}
           {badges?.tags && badges.tags.length > 2 ? <span className="reader-tag">+{badges.tags.length - 2}</span> : null}
+          </div>
         </div>
       </div>
     </button>

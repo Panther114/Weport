@@ -186,6 +186,7 @@ export function renderPosterPage(container: HTMLElement, page: PosterPage, ctx: 
     const pageEl = el('div', 'pp-page')
     pageEl.dataset.pageIndex = String(page.index)
     applyPosterRootStyle(pageEl, ctx.options)
+    if (ctx.options.pageMaxHeight <= 1920) pageEl.style.minHeight = ctx.options.pageMaxHeight + 'px'
 
     const body = el('div', 'pp-body')
     let masked = 0

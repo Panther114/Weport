@@ -50,7 +50,7 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.locator('.rail-item[data-tab="sns"]').click()
   const button = page.locator('[data-sns-anti-delete]')
-  const feedback = page.locator('.sns-anti-delete-feedback')
+  const feedback = page.locator('.toast[data-notice="sns-protection"]')
   await feedback.getByText('检查防删除状态失败', { exact: false }).waitFor()
   assert.match(await button.innerText(), /状态未知/)
   assert.equal(await button.isEnabled(), true)

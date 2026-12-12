@@ -773,7 +773,7 @@ class AnalyticsService {
             lastMessageTime: stat.lastTime || null
           }
         })
-        .sort((a, b) => b.messageCount - a.messageCount)
+        .sort((a, b) => b.messageCount - a.messageCount || a.username.localeCompare(b.username))
         .slice(0, limit)
 
       return { success: true, data: rankings }

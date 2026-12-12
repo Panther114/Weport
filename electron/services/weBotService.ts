@@ -391,11 +391,11 @@ export class WeBotService {
     const task = this.state.tasks.find((item) => item.id === taskId)
     if (!task) return { success: false, error: '任务不存在' }
     if (this.stopping || this.activeTasks.has(task.id)) return { success: false, error: '任务正在运行' }
-    await this.runTask(task, this.nowFn())
-    return { success: true }
+    const run = await this.runTask(task, this.nowFn())
+    return run?.status === 'ok' ? { success: true } : { success: false, error: run?.error || '任务未完成' }
   }
 
-  private async runTask(task: WeBotTask, scheduledAt: number, triggerMessage?: WeBotTriggerMessage): Promise<void> {
+  private async runTask(task: WeBotTask, scheduledAt: number, triggerMessage?: WeBotTriggerMessage): Promise<WeBotRun | undefined> {
     if (this.activeTasks.has(task.id)) return
     this.activeTasks.add(task.id)
     const taskSnapshot = JSON.parse(JSON.stringify(task)) as WeBotTask
@@ -448,13 +448,13 @@ export class WeBotService {
         if (digestBatch.evidence.length > digest.limits.maxMessages || digestBatch.evidence.reduce((n, row) => n + row.text.length, 0) > digest.limits.maxInputChars) throw new Error('摘要证据超出费用限制。')
         commitId = digestCommitId(task.id, digest, digestBatch)
         run.commitId = commitId
-        if ((task.digestState?.commits || []).includes(commitId)) { run.outcome = 'duplicate'; run.status = 'ok'; return }
+        if ((task.digestState?.commits || []).includes(commitId)) { run.outcome = 'duplicate'; run.status = 'ok'; return run }
         if (!digestBatch.evidence.some(row => digestRelevantEvidence(digest.template, row.text))) {
           const previous = task.digestState
           task.digestState = { cursors: digestBatch.cursors, lastSuccessAt: this.nowFn(), commits: [...(previous?.commits || []), commitId].slice(-1000) }
           run.outcome = 'no-change'; run.status = 'ok'
           try { this.persist(true) } catch (error) { task.digestState = previous; delete run.outcome; throw error }
-          return
+          return run
         }
       }
       const result = await this.dispatchFn({ task: taskSnapshot, run: { ...run }, digestBatch, triggerMessage }, controller.signal)
@@ -520,6 +520,7 @@ export class WeBotService {
         console.warn('[WeBot] 运行结束回调失败:', error)
       }
     }
+    return run
   }
 
   private appendNote(

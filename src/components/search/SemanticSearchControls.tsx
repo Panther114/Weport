@@ -1,3 +1,4 @@
+import { pushToast } from '../ui/ToastStack'
 import { useEffect, useState } from 'react'
 import { useLiveTask } from '../../hooks/useLiveTask'
 import { LIVE_TASK } from '../../utils/liveTask'
@@ -7,7 +8,8 @@ import '../v13Controls.css'
 import './semanticSearch.css'
 
 const DEFAULT_CONFIG: LocalEmbeddingConfig = { enabled: false, endpoint: 'http://127.0.0.1:5083/v1/embeddings', model: '', revision: '' }
-export default function SemanticSearchControls({ mode, onModeChange, scope, coverage, canBuild, onChanged }: {
+export default function SemanticSearchControls({ settings, onSettings, mode, onModeChange, scope, coverage, canBuild, onChanged }: {
+  settings?: boolean; onSettings?: () => void
   mode: NonNullable<QueryParams['retrieval']>
   onModeChange: (mode: NonNullable<QueryParams['retrieval']>) => void
   scope?: SearchScope; coverage?: SearchCoverage; canBuild: boolean; onChanged: () => void
@@ -19,7 +21,13 @@ export default function SemanticSearchControls({ mode, onModeChange, scope, cove
   const task = useLiveTask(LIVE_TASK.searchIndex)
   useEffect(() => {
     let alive = true
-    void window.electronAPI.search.semanticConfig().then(value => { if (alive) { setConfig(value); setSaved(value) } })
+    void window.electronAPI.search.semanticConfig().then(value => {
+      if (!alive) return
+      setConfig(value)
+      setSaved(value)
+      // On returning from Settings the preserved query may request a disabled model.
+      if (!settings && !value.enabled && mode !== 'lexical') onModeChange('lexical')
+    })
       .catch(() => { if (alive) setError('本地语义配置暂不可用') })
     return () => { alive = false }
   }, [])
@@ -27,7 +35,7 @@ export default function SemanticSearchControls({ mode, onModeChange, scope, cove
   const semantic = coverage?.semantic
   const patch = (value: Partial<LocalEmbeddingConfig>) => setConfig(previous => ({ ...previous, ...value }))
   return <div className="sp-semantic v13-controls">
-    {(saved.enabled || mode !== 'lexical') && <div className="sp-semantic-row">
+    {!settings && (saved.enabled || mode !== 'lexical') && <div className="sp-semantic-row">
       <span className="sp-semantic-label">检索方式</span>
       <div className="seg" role="group" aria-label="检索方式">
         {([['lexical', '精确匹配'], ['hybrid', '混合召回'], ['semantic', '语义召回']] as const).map(([value, label]) =>
@@ -36,8 +44,8 @@ export default function SemanticSearchControls({ mode, onModeChange, scope, cove
       </div>
       {mode !== 'lexical' ? <span className="sp-semantic-hint">本地模型 · 相似结果需要核对原文</span> : null}
     </div>}
-    <details>
-      <summary>可选本地语义索引{saved.enabled ? ' · 已启用' : ' · 默认关闭'}</summary>
+    {settings ? <>
+      <h3>本机语义模型</h3>
       <p>先启动本机嵌入模型服务，再保存配置并建立当前筛选范围的语义索引。每次最多处理 10,000 条消息、20,000 个上下文窗口；超限会披露覆盖不完整。模型文件需要另行准备。</p>
       <label className="sp-semantic-enable"><input type="checkbox" checked={config.enabled} onChange={event => patch({ enabled: event.target.checked })} />允许把当前范围的文本交给本机模型</label>
       <div className="sp-semantic-presets">
@@ -65,17 +73,22 @@ export default function SemanticSearchControls({ mode, onModeChange, scope, cove
       <button className="secondary-btn" type="button" disabled={saving || task.status === 'running' || !dirty} onClick={() => {
         setSaving(true); setError('')
         void window.electronAPI.search.saveSemanticConfig(config).then(value => {
-          setSaved(value); setConfig(value); if (!value.enabled) onModeChange('lexical'); onChanged()
+          setSaved(value); setConfig(value); pushToast('ok', '已保存语义模型配置'); if (!value.enabled) onModeChange('lexical'); onChanged()
         }).catch(() => setError('配置保存失败，请检查本机地址、模型名称和固定版本')).finally(() => setSaving(false))
       }}>保存本地配置</button>
-      <button className="secondary-btn" type="button" disabled={!canBuild || !saved.enabled || dirty || saving || task.status === 'running'} onClick={() => {
+      </div>
+    </> : <div className="sp-semantic-actions">
+      <button className="chip" onClick={onSettings}>语义模型设置</button>
+      {task.status === 'running' && <span role="status">{task.message} · {Math.round(task.progress)}%</span>}
+      {saved.enabled && <button className="secondary-btn" type="button" disabled={!canBuild || !saved.enabled || dirty || saving || task.status === 'running'} onClick={() => {
         setError('')
         void window.electronAPI.search.buildSemantic({ scope }).then(onChanged)
           .catch(() => setError('语义索引启动失败，请检查本机模型服务和当前账号索引'))
-      }}>建立当前范围语义索引</button>
-      </div>
+      }}>建立当前范围语义索引</button>}
+      </div>}
+      {settings && <>
       <p>账号、来源、模型、固定版本或前缀改变后需要重建。更窄的日期、发送者范围只使用范围内消息生成的向量；上下文中任何一条消息超出范围时，该上下文候选不会参与检索。</p>
-    </details>
+    </>}
     {error ? <p className="sp-semantic-warning" role="alert">{error}</p> : null}
     {semantic ? <p className={semantic.error || semantic.truncated ? 'sp-semantic-warning' : 'sp-semantic-hint'} role="status">
       {semantic.error ? '本地语义索引不可用，混合模式已回退精确匹配。请检查模型服务并重建当前来源索引。' :

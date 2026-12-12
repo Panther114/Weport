@@ -171,6 +171,7 @@ interface SnsPostItemProps {
   post: SnsPost
   onPreview: (src: string, isVideo?: boolean, liveVideoPath?: string, mediaIndex?: number) => void
   onDecrypt?: (mediaIndex: number, src: string, isVideo?: boolean) => void
+  onPoster?: (post: SnsPost) => void
   onDebug: (post: SnsPost) => void
   onDelete?: (postId: string, username: string) => void
   onOpenAuthorPosts?: (post: SnsPost) => void
@@ -181,12 +182,12 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
   post,
   onPreview,
   onDecrypt,
+  onPoster,
   onDebug,
   onDelete,
   onOpenAuthorPosts,
   hideAuthorMeta = false,
 }) {
-  const [mediaDeleted, setMediaDeleted] = useState(false)
   const [dbDeleted, setDbDeleted] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -214,7 +215,7 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
 
   return (
     <>
-      <div className={`sns-post-item ${mediaDeleted || dbDeleted ? 'post-deleted' : ''}`}>
+      <div className={`sns-post-item ${dbDeleted ? 'post-deleted' : ''}`}>
         {!hideAuthorMeta && (
           <div className="post-avatar-col">
             <button
@@ -252,12 +253,13 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
               </div>
             )}
             <div className="post-header-actions">
-              {(mediaDeleted || dbDeleted) && (
+              {(dbDeleted) && (
                 <span className="post-deleted-badge">
                   <Trash2 size={12} />
-                  <span>已删除</span>
+                  <span>本地记录已删除</span>
                 </span>
               )}
+              {onPoster && <button type="button" className="chip" onClick={e => { e.stopPropagation(); onPoster(post) }}>制作海报</button>}
               <button
                 className="icon-btn-ghost delete-btn"
                 onClick={(e) => {
@@ -301,7 +303,6 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                 postType={post.type}
                 onPreview={onPreview}
                 onDecrypt={onDecrypt}
-                onMediaDeleted={[1, 54].includes(post.type ?? 0) ? () => setMediaDeleted(true) : undefined}
               />
             </div>
           )}

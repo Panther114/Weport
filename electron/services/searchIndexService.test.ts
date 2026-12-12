@@ -273,6 +273,20 @@ describe('persisted index status after restart', () => {
     expect(statSync(join(corpusDir(), sidecar)).size).toBeGreaterThan(100)
   })
 
+  it('exposes a committed freshness stamp after a late arrival and on cold restart', async () => {
+    tables = [{ dbFile:'message_0.db', table:tableNameFor('wxid_alice'), rows:[row(1,'existing','wxid_alice')] }]
+    const service = createService()
+    await service.build()
+    tables[0].rows.push(row(2,'latearrival','wxid_alice'))
+    expect((await service.retrieve({text:'latearrival'})).hits).toHaveLength(0)
+    await service.build()
+    const result = await service.retrieve({text:'latearrival'})
+    expect(result.hits).toHaveLength(1)
+    expect(service.lastCommit()).toBeGreaterThan(0)
+    expect(result.coverage?.indexedAt).toBe(service.lastCommit())
+    expect(createService().lastCommit()).toBe(service.lastCommit())
+  })
+
   it('removes messages whose old content becomes empty on a reconciliation pass', async () => {
     tables = [{ dbFile: 'message_0.db', table: tableNameFor('wxid_alice'), rows: [row(1, 'before-empty', 'wxid_alice')] }]
     const service = createService()

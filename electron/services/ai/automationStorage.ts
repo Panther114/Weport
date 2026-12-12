@@ -104,3 +104,24 @@ export function loadChatIndexes<T extends StoredChat>(dataDir: string, workspace
   }
   return [...byId.values()]
 }
+
+/** Explicit repair only. Never silently re-add a transcript after an interrupted deletion. */
+export function findUnindexedChats(directory: string, known: StoredChat[]) {
+  const indexed = new Set(known.map(chat => chat.id))
+  const result: Array<{ id: string; title: string; createdAt: number; updatedAt: number; titleVersion: number; memoryEnabled: false }> = []
+  if (!existsSync(directory) || lstatSync(directory).isSymbolicLink()) return result
+  for (const file of readdirSync(directory, { withFileTypes: true })) {
+    const id = /^([\w-]+)\.json$/.exec(file.name)?.[1]
+    if (!id || indexed.has(id) || !file.isFile()) continue
+    try {
+      const path = join(directory, file.name)
+      const data = JSON.parse(readFileSync(path, 'utf8'))
+      if (data.chatId !== id || !Array.isArray(data.messages) || !data.messages.length) continue
+      const first = data.messages.find((m: {role: string}) => m.role === 'user')?.content
+      if (typeof first !== 'string' || first.includes('这是 WeBot 定时任务的自动执行（')) continue
+      const stat = lstatSync(path)
+      result.push({ id, title: '恢复 · ' + first.trim().slice(0, 24), titleVersion: 2, createdAt: stat.birthtimeMs, updatedAt: stat.mtimeMs, memoryEnabled: false })
+    } catch { /* Leave incomplete transcripts untouched. */ }
+  }
+  return result
+}

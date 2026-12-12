@@ -196,7 +196,7 @@ describe('WeBotService — 运行记录', () => {
       },
     })
     const task = service.createTask({ title: 'A', schedule: daily(8, 30) })
-    await service.runNow(task.id)
+    expect(await service.runNow(task.id)).toMatchObject({ success: false, error: expect.stringContaining('ENOTFOUND') })
 
     const [run] = service.listRuns(task.id)
     expect(run.status).toBe('error')

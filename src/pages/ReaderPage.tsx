@@ -34,7 +34,6 @@ import { identityForMessage } from '../components/reader/readerSource'
 import { ReaderImageScope } from '../components/reader/MessageBlocks'
 import { ReaderImageViewer } from '../components/reader/ReaderImageViewer'
 import { ReaderToolbar } from '../components/reader/ReaderToolbar'
-import { ReaderReplyDraft } from '../components/reader/ReaderReplyDraft'
 import { ReaderExportOptions } from '../components/reader/ReaderExportOptions'
 import { SessionRail } from '../components/reader/SessionRail'
 import { exportReaderSession, type ReaderExportOptions as ExportOptions } from '../components/reader/readerExport'
@@ -581,12 +580,6 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
   )
 
   const gapText = channelGapText(channels)
-  const draftMessages = useMemo(() => {
-    const keys = new Set(picked)
-    return messages.filter((message) => keys.has(message.key))
-  }, [messages, picked])
-  // A changed source/selection gets a fresh consent and cannot display an old response.
-  const draftScopeKey = JSON.stringify([accountId, selectedId, timeWindow, loadingWindow, draftMessages])
 
   return (
     <ReaderImageScope.Provider value={accountId}>
@@ -645,14 +638,6 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
         />
 
         {selected && exportOptionsOpen && <ReaderExportOptions key={selected.id} busy={exportState.busy} onExport={runExport} onClose={() => setExportOptionsOpen(false)} />}
-
-        {selected && !channelMissing && <ReaderReplyDraft
-          key={draftScopeKey}
-          accountId={accountId}
-          sessionId={selected.id}
-          messages={draftMessages}
-          disabled={loadingWindow || Boolean(messagesError)}
-        />}
 
         {!selected && (
           <div className="reader-empty">
@@ -721,6 +706,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
                 return (
                   <MessageRow
                     message={message}
+                    previous={index > 0 ? messages[index - 1] : undefined}
                     group={selected.kind === 'group'}
                     showDay={dayFlags[index] === true}
                     showUnreadAnchor={unreadKey === message.key}

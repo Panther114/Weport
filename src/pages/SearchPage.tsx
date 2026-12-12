@@ -46,6 +46,7 @@ import '../styles/search.scss'
 export interface SearchPageProps {
   accountId?: string
   /** 打开命中位置；查询词用于阅读器高亮。 */
+  onSettings?: () => void
   onOpen?: (hit: SearchHit, query?: string) => void
   /** 精确读取并把命中消息送入海报工作室。 */
   onCreatePoster?: (request: ReaderPosterRequest) => void
@@ -70,7 +71,7 @@ function readStoredSort(): SortOrder {
   }
 }
 
-export default function SearchPage({ accountId = '', onOpen, onCreatePoster, initialQuery }: SearchPageProps) {
+export default function SearchPage({ accountId = '', onSettings, onOpen, onCreatePoster, initialQuery }: SearchPageProps) {
   // ---- 输入与条件 ----------------------------------------------------------
   /**
    * 初始查询串。
@@ -537,7 +538,7 @@ export default function SearchPage({ accountId = '', onOpen, onCreatePoster, ini
         />
 
         <IndexStatusBar index={index} indexLoading={indexLoading} indexError={indexError} onRefresh={refreshIndex} />
-        <SemanticSearchControls mode={params.retrieval || 'lexical'} coverage={searchState.coverage}
+        <SemanticSearchControls onSettings={onSettings} mode={params.retrieval || 'lexical'} coverage={searchState.coverage}
           scope={buildEngineQuery(engineParams)?.scope} canBuild={indexReady && !tagScopePending && !tagScopeEmpty}
           onModeChange={retrieval => {
             const next = { ...params, retrieval }

@@ -87,7 +87,7 @@ import { weCloneService } from './services/weCloneService'
 import { TASK_KEY, taskStatusService } from './services/taskStatusService'
 import { AnnotationsService } from './services/annotationsService'
 import { SearchIndexService, createExportContextDecoder } from './services/searchIndexService'
-import { registerSearchRetrieval } from './services/searchRetrieval'
+import { registerSearchRetrieval, registerIndexSync } from './services/searchRetrieval'
 import { runWithAbortSignal } from './services/ai/abortRun'
 import { connectorsService } from './services/connectors/connectorsService'
 import { registerCliCommands } from './services/cliCommands'
@@ -1259,6 +1259,18 @@ function createWindow(autoShow: boolean): BrowserWindow {
     restoreDiscardedMainWindow()
   })
 
+  // 渲染进程意外退出（OOM / GPU 驱动 / 被系统杀）：可见窗口就地重载页面；
+  // 隐藏窗口直接销毁，下次托盘点击 / 二次启动由 showMainWindow() 重建。
+  win.webContents.on('render-process-gone', (_event, details) => {
+    discardDiag(`renderer gone reason=${details.reason} exit=${details.exitCode} visible=${win.isDestroyed() ? 'n/a' : win.isVisible()}`)
+    if (details.reason === 'clean-exit' || isAppQuitting || win.isDestroyed() || win !== mainWindow) return
+    if (win.isVisible()) {
+      try { loadMainWindowPage(win) } catch { /* noop */ }
+    } else {
+      destroyMainWindowForRecovery()
+    }
+  })
+
   win.on('closed', () => {
     mainWindow = null
     mainWindowReady = false
@@ -1430,6 +1442,29 @@ function restoreDiscardedMainWindow(): void {
   })
 }
 
+/**
+ * 销毁主窗口以便重建（复用回收路径的 reclaim 标记，避免 `closed` 里
+ * "零窗口即退出"的兜底把托盘常驻进程顺手杀掉）。
+ */
+function destroyMainWindowForRecovery(): void {
+  const win = mainWindow
+  if (!win || win.isDestroyed()) {
+    mainWindow = null
+    return
+  }
+  try {
+    mainWindowReclaimInProgress = true
+    mainWindowDiscarded = false
+    mainWindow = null
+    mainWindowReady = false
+    win.destroy()
+  } catch (e) {
+    discardDiag(`recovery destroy failed: ${String(e)}`)
+  } finally {
+    mainWindowReclaimInProgress = false
+  }
+}
+
 /** 隐藏到托盘：必须同时移除任务栏按钮，否则关闭后窗口仍留在任务栏 */
 function hideMainWindowToTray() {
   if (!mainWindow || mainWindow.isDestroyed()) return
@@ -1442,6 +1477,12 @@ function hideMainWindowToTray() {
 }
 
 function showMainWindow() {
+  // 渲染进程已崩溃/被杀的主窗口不能直接 show：那只会得到一个没有页面的窗口，
+  // 隐藏态下更是"启动毫无反应"。先整窗销毁，再走下面的重建分支。
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.isCrashed()) {
+    discardDiag('show: renderer crashed, recreating window')
+    destroyMainWindowForRecovery()
+  }
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = createWindow(true)
     // 静默启动跳过的主窗口按需创建后，补跑延迟的联系人预热
@@ -3807,6 +3848,20 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
     weportAiService.updateSetup(patch || {})
     return { success: true }
   })
+  ipcMain.handle('ai:restoreMissing', () => weportAiService.restoreMissingChats())
+  ipcMain.handle('ai:exportChat', async (_event, id: string) => {
+    const data = weportAiService.getChat(String(id))
+    if (!data) throw Error('对话不存在')
+    const target = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: 'WeportAI-' + data.chat.createdAt + '.md',
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    })
+    if (!target.filePath || target.canceled) return false
+    const turns = data.messages.filter(m => (m.role === 'assistant' || m.role === 'user') && m.content)
+      .map(m => '## ' + (m.role === 'user' ? '我' : 'WeportAI') + ' · ' + new Date(m.createdAt).toLocaleString() + '\n\n' + m.content)
+    await writeFileAsync(target.filePath, ['# ' + data.chat.title, ...turns, ''].join('\n\n'), 'utf8')
+    return true
+  })
   ipcMain.handle('ai:listChats', () => ({ chats: weportAiService.listChats() }))
   ipcMain.handle('ai:createChat', (_e, title?: string, options?: { memoryEnabled?: boolean }) => ({ chat: weportAiService.createChat(title, undefined, options) }))
   ipcMain.handle('ai:renameChat', (_e, chatId: string, title: string) => ({
@@ -3899,6 +3954,17 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
   ipcMain.handle('webot:getTranscript', (_e, id: string) => weportAiService.getAutomationChat(String(id || '')))
   ipcMain.handle('webot:listRuns', (_e, taskId?: string) => ensureWeBotService().listRuns(taskId ? String(taskId) : undefined, 500))
   ipcMain.handle('webot:listNotes', (_e, options?: any) => ensureWeBotService().listNotes(options || {}))
+  ipcMain.handle('webot:exportNote', async (_event, id: string) => {
+    const note = ensureWeBotService().getNote(String(id))
+    if (!note) throw Error('笔记已不存在')
+    const target = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: 'WeBot-' + note.createdAt + '.md',
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    })
+    if (target.canceled || !target.filePath) return false
+    await writeFileAsync(target.filePath, ['# ' + note.title, note.taskTitle + ' · ' + new Date(note.createdAt).toLocaleString(), note.summary, ''].join('\n\n'), 'utf8')
+    return true
+  })
   ipcMain.handle('webot:getNote', (_e, id: string) => ensureWeBotService().getNote(String(id || '')))
   ipcMain.handle('webot:updateNote', (_e, id: string, patch: any) => ensureWeBotService().updateNote(String(id || ''), patch || {}))
   ipcMain.handle('webot:deleteNote', (_e, id: string) => ensureWeBotService().deleteNote(String(id || '')))
@@ -3994,8 +4060,8 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
   // （还没生成过克隆、模型 key 不可用）需要具体的下一步指引。
   ipcMain.handle(
     'weclone:chat',
-    (_e, cloneId: string, message: string, history?: Array<{ role: string; content: string }>, readerGuard?: { accountId: string; sessionId: string }) =>
-      weCloneService.chatWithClone({ cloneId: String(cloneId || ''), message: String(message || ''), history, readerGuard })
+    (_e, cloneId: string, message: string, history?: Array<{ role: string; content: string }>) =>
+      weCloneService.chatWithClone({ cloneId: String(cloneId || ''), message: String(message || ''), history })
   )
   ipcMain.handle('weclone:cancel', () => {
     wecloneControllers.get('generate')?.abort()
@@ -4049,7 +4115,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       error: String(error?.message || error), message: build.cancelled ? '语义索引构建已取消' : '语义索引构建失败' })).finally(() => { semanticBuild = null })
     return { taskId: build.taskId }
   })
-  ipcMain.handle('search:buildIndex', (_event, payload?: { force?: boolean; wxid?: string }) => {
+  const startSearchIndex = (payload?: { force?: boolean; wxid?: string }) => {
     const service = getSearchIndexService()
     if (semanticBuild) return { taskId: semanticBuild.taskId }
     // 重复点击不产生第二个构建：返回同一个 taskId，界面继续跟原来那条进度
@@ -4073,7 +4139,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       mainWindow?.webContents.send('search:indexProgress', { taskId, ...progress })
     }
     taskStatusService.begin(TASK_KEY.searchIndex, '准备建立索引…', 'scan')
-    void service
+    const completion = service
       .build({
         force: payload?.force === true,
         wxid: payload?.wxid,
@@ -4083,7 +4149,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       .then((result) => {
         if (result.cancelled) {
           taskStatusService.end(TASK_KEY.searchIndex, 'aborted', { message: '索引构建已取消' })
-          return
+          return false
         }
         taskStatusService.end(TASK_KEY.searchIndex, 'done', {
           message: `索引完成：${result.docs} 条消息（新增 ${result.indexed}）`,
@@ -4097,13 +4163,30 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
             truncated: result.truncated,
           },
         })
+        return !result.truncated && !result.damagedShards.length && service.status().reconciled === true
       })
       .catch((error) => {
         const message = String((error as Error)?.message || error)
         console.error('[search-index] 构建失败:', message)
         taskStatusService.end(TASK_KEY.searchIndex, 'failed', { error: message, message: '索引构建失败' })
+        return false
       })
-    return { taskId }
+    return { taskId, completion }
+  }
+  ipcMain.handle('search:buildIndex', (_event, payload?: { force?: boolean; wxid?: string }) => ({
+    taskId: startSearchIndex(payload).taskId,
+  }))
+  registerIndexSync(async () => {
+    if (!configService) throw Error('Configuration unavailable')
+    if (chatService.isReadOnlySnapshot()) throw Error('Historical snapshot cannot sync live data')
+    const wxid = String(configService.get('myWxid') || '')
+    const connection = await chatService.connect()
+    if (!connection.success || connection.readOnlySnapshot || !wxid || wxid !== configService.get('myWxid')) {
+      throw Error('A stable live account connection is required to refresh the index')
+    }
+    const build = startSearchIndex({wxid})
+    if (!('completion' in build)) throw Error('Index busy. Retry after the active task finishes.')
+    if (!await build.completion || chatService.isReadOnlySnapshot()) throw Error('Index refresh incomplete')
   })
   /**
    * 取消索引构建（**契约之外的扩展通道**）。
@@ -4506,6 +4589,8 @@ function installScreenshotDemoHandlers() {
   override('ai:activateProfile', () => ({ success: true }))
   override('ai:deleteProfile', () => ({ success: true }))
   override('ai:testProfile', () => ({ success: true, models: ['deepseek-v4-flash', 'deepseek-v4-pro'] }))
+  override('ai:restoreMissing', () => 0)
+  override('ai:exportChat', () => false)
   override('ai:listChats', () => ({ chats: [demoAiChatData().chat] }))
   override('ai:createChat', () => ({ chat: demoAiChatData().chat }))
   override('ai:getChat', () => demoAiChatData())
@@ -5540,7 +5625,7 @@ async function runV09DumpMode() {
   log(`anaTab = ${JSON.stringify(anaTab)}`)
   if (!anaTab?.ok) { results.fail = 'analytics tab missing'; log('FAIL: 未找到分析页签'); app.exit(1); return }
   await dumpDom('hub', {
-    bigCards: '.analytics-big-card',
+    bigCards: '.analytics-tab',
     bigTitles: '.analytics-big-title',
     bigIcons: '.analytics-big-icon',
   })
@@ -5548,7 +5633,7 @@ async function runV09DumpMode() {
   if ((hubDom.bigCards?.count ?? 0) < 4) { results.fail = 'hub cards missing'; log('FAIL: 分析入口未展示四个报告入口'); app.exit(1); return }
 
   // 3) 全局分析
-  await wc.executeJavaScript(`(() => { const b = document.querySelector('.analytics-big-card'); b?.click(); return !!b; })()`)
+  await wc.executeJavaScript(`(() => { const b = document.querySelector('.analytics-tab'); b?.click(); return !!b; })()`)
   await sleep(2600)
   await dumpDom('global', {
     statCards: '.stat-card',
@@ -5592,8 +5677,8 @@ const globalDom = results.global as Record<string, any>
 
   // 4) 年度报告
   await wc.executeJavaScript(`(() => { const b = document.querySelector('.analytics-page .v09-actions .chip'); b?.click(); return !!b; })()`)
-  await waitForSelector('.analytics-big-card')
-  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[2]?.click(); return cards.length; })()`)
+  await waitForSelector('.analytics-tab')
+  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[2]?.click(); return cards.length; })()`)
   await waitForSelector('.annual-year-row .chip')
   await dumpDom('annualYears', { yearChips: '.annual-year-row .chip' })
   const annualYearsDom = results.annualYears as Record<string, any>
@@ -5625,7 +5710,7 @@ const globalDom = results.global as Record<string, any>
   // 5) 关闭年度报告 → 返回选择 → 群聊分析
   await wc.executeJavaScript(`(() => { const b = Array.from(document.querySelectorAll('.annual-actions .icon-btn-ghost')); b[0]?.click(); return b.length; })()`)
   await sleep(1000)
-  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[3]?.click(); return cards.length; })()`)
+  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[3]?.click(); return cards.length; })()`)
   await waitForSelector('.dual-report-friend')
   await dumpDom('dualReport', {
     friendRows: '.dual-report-friend',
@@ -5637,7 +5722,7 @@ const globalDom = results.global as Record<string, any>
   if (!dualOk) { results.fail = 'dual report assertions failed'; log('FAIL: 双人报告入口断言失败'); app.exit(1); return }
   await wc.executeJavaScript(`(() => { const b = document.querySelector('.dual-report-page .annual-actions .chip'); b?.click(); return !!b; })()`)
   await sleep(1000)
-  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[1]?.click(); return cards.length; })()`)
+  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[1]?.click(); return cards.length; })()`)
   await sleep(2200)
   await dumpDom('groupList', { groups: '.group-item', groupNames: '.group-item-name' })
   const groupListDom = results.groupList as Record<string, any>
@@ -5797,7 +5882,7 @@ const groupDetailDom = results.groupDetail as Record<string, any>
       return !!back;
     })()`)
     await sleep(900)
-    const cardClick = await wc.executeJavaScript(`(() => { const c = document.querySelector('.analytics-big-card'); c?.click(); return !!c; })()`)
+    const cardClick = await wc.executeJavaScript(`(() => { const c = document.querySelector('.analytics-tab'); c?.click(); return !!c; })()`)
     await sleep(2000)
     const global = await wc.executeJavaScript(`
       (() => {
@@ -6192,6 +6277,14 @@ async function runScreenshotMode() {
   }
 
   const clickTab = async (label: string): Promise<boolean> => {
+    if (label === 'WeBot 笔记') {
+      await clickTab('WeBot')
+      for (let i = 0; i < 50; i++) {
+        if (await mainWindow?.webContents.executeJavaScript("(() => { const b = document.querySelector('[data-webot-notes]'); b?.click(); return !!b })()", true)) return true
+        await sleep(100)
+      }
+      return false
+    }
     if (label === '诊断') {
       await clickTab('设置')
       await sleep(100)
@@ -6947,7 +7040,7 @@ async function runScreenshotMode() {
     log(`[screenshot] sns state = ${JSON.stringify(state)}`)
   })
   // 7.2) 分析入口（两个大卡片并排）
-  await captureV09('analytics-hub', 'analytics-hub.png', ['.analytics-big-card'], async () => {
+  await captureV09('analytics-hub', 'analytics-hub.png', ['.analytics-tab'], async () => {
     await clickTab('分析')
     await sleep(400)
     await mainWindow!.webContents.executeJavaScript(
@@ -6958,7 +7051,7 @@ async function runScreenshotMode() {
   // 7.3) 全局分析（统计卡片 + 图表）
   await captureV09('global', 'analytics-global.png', ['.analytics-global .analytics-summary-strip'], async () => {
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const c = document.querySelector('.analytics-big-card'); c?.click(); return !!c; })()`,
+      `(() => { const c = document.querySelector('.analytics-tab'); c?.click(); return !!c; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -6969,9 +7062,9 @@ async function runScreenshotMode() {
       `(() => { const back = document.querySelector('.analytics-page .v09-actions .chip'); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[2]?.click(); return !!cards[2]; })()`,
+      `(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[2]?.click(); return !!cards[2]; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -6990,14 +7083,14 @@ async function runScreenshotMode() {
       true,
     ).catch(() => false)
     await sleep(500)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
       `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择')); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[1]?.click(); return !!cards[1]; })()`,
+      `(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[1]?.click(); return !!cards[1]; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -7019,9 +7112,9 @@ async function runScreenshotMode() {
       true,
     ).catch(() => false)
     await sleep(500)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[3]?.click(); return !!cards[3]; })()`,
+      `(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[3]?.click(); return !!cards[3]; })()`,
       true,
     ).catch(() => false)
     await sleep(700)
@@ -7236,22 +7329,14 @@ async function runScreenshotMode() {
   // WeClone（人格克隆）：进入时停在 hub（入口选择），因此断言 hub 的节点。
   // 注意 .weclone-server-chip 只在 manage 段渲染，用它会在 hub 上误判为
   // "did not render" —— 断言必须对应当前实际渲染的那一段。
-  await captureV09('weclone', 'weclone.png', ['.weclone-hub', '.analytics-hub-cards'], async () => {
+  await captureV09('weclone', 'weclone.png', ['.weclone-grid', '.weclone-empty-cta'], async () => {
     await clickTab('WeClone')
   })
 
   // WeClone 的 manage / create 两段此前从未被渲染过（hub 是唯一有截图的界面），
   // 各自补一张：没有截图的界面就等于没有验证过。
   await captureV09('weclone-manage', 'weclone-manage.png', ['.weclone-grid', '.weclone-empty-cta'], async () => {
-    await mainWindow!.webContents.executeJavaScript(
-      `(() => {
-         const b = Array.from(document.querySelectorAll('.analytics-big-card')).find((x) => x.textContent.includes('管理 WeClone'));
-         b?.click();
-         return !!b;
-       })()`,
-      true,
-    ).catch(() => false)
-    await sleep(600)
+    await sleep(300)
   })
 
   await captureV09('weclone-create', 'weclone-create.png', ['.weclone-generate-main'], async () => {
@@ -7266,7 +7351,7 @@ async function runScreenshotMode() {
     await sleep(400)
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.analytics-big-card')).find((x) => x.textContent.includes('新建 WeClone'));
+         const b = Array.from(document.querySelectorAll('.weclone-new')).find((x) => x.textContent.includes('新建 WeClone'));
          b?.click();
          return !!b;
        })()`,
@@ -8748,13 +8833,18 @@ function startApp() {
     // 手动双击启动 Weport，新实例的 argv 没有 --background —— 此时必须
     // 把后台窗口带出来，否则用户的启动看起来毫无反应。
     const newInstanceIsBackground = Array.isArray(argv) && argv.includes('--background')
+    discardDiag(`second-instance background=${newInstanceIsBackground} window=${mainWindow ? (mainWindow.isDestroyed() ? 'destroyed' : `visible=${mainWindow.isVisible()} crashed=${mainWindow.webContents.isCrashed()}`) : 'none'}`)
     if (startHidden && newInstanceIsBackground) {
       if (process.env.WEPORT_PROBE_OFFSCREEN !== '1' && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
         mainWindow.focus()
       }
       return
     }
-    showMainWindow()
+    try {
+      showMainWindow()
+    } catch (e) {
+      discardDiag(`second-instance show failed: ${String((e as Error)?.stack || e)}`)
+    }
   })
 
   // 任务栏图标/分组标识（不设置时任务栏可能显示默认图标）

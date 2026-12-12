@@ -58,3 +58,7 @@
   .archive-page .archive-session-picker { grid-row: auto; }
   .archive-create-grid { row-gap: 12px; }
 }
+
+.archive-estimate { border-left:3px solid var(--accent);padding:8px 12px;line-height:1.6;font-size:12px; }
+.archive-page .archive-section-heading { flex-wrap:wrap; }
+.archive-section-heading .ui-input { max-width:270px; }

@@ -1,3 +1,7 @@
+import { Activity } from 'react'
+import SemanticSearchControls from './components/search/SemanticSearchControls'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import ToastStack, { pushToast } from './components/ui/ToastStack'
 import NotificationCaptureSetting from './components/settings/NotificationCaptureSetting'
 import { exportDateRange } from './utils/exportDateRange'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -192,8 +196,6 @@ type WriteLayout = 'A' | 'B' | 'C'
 type NotificationPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'top-center'
 type FilterMode = 'all' | 'whitelist' | 'blacklist' | 'mentions'
 type SessionType = 'all' | 'private' | 'group' | 'official' | 'other'
-type ToastKind = 'ok' | 'err' | 'info'
-type Toast = { id: number; kind: ToastKind; title: string; body?: string; leaving?: boolean }
 
 type Account = {
   wxid: string
@@ -236,7 +238,6 @@ type AntiRevokeSession = {
 type AntiRevokeStatus = 'installed' | 'uninstalled' | 'unknown'
 
 const DEFAULT_DB_HINT = String.raw`C:\Users\<you>\Documents\xwechat_files`
-let toastSeq = 1
 
 const FORMATS: Array<{ value: Format; label: string; desc: string }> = [
   { value: 'txt', label: 'TXT', desc: '纯文本' },
@@ -351,7 +352,9 @@ const EXPORT_DEFAULTS = {
  */
 const NAV_GROUPS: Array<{ id: string; label: string }> = [
   { id: 'wechat', label: '微信' },
+  { id: 'data', label: '数据' },
   { id: 'intelligence', label: '智能' },
+  { id: 'tools', label: '工具' },
 ]
 
 const TABS: Array<{
@@ -363,17 +366,17 @@ const TABS: Array<{
   hint: string
 }> = [
   { id: 'connect', label: '连接微信', icon: PlugZap, group: 'wechat', hint: '数据目录、账号与解密密钥' },
-  { id: 'export', label: '导出数据', icon: Download, group: 'wechat', hint: '选择会话与格式，导出到本地' },
-  { id: 'archive', label: '归档库', icon: Archive, group: 'wechat', hint: '创建、验证与离线阅读可迁移归档' },
+  { id: 'export', label: '导出数据', icon: Download, group: 'data', hint: '选择会话与格式，导出到本地' },
+  { id: 'archive', label: '归档库', icon: Archive, group: 'data', hint: '创建、验证与离线阅读可迁移归档' },
   { id: 'reader', label: '聊天阅读', icon: ReaderIcon, group: 'wechat', hint: '在应用里直接翻阅本地聊天记录（只读）' },
   { id: 'sns', label: '朋友圈', icon: Images, group: 'wechat', hint: '浏览与导出朋友圈动态' },
-  { id: 'poster', label: '海报', icon: PosterIcon, group: 'wechat', hint: '把一段对话或动态做成可分享的图片' },
-  { id: 'analytics', label: '分析', icon: LineChart, group: 'wechat', hint: '全局与群聊统计图表' },
-  { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'wechat', hint: '防撤回触发与已撤回消息' },
-  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'wechat', hint: '弹窗外观、玻璃样式与接收范围' },
+  { id: 'poster', label: '海报', icon: PosterIcon, group: 'data', hint: '把一段对话或动态做成可分享的图片' },
+  { id: 'analytics', label: '分析', icon: LineChart, group: 'data', hint: '全局与群聊统计图表' },
+  { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'tools', hint: '防撤回触发与已撤回消息' },
+  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'tools', hint: '弹窗外观、玻璃样式与接收范围' },
   { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '本地聊天记录分析助手' },
   { id: 'webot', label: 'WeBot', icon: CalendarClock, group: 'intelligence', hint: '按时间或新消息触发的分析任务' },
-  { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'intelligence', hint: '任务留下的结论与记录' },
+  { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'webot-internal', hint: '任务留下的结论与记录' },
   { id: 'weclone', label: 'WeClone', icon: Fingerprint, group: 'intelligence', hint: '从聊天记录构建可对话的人格副本' },
   { id: 'search', label: '搜索', icon: SearchIcon, group: 'wechat', hint: '跨会话搜索消息、标签与收藏' },
   { id: 'settings', label: '设置', icon: SettingsIcon, group: 'system', hint: '启动、外观、AI 服务、数据与接口' },
@@ -404,6 +407,7 @@ function StatusChip({ ok, label }: { ok: boolean; label: string }) {
 
 export default function App() {
   const [version, setVersion] = useState('')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('weport.railCollapsed') === 'true')
   const [tab, setTab] = useState<Tab>('connect')
   const [dbPath, setDbPath] = useState('')
   const [exportPath, setExportPath] = useState('')
@@ -412,6 +416,9 @@ export default function App() {
   const [selectedWxid, setSelectedWxid] = useState('')
   const [weBotChatRequest, setWeBotChatRequest] = useState<{ account: string; id: string }>()
   const [decryptKey, setDecryptKey] = useState('')
+  const [fromSearch, setFromSearch] = useState(false)
+  useEffect(() => { setFromSearch(false) }, [selectedWxid])
+  useEffect(() => { if (!['reader','settings','search'].includes(tab)) setFromSearch(false) }, [tab])
   const [readerOpenRequest, setReaderOpenRequest] = useState<ReaderOpenRequest>()
   useEffect(() => {
     let disposed = false
@@ -426,7 +433,8 @@ export default function App() {
     window.addEventListener('weport:verified-evidence', openEvidence)
     return () => { disposed = true; window.removeEventListener('weport:verified-evidence', openEvidence) }
   }, [selectedWxid])
-  const [posterSource, setPosterSource] = useState<ReaderPosterRequest>()
+  const [posterSource, setPosterSource] = useState<ReaderPosterRequest | { moment: import('./types/sns').SnsPost }>()
+  useEffect(() => { if (tab !== 'poster') setPosterSource(undefined) }, [tab, selectedWxid])
   const [showKey, setShowKey] = useState(false)
   const [keyStatus, setKeyStatus] = useState('')
   const [keyHookReady, setKeyHookReady] = useState(false)
@@ -448,6 +456,11 @@ export default function App() {
   const exportRunning = useLiveTaskPhase(LIVE_TASK.export).startsWith('running:')
   const exportBusy = busy || exportRunning
   /** v1.2 §10.2 ②：上一次导出的自检摘要（`ok === false` 时页面上要看得见，不能只在 toast 里一闪）。 */
+  const [checkingExport, setCheckingExport] = useState(false)
+  const [outcome, setOutcome] = useState<{ dir:string; format:Format; completed:number; skipped:number; failed:number; retry:string[]; note:string }>()
+  useEffect(() => { setOutcome(undefined); setExportIntegrity(null) }, [selectedWxid, exportPath])
+  const [readVerified, setReadVerified] = useState(false)
+  useEffect(() => { setReadVerified(false) }, [dbPath, decryptKey, selectedWxid])
   const [exportIntegrity, setExportIntegrity] = useState<ExportIntegritySummary | null>(null)
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [notificationPosition, setNotificationPosition] = useState<NotificationPosition>('top-right')
@@ -494,7 +507,8 @@ export default function App() {
   // 设置页在 v1.0 改成「左侧分类 + 右侧内容」：之前是六块等权重的面板竖着
   // 排成一条长滚动，想改一项得先滚过另外五项。默认落在「常规」。
   const settingsPaneRef = useRef<HTMLDivElement>(null)
-  const [settingsSection, setSettingsSection] = useState<'general' | 'appearance' | 'ai' | 'assign' | 'connectors' | 'data' | 'connect' | 'privacy' | 'diagnostics' | 'report' | 'about'>('general')
+  const [settingsFilter, setSettingsFilter] = useState('')
+  const [settingsSection, setSettingsSection] = useState<'general' | 'appearance' | 'ai' | 'assign' | 'connectors' | 'data' | 'connect' | 'privacy' | 'diagnostics' | 'report' | 'semantic' | 'about'>('general')
   const [storageSettingsOpen, setStorageSettingsOpen] = useState(false)
   const [mcpStatus, setMcpStatus] = useState<{ running: boolean; port: number; host: string; tokenConfigured: boolean } | null>(null)
   const [mcpCopied, setMcpCopied] = useState(false)
@@ -514,13 +528,16 @@ export default function App() {
   // 自定义强调色的输入框草稿：允许用户先打出半截十六进制。
   const [customAccentDraft, setCustomAccentDraft] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const toastTimers = useRef<Map<number, number>>(new Map())
   const [antiRevokeSessions, setAntiRevokeSessions] = useState<AntiRevokeSession[]>([])
   const [antiRevokeInstalled, setAntiRevokeInstalled] = useState<Record<string, AntiRevokeStatus>>({})
   const [antiRevokeStatusError, setAntiRevokeStatusError] = useState('')
   const [antiRevokeBusy, setAntiRevokeBusy] = useState(false)
   const [antiRevokeNewGroupsEnabled, setAntiRevokeNewGroupsEnabled] = useState(false)
+  const [antiChecked, setAntiChecked] = useState(0)
+  const [antiPreview, setAntiPreview] = useState<{ install:boolean; ids:string[] }>()
+  useEffect(() => {
+    setAntiChecked(0); setAntiPreview(undefined); setAntiRevokeSessions([]); setAntiRevokeInstalled({})
+  }, [selectedWxid])
   const [antiRevokeQuery, setAntiRevokeQuery] = useState('')
   const [antiRevokeFilter, setAntiRevokeFilter] = useState<'all' | 'installed' | 'pending' | 'unknown'>('all')
   // v1.2 §7：渐进渲染的行数（会话可到几百个，一次全挂载 = 一个 ~60ms 长任务）
@@ -529,7 +546,7 @@ export default function App() {
     setAntiRevokeLimit(60)
   }, [antiRevokeQuery, antiRevokeFilter])
   const [notifyListening, setNotifyListening] = useState(false)
-  const [analyticsSection, setAnalyticsSection] = useState<AnalyticsSection>('hub')
+  const [analyticsSection, setAnalyticsSection] = useState<AnalyticsSection>('global')
   const appearance = useAppearance()
   const backgroundVideoRef = useRef<HTMLVideoElement | null>(null)
 
@@ -597,11 +614,16 @@ export default function App() {
   /** 「设置 → AI 服务」内联的提供商编辑器数据源（provider 配置只在这里可改）。 */
   const [aiSetup, setAiSetup] = useState<SetupInfo | null>(null)
 
+  const [aiSetupFailed, setAiSetupFailed] = useState(false)
   async function refreshAiSetup() {
+    setAiSetupFailed(false)
     try {
-      setAiSetup((await api.ai.getSetup()) as unknown as SetupInfo)
+      const setup = await api.ai.getSetup()
+      if (!setup) throw Error('AI 服务配置不可用')
+      setAiSetup(setup as unknown as SetupInfo)
     } catch {
       setAiSetup(null)
+      setAiSetupFailed(true)
     }
   }
 
@@ -665,29 +687,6 @@ export default function App() {
     setDurationInput(String(Math.round(notificationDuration / 1000)))
   }, [notificationDuration])
 
-
-  const dismissToast = useCallback((id: number) => {
-    const t = toastTimers.current.get(id)
-    if (t) {
-      window.clearTimeout(t)
-      toastTimers.current.delete(id)
-    }
-    // 先播放退场动画，再移除 DOM
-    setToasts((prev) => prev.map((x) => (x.id === id ? { ...x, leaving: true } : x)))
-    const removeTimer = window.setTimeout(() => {
-      setToasts((prev) => prev.filter((x) => x.id !== id))
-    }, 230)
-    toastTimers.current.set(id, removeTimer)
-  }, [])
-
-  const pushToast = useCallback((kind: ToastKind, title: string, body?: string, ms = 5200) => {
-    const id = toastSeq++
-    setToasts((prev) => [...prev.slice(-4), { id, kind, title, body }])
-    const t = window.setTimeout(() => {
-      dismissToast(id)
-    }, ms)
-    toastTimers.current.set(id, t)
-  }, [dismissToast])
 
   useEffect(() => {
     let active = true
@@ -804,6 +803,7 @@ export default function App() {
       const sourceIdCollisions = Math.max(0, Math.floor(Number(report.totals?.sourceIdCollisions || 0)))
       if (report.ok === true && sourceIdCollisions === 0) {
         setExportIntegrity(null)
+        pushToast('ok', '完整性检查通过')
         return
       }
       setExportIntegrity({
@@ -951,22 +951,26 @@ export default function App() {
       await ensureConfig('decryptKey', key)
       if (!await saveAccountKey(wxid, key)) return { success: false, error: '账号密钥保存失败' }
 
+      setReadVerified(false)
       const connection = await api.chat.connect()
       if (!connection?.success) {
         return { success: false, error: connection?.error || '数据库连接失败' }
       }
       const sessions = await api.chat.getSessions()
-      if (!sessions?.success) {
+      if (!sessions?.success || !Array.isArray(sessions.sessions)) {
         return { success: false, error: sessions?.error || '数据库已打开，但会话读取失败' }
       }
       await loadAccountKey(wxid)
+      if (selectedWxidRef.current === wxid) setReadVerified(true)
       return { success: true }
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) }
     }
   }, [api, dbPath, saveAccountKey, selectedWxid, loadAccountKey])
 
-  const refreshAccounts = useCallback(async (path: string) => {
+  const selectedWxidRef = useRef(selectedWxid)
+  selectedWxidRef.current = selectedWxid
+  const refreshAccounts = useCallback(async (path: string, preferred = selectedWxidRef.current, silent = false) => {
     if (!path.trim()) {
       setAccounts([])
       setSelectedWxid('')
@@ -978,10 +982,10 @@ export default function App() {
       if (list?.length) {
         // 自动切换选中账号时必须同步加载该账号的密钥状态，否则 decryptKey /
         // imageKeysOk 仍停留在旧账号上（导出拦截、密钥展示全部错位）。
-        const chosen = list.some((a) => a.wxid === selectedWxid) ? selectedWxid : list[0].wxid
+        const chosen = list.some((a) => a.wxid === preferred) ? preferred : list[0].wxid
         setSelectedWxid(chosen)
-        if (chosen !== selectedWxid) void loadAccountKey(chosen)
-        pushToast('ok', `找到 ${list.length} 个账号`, path.trim(), 3200)
+        if (chosen !== selectedWxidRef.current || silent) await loadAccountKey(chosen)
+        if (!silent) pushToast('ok', `找到 ${list.length} 个账号`, path.trim(), 3200)
       } else {
         setSelectedWxid('')
         pushToast('info', '未找到账号目录', '请确认选择的是 xwechat_files 根目录')
@@ -991,7 +995,7 @@ export default function App() {
       setSelectedWxid('')
       pushToast('err', '扫描账号失败', String(e))
     }
-  }, [api, pushToast, selectedWxid, loadAccountKey])
+  }, [api, loadAccountKey])
 
   const detectDb = useCallback(async () => {
     setBusy(true)
@@ -1179,8 +1183,7 @@ export default function App() {
           if (Array.isArray(list)) setNotifyFilterList(list.map((x) => String(x || '').trim()).filter(Boolean))
         } catch { /* 保持默认 */ }
         if (db) {
-          await refreshAccounts(String(db))
-          await loadAccountKey(String(wxid || ''))
+          await refreshAccounts(String(db), String(wxid || ''), true)
         } else {
           await detectDb()
         }
@@ -1204,7 +1207,9 @@ export default function App() {
       }),
       api.app.onUpdateAvailable((info) => {
         setUpdateInfo({ ...info, version: info.version, body: info.releaseNotes || undefined })
-        pushToast('info', `发现新版本 v${info.version}`, '可在顶部横幅更新')
+        if (!info.forced) pushToast('info', `发现新版本 v${info.version}`, '也可稍后在设置中安装。', 8000, {
+          key: 'update', action: { label: '查看更新', run: () => void openChangelog() },
+        })
       }),
     ]
 
@@ -1216,7 +1221,6 @@ export default function App() {
 
     return () => {
       unsubs.forEach((u) => u())
-      toastTimers.current.forEach((t) => window.clearTimeout(t))
     }
   }, [api, detectDb, refreshAccounts, refreshExportLog, loadAccountKey, pushToast])
 
@@ -1484,6 +1488,7 @@ export default function App() {
       : `开始导出 ${selectedExportSessionIds.size} 个会话…`)
 
     const mediaEnabled = exportMedia.images || exportMedia.videos || exportMedia.voices || exportMedia.emojis || exportMedia.files
+    setOutcome(undefined)
     const options: ExportRequest = {
       // v0.9.6: the IPC integrator must scope the main-process session list to
       // this explicit selection before calling exportService.exportSessions.
@@ -1512,8 +1517,12 @@ export default function App() {
 
     try {
       const result = await api.export.exportSessions(exportPath.trim(), options)
-      await loadAccountKey(selectedWxid)
-      await refreshExportLog(exportPath.trim())
+      if (selectedWxidRef.current !== selectedWxid) return
+      if (result.skipped) {
+        pushToast('info','没有符合条件的会话','请检查静音设置与会话范围')
+        return
+      }
+      await Promise.allSettled([loadAccountKey(selectedWxid), refreshExportLog(exportPath.trim())])
       // 读回自检结果；源 ID 冲突与实际导出缺陷分别呈现。
       // Deep verification belongs to explicit diagnostics, not normal export completion.
       setExportIntegrity(null)
@@ -1525,6 +1534,9 @@ export default function App() {
       const voiceWarning = voiceFailed > 0 ? ` · ${voiceFailed} 条语音未能导出（微信里没有完整语音文件，先在微信里播放一次再导）` : ''
       const emptySkipped = Array.isArray(result.emptySkippedSessionIds) ? result.emptySkippedSessionIds.length : 0
       const emptyNote = emptySkipped > 0 ? `（已跳过 ${emptySkipped} 个确认无消息的会话）` : ''
+      setOutcome({dir:result.formatDir || '', format, completed:result.successCount || 0, skipped:emptySkipped,
+        failed:result.failCount || 0, retry:Array.from(new Set<string>([...(result.failedSessionIds || []), ...(result.pendingSessionIds || [])])),
+        note:[result.stopped ? '已取消' : '', result.error, imageKeyWarning, voiceWarning].filter(Boolean).join(' ')})
       if (result.stopped) {
         pushToast(result.success ? 'info' : 'err', '导出已取消',
           result.error || '本次导出已停止，未完成的会话可以重新导出', 7000)
@@ -1937,12 +1949,14 @@ export default function App() {
       void refreshAntiRevoke()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, allReady])
+  }, [tab, allReady, selectedWxid])
 
   async function refreshAntiRevoke() {
+    setAntiPreview(undefined)
     setAntiRevokeBusy(true)
     try {
       const sessionsResult = await api.chat.getAntiRevokeSessions()
+      if (selectedWxidRef.current !== selectedWxid) return
       if (!sessionsResult?.success || !Array.isArray(sessionsResult.sessions)) {
         throw new Error(sessionsResult?.error || '获取防撤回会话失败')
       }
@@ -1968,6 +1982,8 @@ export default function App() {
             ? row.installed ? 'installed' : 'uninstalled'
             : 'unknown'
         }
+        if (selectedWxidRef.current !== selectedWxid) return
+        setAntiChecked(Date.now())
         setAntiRevokeInstalled(installed)
         const statusError = check.error || errors[0] || ''
         setAntiRevokeStatusError(statusError)
@@ -2105,29 +2121,30 @@ export default function App() {
     })
   }, [antiRevokeSessions, antiRevokeInstalled, antiRevokeQuery, antiRevokeFilter])
 
+  const antiTargets = (install:boolean) => filteredAntiRevokeSessions.filter(row => antiRevokeInstalled[row.username] === (install ? 'uninstalled' : 'installed')).map(row => row.username)
   const antiRevokeActions = () => (
     <div className="panel-actions">
       <span className="hint">
-        当前显示 {filteredAntiRevokeSessions.length} / {antiRevokeSessions.length} 个会话
+        当前显示 {filteredAntiRevokeSessions.length} / {antiRevokeSessions.length} 个会话 · {antiChecked ? '上次检查 ' + new Date(antiChecked).toLocaleTimeString() : '尚未完成检查'} · 未知项不参与批量操作
       </span>
       <div className="panel-actions-buttons">
         <button
           className="secondary-btn"
           type="button"
-          disabled={!allReady || antiRevokeBusy || pendingCount === 0}
-          onClick={() => void installAntiRevoke(antiRevokeSessions.filter((s) => antiRevokeInstalled[s.username] === 'uninstalled').map((s) => s.username))}
+          disabled={!allReady || antiRevokeBusy || !antiTargets(true).length}
+          onClick={() => setAntiPreview({install:true,ids:antiTargets(true)})}
         >
           <ShieldPlus size={14} />
-          安装未安装项 {pendingCount > 0 ? `(${pendingCount})` : ''}
+          安装筛选项（{antiTargets(true).length}）
         </button>
         <button
           className="danger-btn"
           type="button"
-          disabled={!allReady || antiRevokeBusy || installedCount === 0}
-          onClick={() => void uninstallAntiRevoke(antiRevokeSessions.filter((s) => antiRevokeInstalled[s.username] === 'installed').map((s) => s.username))}
+          disabled={!allReady || antiRevokeBusy || !antiTargets(false).length}
+          onClick={() => setAntiPreview({install:false,ids:antiTargets(false)})}
         >
           <Undo2 size={14} />
-          全部还原
+          还原筛选项（{antiTargets(false).length}）
         </button>
       </div>
     </div>
@@ -2142,6 +2159,7 @@ export default function App() {
 
   function renderRailItem(t: (typeof TABS)[number], label = t.label) {
     const Icon = t.icon
+    const active = tab === t.id || (tab === 'webot-notes' && t.id === 'webot')
     // Setup and diagnostics must remain available when connection prerequisites fail.
     const needsDatabase = ['export', 'reader', 'sns', 'poster', 'analytics', 'antirecall', 'search'].includes(t.id)
     const locked = needsDatabase && (!allReady || (updateInfo?.forced === true && updateInfo.allowReadOnly === false))
@@ -2149,15 +2167,17 @@ export default function App() {
       <button
         key={t.id}
         type="button"
-        aria-current={tab === t.id ? 'page' : undefined}
+        aria-current={active ? 'page' : undefined}
+        title={label}
+        aria-label={label}
         className="rail-item"
         data-tab={t.id}
         data-nav-label={t.label}
-        data-active={tab === t.id}
+        data-active={active}
         disabled={locked}
         onClick={() => switchTab(t.id)}
       >
-        <Icon size={16} strokeWidth={tab === t.id ? 2 : 1.6} />
+        <Icon size={16} strokeWidth={active ? 2 : 1.6} />
         <span>{label}</span>
       </button>
     )
@@ -2350,7 +2370,7 @@ export default function App() {
   const backgroundKind = backgroundKindOf(appearance.backgroundPlaybackPath)
 
   return (
-    <div className="shell">
+    <div className="shell" data-collapsed={collapsed}>
       <svg aria-hidden="true" className="navigation-gradient-defs" width="0" height="0">
         <defs>
           <linearGradient id="weport-navigation-gradient" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
@@ -2445,13 +2465,19 @@ export default function App() {
         <div className="rail-foot" aria-label="连接状态">
           <StatusChip ok={dbReady} label={dbReady ? '数据目录' : '未连接目录'} />
           <StatusChip ok={accountReady} label={accountReady ? '账号已选' : '未选账号'} />
-          <StatusChip ok={keyOk} label={keyOk ? '密钥就绪' : '缺少密钥'} />
+          <StatusChip ok={keyOk} label={keyOk ? readVerified ? '会话已验证' : '密钥格式正确' : '缺少密钥'} />
         </div>
       </GlassSurface>
 
       <header className="topbar">
+        <button type="button" className="icon-btn-ghost rail-toggle" aria-expanded={!collapsed}
+          title={collapsed ? '展开侧栏' : '收起侧栏'} aria-label={collapsed ? '展开侧栏' : '收起侧栏'}
+          onClick={() => { setCollapsed(!collapsed); localStorage.setItem('weport.railCollapsed', String(!collapsed)) }}>
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
         <div className="topbar-title">
           <h2>{activeTab.label}</h2>
+          {fromSearch && tab !== 'search' && <button className="chip" style={{ WebkitAppRegion:'no-drag' } as React.CSSProperties} onClick={() => { setTab('search'); setFromSearch(false); setReaderOpenRequest(undefined) }}>返回搜索结果</button>}
           <p>{activeTab.hint}</p>
         </div>
         <div className="top-actions">
@@ -2463,7 +2489,7 @@ export default function App() {
         </div>
       </header>
 
-      {updateInfo && (
+      {updateInfo?.forced && (
         <div className="update-banner">
           <div className="update-banner-body">
             <h2>{updateInfo.forced ? '需要兼容性更新' : `发现新版本 v${updateInfo.version}`}</h2>
@@ -2489,7 +2515,7 @@ export default function App() {
         </div>
       )}
 
-      <div className="workspace" key={tab}>
+      <div className="workspace" key={tab === 'webot-notes' ? 'webot' : tab}>
         {tab === 'connect' && (
           /* 重排：原来是「左栏 = 数据位置 + 账号，右栏 = 密钥」的两列排布，读起来
              是 1 → 3 → 2 —— 密钥排在账号前面，而它实际上必须最后做。现在改成
@@ -2883,7 +2909,9 @@ export default function App() {
                       </select>
                     </label>
                     <p id="export-layout-description" className="ui-help export-layout-description">
-                      {WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.desc}
+                      {exportSelectionMode === 'selected' ? '已选 ' + selectedExportSessionIds.size + ' 个会话' : '全部会话'}{exportOnlyUnmuted ? '（排除静音）' : ''} · {exportStartDate || '最早'} 至 {exportEndDate || '最新'}
+                      <br/>{WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.desc}
+                      {exportConflict === 'incremental' && ' · 增量模式会复用已有内容，更换画质前请检查是否需要重新导出。'}
                       <code>{WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.tree.join(' · ')}</code>
                     </p>
                     <div className="ui-field">
@@ -3125,6 +3153,25 @@ export default function App() {
 
                 <div className="exp-section export-meta" aria-live="polite">
                   <h3 className="exp-sec-head">导出记录</h3>
+                  {outcome && <div className="export-outcome">
+                    <strong>{outcome.format.toUpperCase()} · 完成 {outcome.completed} · 跳过空会话 {outcome.skipped} · 失败 {outcome.failed}</strong>
+                    {outcome.note && <p>{outcome.note}</p>}
+                    {!!outcome.retry.length && <button className="chip" disabled={exportBusy} onClick={() => {
+                      setExportSelectionMode('selected')
+                      setSelectedExportSessionIds(new Set(outcome.retry))
+                      setFormat(outcome.format)
+                      pushToast('info','已选择未完成的会话','请核对当前日期与媒体选项后重新导出')
+                    }}>选择未完成项重试（{outcome.retry.length}）</button>}
+                    {!!outcome.dir && outcome.completed > 0 && <button className="chip" disabled={checkingExport || exportBusy} onClick={async () => {
+                      setCheckingExport(true)
+                      try {
+                        const result = await api.export.runIntegrityCheck(outcome.dir)
+                        if (!result.report) throw Error(result.error || '未生成校验报告')
+                        if (selectedWxidRef.current === selectedWxid) await refreshExportIntegrity(outcome.dir)
+                      } catch (e) { pushToast('err','校验失败',String(e)) }
+                      finally { setCheckingExport(false) }
+                    }}>{checkingExport ? '校验中…' : '检查本次导出完整性'}</button>}
+                  </div>}
                   <div className="row">
                     <span>上次 TXT</span>
                     <strong className={exportLog?.txt ? undefined : 'muted'}>{exportLog?.txt || '尚未导出'}</strong>
@@ -3163,13 +3210,13 @@ export default function App() {
             <ReaderPage key={selectedWxid} accountId={selectedWxid} openRequest={readerOpenRequest?.accountId === selectedWxid ? readerOpenRequest : undefined} onCreatePoster={request => { setPosterSource(request); setTab('poster') }} />
           </Suspense>
         )}
-        {tab === 'search' && (
-          <Suspense fallback={<LazyFallback label="搜索" />}>
-            <SearchPage key={selectedWxid} accountId={selectedWxid} onOpen={(hit, query) => { setReaderOpenRequest({ ...hit, accountId: selectedWxid, requestId: Date.now(), query }); setTab('reader') }} onCreatePoster={request => {
+        {(tab === 'search' || fromSearch) && (
+          <Activity mode={tab === 'search' ? 'visible' : 'hidden'}><Suspense fallback={<LazyFallback label="搜索" />}>
+            <SearchPage onSettings={() => { setFromSearch(true); setSettingsSection('semantic'); setSettingsFilter(''); setTab('settings') }} key={selectedWxid} accountId={selectedWxid} onOpen={(hit, query) => { setFromSearch(true); setReaderOpenRequest({ ...hit, accountId: selectedWxid, requestId: Date.now(), query }); setTab('reader') }} onCreatePoster={request => {
               setPosterSource(request)
               setTab('poster')
             }} />
-          </Suspense>
+          </Suspense></Activity>
         )}
         {tab === 'weclone' && (
           <Suspense fallback={<LazyFallback label="WeClone" />}>
@@ -3178,7 +3225,7 @@ export default function App() {
         )}
         {(tab === 'webot' || tab === 'webot-notes') && (
           <Suspense fallback={<LazyFallback label={tab === 'webot-notes' ? 'WeBot 笔记' : 'WeBot'} />}>
-            <WeBotModule key={selectedWxid} section={tab === 'webot-notes' ? 'notes' : 'tasks'} onOpenInAi={id => {
+            <WeBotModule key={selectedWxid} onSectionChange={next => switchTab(next === 'notes' ? 'webot-notes' : 'webot')} section={tab === 'webot-notes' ? 'notes' : 'tasks'} onOpenInAi={id => {
               setWeBotChatRequest({ account: selectedWxid, id })
               switchTab('ai')
             }} />
@@ -3186,7 +3233,7 @@ export default function App() {
         )}
         {tab === 'sns' && (
           <Suspense fallback={<LazyFallback label="朋友圈" />}>
-            <SnsPage key={selectedWxid} accountId={selectedWxid} />
+            <SnsPage onPoster={moment => { setPosterSource({ moment }); setTab('poster') }} key={selectedWxid} accountId={selectedWxid} />
           </Suspense>
         )}
         {tab === 'analytics' && (
@@ -3275,6 +3322,15 @@ export default function App() {
               </div>
 
               {antiRevokeActions()}
+              {antiPreview && <div className="archive-estimate" role="group" aria-label="批量操作预览">
+                {antiPreview.install ? '安装防撤回' : '还原撤回行为'} · {antiPreview.ids.length} 个会话，修改本地数据库。
+                <details><summary>查看范围</summary><div style={{maxHeight:120,overflow:'auto'}}>{antiPreview.ids.join('、')}</div></details>
+                <button className="secondary-btn" onClick={() => setAntiPreview(undefined)}>取消</button>
+                <button className="primary-btn" disabled={antiRevokeBusy || !allReady} onClick={() => {
+                  setAntiPreview(undefined)
+                  void (antiPreview.install ? installAntiRevoke : uninstallAntiRevoke)(antiPreview.ids)
+                }}>确认执行</button>
+              </div>}
 
               {allReady && antiRevokeSessions.length === 0 && !antiRevokeBusy && (
                 <div className="empty" style={{ marginTop: 12 }}>
@@ -3651,21 +3707,23 @@ export default function App() {
              一个主题的内容。 */
           <div className="settings-page">
             <nav className="settings-nav" aria-label="设置分类">
+              <input type="search" className="ui-input" placeholder="查找设置" aria-label="查找设置" value={settingsFilter} onChange={e => setSettingsFilter(e.target.value)} />
               {(
                 [
-                  { id: 'general', label: '常规', hint: '启动与后台', icon: Rocket },
+                  { id: 'general', label: '常规', hint: '启动与后台 · 开机 · 关闭 · 托盘', icon: Rocket },
                   { id: 'appearance', label: '外观', hint: '背景 · 强调色 · 主题', icon: Images },
                   { id: 'ai', label: 'AI 服务', hint: '提供商 · 模型 · 密钥', icon: Sparkles },
                   { id: 'assign', label: '服务分配', hint: '功能面用哪个服务', icon: PlugZap },
+                  { id: 'semantic', label: '语义搜索', hint: '索引 · 本机嵌入模型 · E5', icon: Sparkles },
                   { id: 'connectors', label: '连接器', hint: 'Todoist 等第三方工具', icon: Plug },
-                  { id: 'data', label: '数据', hint: '备份 · 存储与迁移', icon: Archive },
+                  { id: 'data', label: '数据', hint: '备份 · 存储与迁移 · 路径 · 缓存 · 清理', icon: Archive },
                   { id: 'connect', label: '接口', hint: 'HTTP API · MCP · 客户端授权', icon: Server },
                   { id: 'privacy', label: '隐私', hint: '本机处理 · 数据使用说明', icon: Info },
                   { id: 'diagnostics', label: '诊断', hint: '连接 · 数据健康 · 运行自检', icon: DiagnosticsIcon },
                   { id: 'report', label: '问题反馈', hint: '本机编辑 · GitHub 手动提交', icon: Bug },
                   { id: 'about', label: '关于', hint: '版本与更新', icon: Info },
                 ] as const
-              ).map((item) => {
+              ).filter(item => [item.id,item.label,item.hint].join(' ').toLowerCase().includes(settingsFilter.trim().toLowerCase())).map((item) => {
                 const Icon = item.icon
                 return (
                   <button
@@ -3685,9 +3743,11 @@ export default function App() {
                   </button>
                 )
               })}
+              <small className="settings-empty">没有匹配的设置</small>
             </nav>
 
             <div className="settings-pane" ref={settingsPaneRef}>
+              {settingsSection === 'semantic' && <section className="panel"><SemanticSearchControls settings mode="lexical" onModeChange={() => {}} onChanged={() => {}} canBuild={false}/></section>}
               {settingsSection === 'privacy' && <PrivacySettings />}
               {settingsSection === 'diagnostics' && (
                 <>
@@ -4162,7 +4222,9 @@ export default function App() {
                     <span>提供商与密钥只在这里配置，WeportAI · WeBot · WeClone 共用</span>
                   </div>
 
-                  {aiSetup ? (
+                  {aiSetupFailed ? (
+                    <div className="wp-error" role="alert">读取 AI 服务配置失败 <button className="chip" onClick={() => void refreshAiSetup()}>重试</button></div>
+                  ) : aiSetup ? (
                     <Suspense fallback={<div className="wp-loading">正在加载 AI 服务面板…</div>}>
                       <AiSettingsModal
                         inline
@@ -4188,7 +4250,9 @@ export default function App() {
                     </h2>
                     <span>哪个功能面用哪个服务（默认都跟随默认服务）</span>
                   </div>
-                  {aiAssignments.profiles.length === 0 ? (
+                  {!aiAssignments.success ? (
+                    <div className="wp-error" role="alert">读取服务分配失败 <button className="chip" onClick={() => void refreshAiAssignments()}>重试</button></div>
+                  ) : aiAssignments.profiles.length === 0 ? (
                     <div className="empty">还没有配置任何 AI 服务。到「AI 服务」添加一个提供商与模型，这里就会出现。</div>
                   ) : (
                     <>
@@ -4479,22 +4543,7 @@ export default function App() {
         )}
       </div>
 
-      <div className="toast-stack" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast${t.leaving ? ' leaving' : ''}`} data-kind={t.kind}>
-            <span className="toast-icon">
-              {t.kind === 'ok' ? <CheckCircle2 size={16} /> : t.kind === 'err' ? <XCircle size={16} /> : <Info size={16} />}
-            </span>
-            <div>
-              <h4>{t.title}</h4>
-              {t.body ? <p>{t.body}</p> : null}
-            </div>
-            <button className="toast-close" type="button" aria-label="关闭" onClick={() => dismissToast(t.id)}>
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
+      <ToastStack />
 
       {clearOpen && (
         <div className="modal-backdrop" onClick={() => !busy && setClearOpen(false)}>

@@ -350,6 +350,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     assignConsumer: (consumer: string, profileId: string) => ipcRenderer.invoke('ai:assignConsumer', consumer, profileId),
     testProfile: (input: any) => ipcRenderer.invoke('ai:testProfile', input),
     setSetup: (patch: any) => ipcRenderer.invoke('ai:setSetup', patch),
+    restoreMissing: () => ipcRenderer.invoke('ai:restoreMissing'),
+    exportChat: (id: string) => ipcRenderer.invoke('ai:exportChat', id),
     listChats: () => ipcRenderer.invoke('ai:listChats'),
     createChat: (title?: string, options?: { memoryEnabled?: boolean }) => ipcRenderer.invoke('ai:createChat', title, options),
     renameChat: (chatId: string, title: string) => ipcRenderer.invoke('ai:renameChat', chatId, title),
@@ -388,6 +390,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getTranscript: (id: string) => ipcRenderer.invoke('webot:getTranscript', id),
     listRuns: (taskId?: string) => ipcRenderer.invoke('webot:listRuns', taskId),
     listNotes: (options?: { taskId?: string; limit?: number }) => ipcRenderer.invoke('webot:listNotes', options),
+    exportNote: (id: string) => ipcRenderer.invoke('webot:exportNote', id),
     getNote: (id: string) => ipcRenderer.invoke('webot:getNote', id),
     /** 置顶是笔记唯一的状态：已读/未读整条功能在 v1.0.1 删除。 */
     updateNote: (id: string, patch: { pinned?: boolean }) => ipcRenderer.invoke('webot:updateNote', id, patch),
@@ -435,8 +438,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // 纯本地：删除就是删掉本机目录，没有 remote 参数
     delete: (id: string) => ipcRenderer.invoke('weclone:delete', id),
     // on-device 对话：人格档案 + 本地检索都在主进程完成，不上传
-    chat: (cloneId: string, message: string, history?: Array<{ role: string; content: string }>, readerGuard?: { accountId: string; sessionId: string }) =>
-      ipcRenderer.invoke('weclone:chat', cloneId, message, history, readerGuard),
+    chat: (cloneId: string, message: string, history?: Array<{ role: string; content: string }>) =>
+      ipcRenderer.invoke('weclone:chat', cloneId, message, history),
     cancel: () => ipcRenderer.invoke('weclone:cancel'),
     // 对话历史（本机文件）：回看 / 改标题 / 删除都走这几个通道
     listChats: (cloneId: string) => ipcRenderer.invoke('weclone:listChats', cloneId),

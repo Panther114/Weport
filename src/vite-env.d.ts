@@ -570,6 +570,8 @@ interface ElectronApi {
     }>
     assignConsumer: (consumer: string, profileId: string) => Promise<{ success: boolean; error?: string }>
     testProfile: (input: { providerId: string; protocol?: string; baseUrl?: string; apiKey?: string }) => Promise<{ success: boolean; models?: string[]; status?: number; error?: string }>
+    restoreMissing: () => Promise<number>
+    exportChat: (id: string) => Promise<boolean>
     listChats: () => Promise<{ chats: Array<{ id: string; title: string; createdAt: number; updatedAt: number; memoryEnabled?: boolean; invocation?: { kind: 'automation'; taskId: string; runId?: string } }> }>
     createChat: (title?: string, options?: { memoryEnabled?: boolean }) => Promise<{ chat: { id: string; title: string; createdAt: number; updatedAt: number; memoryEnabled?: boolean; invocation?: { kind: 'automation'; taskId: string; runId?: string } } }>
     renameChat: (chatId: string, title: string) => Promise<{ success: boolean }>
@@ -705,6 +707,7 @@ interface ElectronApi {
     getTranscript: (id: string) => ReturnType<ElectronApi['ai']['getChat']>
     listRuns: (taskId?: string) => Promise<WeBotRun[]>
     listNotes: (options?: { taskId?: string; limit?: number }) => Promise<WeBotNote[]>
+    exportNote: (id: string) => Promise<boolean>
     getNote: (id: string) => Promise<WeBotNote | null>
     updateNote: (id: string, patch: { pinned?: boolean }) => Promise<WeBotNote | null>
     /** 逐条删除一条笔记（卡片右上角的 ✕）。 */
@@ -759,7 +762,7 @@ interface ElectronApi {
      * 和分身对话 —— **完全在本机完成**（人格档案 + 本地检索 + 用户自己的模型 API）。
      * `hint` 是给用户看的下一步指引（还没生成过克隆 / 模型 key 不可用）。
      */
-    chat: (cloneId: string, message: string, history?: Array<{ role: string; content: string }>, readerGuard?: { accountId: string; sessionId: string }) => Promise<{
+    chat: (cloneId: string, message: string, history?: Array<{ role: string; content: string }>) => Promise<{
       success: boolean
       reply?: string
       elapsedMs?: number

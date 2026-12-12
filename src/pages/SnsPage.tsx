@@ -1,3 +1,5 @@
+import { pushToast } from '../components/ui/ToastStack'
+import { readTimelinePage, type TimelineCursor } from '../utils/snsPagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -72,7 +74,7 @@ const toDayKey = (ts: number) => {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 }
 
-export default function SnsPage({ accountId }: { accountId: string }) {
+export default function SnsPage({ accountId, onPoster }: { accountId: string; onPoster?: (post: SnsPost) => void }) {
   const [authors, setAuthors] = useState<SnsAuthor[]>([])
   const [authorsLoading, setAuthorsLoading] = useState(true)
   const [authorSearch, setAuthorSearch] = useState('')
@@ -89,7 +91,9 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   const [antiDelete, setAntiDelete] = useState<'unknown' | 'installed' | 'uninstalled'>('unknown')
   const [protection, setProtection] = useState<Awaited<ReturnType<Window['electronAPI']['sns']['getProtectionState']>>['state']>(null)
   const [antiDeleteBusy, setAntiDeleteBusy] = useState(false)
-  const [antiDeleteFeedback, setAntiDeleteFeedback] = useState<{ error: boolean; message: string } | null>(null)
+  const setAntiDeleteFeedback = useCallback((value: { error: boolean; message: string } | null) => {
+    if (value) pushToast(value.error ? 'err' : 'info', value.message, undefined, undefined, { key: 'sns-protection' })
+  }, [])
   const antiDeleteOperationRef = useRef(false)
   const [migration, setMigration] = useState<CacheMigrationStatus | null>(null)
   const [migrationProgress, setMigrationProgress] = useState<{ current: number; total: number; status: string } | null>(null)
@@ -105,6 +109,9 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   const [jumpPopoverDate, setJumpPopoverDate] = useState<Date>(new Date())
   const [jumpDateCounts, setJumpDateCounts] = useState<Record<string, number>>({})
   const [jumpDateCountsLoading, setJumpDateCountsLoading] = useState(false)
+  const [calendarFailed, setCalendarFailed] = useState(false)
+  const calendarRevision = useRef(0)
+  useEffect(() => () => { calendarRevision.current++ }, [accountId])
   const postsRef = useRef(posts)
   postsRef.current = posts
   const feedRef = useRef<HTMLDivElement | null>(null)
@@ -113,10 +120,12 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   const dateAnchorRef = useRef<HTMLDivElement | null>(null)
   const virtuosoRef = useRef<VirtuosoHandle | null>(null)
   const loadingRef = useRef(false)
-  const transientRetryRef = useRef(0)
+  const cursorRef = useRef<TimelineCursor | null>(null)
+  const [lastRead, setLastRead] = useState(0)
+  const retryRef = useRef<'refresh' | 'more' | 'newer'>('refresh')
   const requestSeqRef = useRef(0)
   const scrollAdjustmentRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null)
-  const autoRefreshScheduledRef = useRef(false)
+  const autoRefreshTimer = useRef<number | undefined>(undefined)
   // 媒体解密产物注册表：postId:mediaIndex → 本地可显示地址（灯箱复用）
   const previewSrcsRef = useRef<Map<string, { src: string; isVideo?: boolean }>>(new Map())
   // 时间跳转月份计数缓存（monthKey → 日期计数）
@@ -151,17 +160,14 @@ export default function SnsPage({ accountId }: { accountId: string }) {
     return cacheScopeRef.current
   }, [])
 
-  const persistPageCache = useCallback(async () => {
+  const persistPageCache = useCallback(async (snapshot: SnsPost[]) => {
     if (selected.size > 0 || keyword || dateJump) return
     try {
       const scope = await ensureCacheScope()
       const existing = await window.electronAPI.config.get('snsPageCacheMap')
       const map = existing && typeof existing === 'object' ? { ...(existing as Record<string, unknown>) } : {}
       const cached = (map[scope] as SnsPageCachePayload | undefined) || null
-      const postsToStore = postsRef.current.slice(0, SNS_PAGE_CACHE_POST_LIMIT)
-      if (postsToStore.length === 0 && cached && Array.isArray(cached.posts)) {
-        return
-      }
+      const postsToStore = snapshot.slice(0, SNS_PAGE_CACHE_POST_LIMIT)
       map[scope] = {
         updatedAt: Date.now(),
         overviewStats: overview || cached?.overviewStats,
@@ -174,11 +180,12 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   }, [selected, keyword, dateJump, overview, ensureCacheScope])
 
   /** 从页缓存即时恢复上次浏览内容（秒开），随后由真实查询替换 */
-  const hydratePageCache = useCallback(async (): Promise<boolean> => {
+  const hydratePageCache = useCallback(async (seq: number): Promise<boolean> => {
     try {
       const scope = await ensureCacheScope()
       const existing = await window.electronAPI.config.get('snsPageCacheMap')
       const map = existing && typeof existing === 'object' ? (existing as Record<string, unknown>) : {}
+      if (seq !== requestSeqRef.current || postsRef.current.length || cursorRef.current) return false
       const cached = map[scope] as SnsPageCachePayload | undefined
       if (!cached || typeof cached !== 'object') return false
       if (Date.now() - Number(cached.updatedAt || 0) > SNS_PAGE_CACHE_TTL_MS) return false
@@ -197,7 +204,8 @@ export default function SnsPage({ accountId }: { accountId: string }) {
           .sort((a, b) => b.createTime - a.createTime)
         if (valid.length > 0) {
           setPosts(valid)
-          setHasMore(true)
+          setLastRead(cached.updatedAt)
+          setHasMore(false)
           return true
         }
       }
@@ -309,144 +317,103 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   }, [ensureCacheScope])
 
   // ------------------------------------------------------------------ 时间线
-  /**
-   * 取回一批帖子（支持按时间窗分页 + 评论搜索客户端过滤）。
-   * 评论搜索开启时 DLL 关键词只匹配正文，这里按 200 条分块拉取后
-   * 在渲染层同时匹配正文与评论，与 WeFlow 行为一致。
-   */
-  const fetchChunk = useCallback(
-    async (limitToFetch: number, fromStartTs: number | undefined, fromEndTs: number | undefined): Promise<SnsPost[]> => {
-      const kw = keyword || undefined
-      if (searchComments && kw) {
-        let accumulated: SnsPost[] = []
-        let loopEndTs = fromEndTs
-        let loops = 0
-        const chunkSize = 200
-        const lowerKw = kw.toLowerCase()
-        while (accumulated.length < limitToFetch && loops < 50) {
-          loops += 1
-          const res = await window.electronAPI.sns.getTimeline(
-            chunkSize,
-            0,
-            activeUsernames.length > 0 ? activeUsernames : undefined,
-            '',
-            fromStartTs ?? 0,
-            loopEndTs ?? 0,
-          )
-          if (!res.success || !res.timeline || res.timeline.length === 0) break
-          const matching = res.timeline.filter((p) => {
-            if ((p.contentDesc || '').toLowerCase().includes(lowerKw)) return true
-            if (Array.isArray(p.comments)) {
-              return p.comments.some((c: { content?: string }) => (c.content || '').toLowerCase().includes(lowerKw))
-            }
-            return false
-          })
-          accumulated = [...accumulated, ...matching]
-          if (res.timeline.length < chunkSize) break
-          loopEndTs = res.timeline[res.timeline.length - 1].createTime - 1
-        }
-        return accumulated.slice(0, limitToFetch)
-      }
-      const result = await window.electronAPI.sns.getTimeline(
-        limitToFetch,
-        0,
-        activeUsernames.length > 0 ? activeUsernames : undefined,
-        kw,
-        fromStartTs ?? 0,
-        fromEndTs ?? 0,
-      )
-      return result.success ? result.timeline || [] : []
-    },
-    [activeUsernames, keyword, searchComments],
-  )
+  const fetchChunk = useCallback((limit: number, cursor: TimelineCursor, seq: number, start = dateJump?.start || 0) => {
+    const search = searchComments && keyword ? keyword.toLowerCase() : ''
+    return readTimelinePage<SnsPost>(
+      (size, at) => window.electronAPI.sns.getTimeline(size, at.offset,
+        activeUsernames.length ? activeUsernames : undefined, search ? '' : keyword, start, at.end),
+      cursor, limit,
+      search ? post => (post.contentDesc || '').toLowerCase().includes(search) ||
+        !!post.comments?.some(c => (c.content || '').toLowerCase().includes(search)) : undefined,
+      () => requestSeqRef.current === seq,
+    )
+  }, [activeUsernames, keyword, searchComments, dateJump])
 
-  const loadTimeline = useCallback(
-    async (reset: boolean) => {
-      if (loadingRef.current) return
-      if (!reset && !hasMore) return
-      loadingRef.current = true
-      setFeedLoading(true)
-      if (reset) {
-        setFeedError(null)
-        setHasNewer(false)
-      }
-      const seq = ++requestSeqRef.current
-      try {
-        const currentPosts = postsRef.current
-        let startTs: number | undefined = undefined
-        let endTs: number | undefined = undefined
-        if (reset && dateJump) {
-          startTs = dateJump.start
-          endTs = dateJump.end
-        } else if (!reset && currentPosts.length > 0) {
-          // 时间窗分页：从当前最旧一条继续往前（与评论搜索共用，避免 offset 漂移）
-          endTs = currentPosts[currentPosts.length - 1].createTime - 1
-        }
-        const list = await fetchChunk(PAGE_SIZE, startTs, endTs)
+  const loadTimeline = useCallback(async (reset: boolean, initial = false) => {
+    if (loadingRef.current && !reset) return
+    const cursor = reset ? { end: dateJump?.end || 0, offset: 0 } : cursorRef.current
+    if (!cursor) return
+    const seq = ++requestSeqRef.current
+    loadingRef.current = true
+    setFeedLoading(true)
+    setFeedError(null)
+    try {
+      if (initial && !dateJump && !activeUsernames.length && !keyword) {
+        await hydratePageCache(seq)
         if (seq !== requestSeqRef.current) return
-        if (list.length > 0 || reset) {
-          const merged = reset ? list : [...currentPosts, ...list]
-          setPosts(merged)
-          setHasMore(list.length >= PAGE_SIZE)
-          if (reset) {
-            void persistPageCache()
-          }
-        }
-        if (list.length === 0 && !reset) setHasMore(false)
-      } catch (e) {
-        if (seq === requestSeqRef.current) setFeedError(String(e))
-      } finally {
-        if (seq === requestSeqRef.current) {
-          loadingRef.current = false
-          setFeedLoading(false)
-        }
       }
-    },
-    [hasMore, dateJump, fetchChunk, persistPageCache],
-  )
+      const { rows, next } = await fetchChunk(PAGE_SIZE, cursor, seq)
+      if (seq !== requestSeqRef.current) return
+      const previous = reset ? [] : postsRef.current
+      const seen = new Set(previous.map(p => p.id))
+      const merged = [...previous, ...rows.filter(p => !seen.has(p.id))]
+      if (next && merged.length === previous.length) throw Error('分页未推进，请刷新动态流')
+      cursorRef.current = next
+      setPosts(merged)
+      setHasMore(!!next)
+      if (reset) {
+        setHasNewer(false)
+        setLastRead(Date.now())
+        void persistPageCache(merged)
+      }
+    } catch (error) {
+      if (seq === requestSeqRef.current) {
+        retryRef.current = reset ? 'refresh' : 'more'
+        setFeedError(error instanceof Error ? error.message : String(error))
+      }
+    } finally {
+      if (seq === requestSeqRef.current) {
+        loadingRef.current = false
+        setFeedLoading(false)
+      }
+    }
+  }, [dateJump, activeUsernames, keyword, fetchChunk, hydratePageCache, persistPageCache])
 
-  /** 拉取时间线顶部的更新并前置合并（保留滚动位置，WeFlow 同款） */
+  // Read the whole gap, including new rows at the old top timestamp.
   const loadNewer = useCallback(async () => {
-    if (loadingRef.current) return
-    const currentPosts = postsRef.current
-    if (currentPosts.length === 0) return
+    const existing = postsRef.current
+    if (loadingRef.current || !existing.length) return
+    const seq = ++requestSeqRef.current
     loadingRef.current = true
     try {
-      const topTs = currentPosts[0].createTime
-      const newer = await fetchChunk(PAGE_SIZE, topTs + 1, undefined)
-      if (newer.length === 0) {
-        setHasNewer(false)
-        return
-      }
-      const existingIds = new Set(currentPosts.map((p) => p.id))
-      const unique = newer.filter((p) => !existingIds.has(p.id))
-      if (unique.length > 0) {
+      const { rows } = await fetchChunk(Infinity, { end: dateJump?.end || 0, offset: 0 }, seq, existing[0].createTime)
+      if (seq !== requestSeqRef.current) return
+      const known = new Set(existing.map(p => p.id))
+      const fresh = rows.filter(p => !known.has(p.id))
+      if (fresh.length) {
         const scroller = feedElRef.current
-        if (scroller) {
-          scrollAdjustmentRef.current = {
-            scrollHeight: scroller.scrollHeight,
-            scrollTop: scroller.scrollTop,
-          }
-        }
-        const merged = [...unique, ...currentPosts].sort((a, b) => b.createTime - a.createTime)
+        if (scroller) scrollAdjustmentRef.current = { scrollHeight: scroller.scrollHeight, scrollTop: scroller.scrollTop }
+        const merged = [...fresh, ...existing]
         setPosts(merged)
-        void persistPageCache()
+        void persistPageCache(merged)
       }
-      setHasNewer(unique.length >= PAGE_SIZE)
-    } catch {
-      /* 静默 */
+      setHasNewer(false)
+      setLastRead(Date.now())
+      setFeedError(null)
+    } catch (error) {
+      if (seq === requestSeqRef.current) {
+        retryRef.current = 'newer'
+        setFeedError(error instanceof Error ? error.message : String(error))
+      }
     } finally {
-      loadingRef.current = false
+      if (seq === requestSeqRef.current) loadingRef.current = false
     }
-  }, [fetchChunk, persistPageCache])
+  }, [dateJump, fetchChunk, persistPageCache])
 
-  // 筛选条件变化 → 重置并重新加载
   useEffect(() => {
-    requestSeqRef.current++
     setPosts([])
+    setLastRead(0)
     setHasMore(false)
-    loadingRef.current = false
-    void loadTimeline(true)
+    setHasNewer(false)
+    cursorRef.current = null
+    void loadTimeline(true, true)
+    return () => {
+      requestSeqRef.current++
+      loadingRef.current = false
+      window.clearTimeout(autoRefreshTimer.current)
+      autoRefreshTimer.current = undefined
+    }
+    // An overview refresh alone must not reset the feed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey])
 
@@ -508,9 +475,6 @@ export default function SnsPage({ accountId }: { accountId: string }) {
     void window.electronAPI.sns.getCacheMigrationStatus().then((r) => {
       if (r.success) setMigration({ needed: r.needed, inProgress: r.inProgress, totalFiles: r.totalFiles || 0, items: r.items || [] })
     })
-    void hydratePageCache().then((hydrated) => {
-      if (hydrated) void loadTimeline(true)
-    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadOverview, loadAuthors, refreshAntiDeleteState])
 
@@ -529,30 +493,21 @@ export default function SnsPage({ accountId }: { accountId: string }) {
 
   // ------------------------------------------------------------------ 新动态
   const checkNewer = useCallback(async () => {
-    if (loadingRef.current) return
+    if (document.hidden || loadingRef.current || feedError || !postsRef.current.length || autoRefreshTimer.current != null) return
+    const seq = requestSeqRef.current
     try {
-      const currentTop = postsRef.current[0]
-      if (!currentTop) return
-      const topTs = currentTop.createTime
-      const newest = await fetchChunk(1, topTs + 1, undefined)
-      if (newest.length === 0) return
-      const top = newest[0]
-      if (String(top.id) !== String(currentTop.id) || Number(top.createTime) > Number(currentTop.createTime)) {
-        setHasNewer(true)
-        if (autoRefreshScheduledRef.current) return
-        autoRefreshScheduledRef.current = true
-        window.setTimeout(() => {
-          autoRefreshScheduledRef.current = false
-          if (!document.hidden) void loadNewer()
-        }, 1500)
-      }
-    } catch {
-      /* 轮询失败静默 */
-    }
-  }, [fetchChunk, loadNewer])
+      const top = postsRef.current[0]
+      const { rows } = await fetchChunk(PAGE_SIZE, { end: dateJump?.end || 0, offset: 0 }, seq, top.createTime)
+      if (seq !== requestSeqRef.current || !rows.some(p => !postsRef.current.some(old => old.id === p.id))) return
+      setHasNewer(true)
+      autoRefreshTimer.current = window.setTimeout(() => {
+        autoRefreshTimer.current = undefined
+        if (seq === requestSeqRef.current && !document.hidden) void loadNewer()
+      }, 1500)
+    } catch { /* Keep the last successful feed on a background poll failure. */ }
+  }, [dateJump, feedError, fetchChunk, loadNewer])
 
   useEffect(() => {
-    setHasNewer(false)
     const timer = window.setInterval(() => void checkNewer(), 15000)
     const onFocus = () => void checkNewer()
     window.addEventListener('focus', onFocus)
@@ -564,9 +519,12 @@ export default function SnsPage({ accountId }: { accountId: string }) {
 
   // ------------------------------------------------------------------ 时间跳转
   const loadJumpDateCounts = useCallback(async (monthDate: Date) => {
+    const revision = ++calendarRevision.current
+    setCalendarFailed(false)
     const monthKey = `${monthDate.getFullYear()}-${monthDate.getMonth() + 1}`
     const cached = jumpDateCountsCacheRef.current.get(monthKey)
     if (cached) {
+      setJumpDateCountsLoading(false)
       setJumpDateCounts(cached)
       return
     }
@@ -579,14 +537,20 @@ export default function SnsPage({ accountId }: { accountId: string }) {
       const endTs = Math.floor(new Date(year, month + 1, 1).getTime() / 1000) - 1
       const counts: Record<string, number> = {}
       let offset = 0
-      for (let i = 0; i < 50; i += 1) {
+      const seen = new Set<string>()
+      for (;;) {
         const res = await window.electronAPI.sns.getTimeline(200, offset, undefined, '', startTs, endTs)
-        if (!res.success || !res.timeline || res.timeline.length === 0) break
+        if (revision !== calendarRevision.current) return
+        if (!res.success || !res.timeline) throw Error('日历加载失败')
+        const before = seen.size
         for (const p of res.timeline) {
+          if (seen.has(p.id)) continue
+          seen.add(p.id)
           const key = toDayKey(p.createTime)
           counts[key] = (counts[key] || 0) + 1
         }
         if (res.timeline.length < 200) break
+        if (before === seen.size) throw Error('日历分页未前进')
         offset += res.timeline.length
       }
       jumpDateCountsCacheRef.current.set(monthKey, counts)
@@ -595,8 +559,10 @@ export default function SnsPage({ accountId }: { accountId: string }) {
         if (oldestKey) jumpDateCountsCacheRef.current.delete(oldestKey)
       }
       setJumpDateCounts(counts)
+    } catch {
+      if (revision === calendarRevision.current) setCalendarFailed(true)
     } finally {
-      setJumpDateCountsLoading(false)
+      if (revision === calendarRevision.current) setJumpDateCountsLoading(false)
     }
   }, [])
 
@@ -609,7 +575,8 @@ export default function SnsPage({ accountId }: { accountId: string }) {
 
   const jumpToDate = useCallback((day: Date) => {
     const start = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() / 1000)
-    setDateJump({ start, end: start + 86399 })
+    const end = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() / 1000) - 1
+    setDateJump({ start, end })
     setShowJumpPopover(false)
   }, [])
 
@@ -719,6 +686,9 @@ export default function SnsPage({ accountId }: { accountId: string }) {
 
   const handleRefresh = async () => {
     if (refreshSpin) return
+    calendarRevision.current++
+    jumpDateCountsCacheRef.current.clear()
+    if (showJumpPopover) void loadJumpDateCounts(jumpPopoverDate)
     setRefreshSpin(true)
     try {
       await Promise.all([loadTimeline(true), loadOverview(), loadAuthors()])
@@ -766,6 +736,8 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   }, [loadOverview])
 
   const handlePostDelete = useCallback((postId: string, _username: string) => {
+    calendarRevision.current++
+    jumpDateCountsCacheRef.current.clear()
     handleDeletePost(postId)
   }, [handleDeletePost])
 
@@ -881,12 +853,13 @@ export default function SnsPage({ accountId }: { accountId: string }) {
         post={post}
         onPreview={(src, isVideo, live, mediaIndex) => handlePreviewPost(post, src, isVideo, live, mediaIndex)}
         onDecrypt={(mediaIndex, src, isVideo) => previewSrcsRef.current.set(`${post.id}:${mediaIndex}`, { src, isVideo })}
+        onPoster={onPoster}
         onDebug={setDebugPost}
         onDelete={handlePostDelete}
         onOpenAuthorPosts={handleOpenAuthor}
       />
     ),
-    [handlePreviewPost, handlePostDelete, handleOpenAuthor],
+    [handlePreviewPost, handlePostDelete, handleOpenAuthor, onPoster],
   )
 
   return (
@@ -987,6 +960,7 @@ export default function SnsPage({ accountId }: { accountId: string }) {
             {antiDeleteBusy ? '处理中…' : protection?.pending ? `待退出微信后${protection.desired ? '开启' : '关闭'}` : antiDelete === 'installed' ? '防删除已开启' : antiDelete === 'uninstalled' ? '防删除已关闭' : '防删除状态未知 · 重试'}
           </button>
           </div>
+          {lastRead > 0 && <span className="v09-sub">上次读取 {new Date(lastRead).toLocaleTimeString()}</span>}
           <div className="sns-feed-actions" role="group" aria-label="动态操作">
           <button type="button" className="chip" aria-haspopup="dialog" onClick={() => setExportOpen(true)}>
             <Download size={13} />
@@ -999,13 +973,6 @@ export default function SnsPage({ accountId }: { accountId: string }) {
           </div>
         </div>
       </div>
-
-      {antiDeleteFeedback && (
-        <div className={`sns-anti-delete-feedback${antiDeleteFeedback.error ? ' is-error' : ''}`}
-          role={antiDeleteFeedback.error ? 'alert' : 'status'}>
-          {antiDeleteFeedback.message}
-        </div>
-      )}
 
       <div className="sns-main">
         {/* 筛选侧栏：搜索 / 日期 / 发布者 三段，每段一条小标题。之前三段连着排，
@@ -1110,7 +1077,7 @@ export default function SnsPage({ accountId }: { accountId: string }) {
                     )}
                   </div>
                   <div className="sns-calendar-foot">
-                    {jumpDateCountsLoading ? (
+                    {calendarFailed ? <button className="chip" onClick={() => void loadJumpDateCounts(jumpPopoverDate)}>日期统计失败 · 重试</button> : jumpDateCountsLoading ? (
                       <Loader2 size={12} className="spin" />
                     ) : (
                       <span>点击日期跳转到当天动态</span>
@@ -1212,7 +1179,10 @@ export default function SnsPage({ accountId }: { accountId: string }) {
 
         {/* 动态流（虚拟滚动：长列表仅渲染可视区域，显著降低 DOM 与内存占用） */}
         <div className="sns-feed">
-          {feedError && <div className="wp-error">{feedError}</div>}
+          {feedError && <div className="wp-error" role="alert">
+            {posts.length ? '已保留上次读取的动态。' : '读取朋友圈失败。'}{feedError}{' '}
+            <button className="chip" type="button" onClick={() => void (retryRef.current === 'newer' ? loadNewer() : loadTimeline(retryRef.current === 'refresh'))}>重试</button>
+          </div>}
           {posts.length === 0 && !feedLoading && !feedError && (
             <EmptyState
               icon={Images}
@@ -1230,7 +1200,7 @@ export default function SnsPage({ accountId }: { accountId: string }) {
               itemContent={renderPostItem}
               components={snsVirtuosoComponents}
               endReached={() => {
-                if (hasMore && !loadingRef.current) void loadTimeline(false)
+                if (hasMore && !feedError && !loadingRef.current) void loadTimeline(false)
               }}
               scrollerRef={(ref) => {
                 feedElRef.current = ref instanceof HTMLElement ? ref : null

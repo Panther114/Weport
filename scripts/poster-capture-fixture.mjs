@@ -152,7 +152,7 @@ async function main() {
         // 这是本 harness 自己踩过的坑：第一次读到的就是那条横幅）
         await page.waitForFunction(
             () =>
-                Array.from(document.querySelectorAll('.poster-ok, .poster-warn, .poster-error')).some((node) =>
+                Array.from(document.querySelectorAll('.toast[data-notice="poster"]')).some((node) =>
                     /已保存|保存失败|导出异常|poster:saveImage|引擎保存通道/.test(node.textContent || '')
                 ),
             null,
@@ -160,7 +160,7 @@ async function main() {
         )
         const statusText = (
             await page
-                .locator('.poster-ok, .poster-warn, .poster-error')
+                .locator('.toast[data-notice="poster"]')
                 .filter({ hasText: /已保存|保存失败|导出异常|poster:saveImage|引擎保存通道/ })
                 .first()
                 .innerText()
