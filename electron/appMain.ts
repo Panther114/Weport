@@ -1259,6 +1259,18 @@ function createWindow(autoShow: boolean): BrowserWindow {
     restoreDiscardedMainWindow()
   })
 
+  // 渲染进程意外退出（OOM / GPU 驱动 / 被系统杀）：可见窗口就地重载页面；
+  // 隐藏窗口直接销毁，下次托盘点击 / 二次启动由 showMainWindow() 重建。
+  win.webContents.on('render-process-gone', (_event, details) => {
+    discardDiag(`renderer gone reason=${details.reason} exit=${details.exitCode} visible=${win.isDestroyed() ? 'n/a' : win.isVisible()}`)
+    if (details.reason === 'clean-exit' || isAppQuitting || win.isDestroyed() || win !== mainWindow) return
+    if (win.isVisible()) {
+      try { loadMainWindowPage(win) } catch { /* noop */ }
+    } else {
+      destroyMainWindowForRecovery()
+    }
+  })
+
   win.on('closed', () => {
     mainWindow = null
     mainWindowReady = false
@@ -1430,6 +1442,29 @@ function restoreDiscardedMainWindow(): void {
   })
 }
 
+/**
+ * 销毁主窗口以便重建（复用回收路径的 reclaim 标记，避免 `closed` 里
+ * "零窗口即退出"的兜底把托盘常驻进程顺手杀掉）。
+ */
+function destroyMainWindowForRecovery(): void {
+  const win = mainWindow
+  if (!win || win.isDestroyed()) {
+    mainWindow = null
+    return
+  }
+  try {
+    mainWindowReclaimInProgress = true
+    mainWindowDiscarded = false
+    mainWindow = null
+    mainWindowReady = false
+    win.destroy()
+  } catch (e) {
+    discardDiag(`recovery destroy failed: ${String(e)}`)
+  } finally {
+    mainWindowReclaimInProgress = false
+  }
+}
+
 /** 隐藏到托盘：必须同时移除任务栏按钮，否则关闭后窗口仍留在任务栏 */
 function hideMainWindowToTray() {
   if (!mainWindow || mainWindow.isDestroyed()) return
@@ -1442,6 +1477,12 @@ function hideMainWindowToTray() {
 }
 
 function showMainWindow() {
+  // 渲染进程已崩溃/被杀的主窗口不能直接 show：那只会得到一个没有页面的窗口，
+  // 隐藏态下更是"启动毫无反应"。先整窗销毁，再走下面的重建分支。
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.isCrashed()) {
+    discardDiag('show: renderer crashed, recreating window')
+    destroyMainWindowForRecovery()
+  }
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = createWindow(true)
     // 静默启动跳过的主窗口按需创建后，补跑延迟的联系人预热
@@ -8792,13 +8833,18 @@ function startApp() {
     // 手动双击启动 Weport，新实例的 argv 没有 --background —— 此时必须
     // 把后台窗口带出来，否则用户的启动看起来毫无反应。
     const newInstanceIsBackground = Array.isArray(argv) && argv.includes('--background')
+    discardDiag(`second-instance background=${newInstanceIsBackground} window=${mainWindow ? (mainWindow.isDestroyed() ? 'destroyed' : `visible=${mainWindow.isVisible()} crashed=${mainWindow.webContents.isCrashed()}`) : 'none'}`)
     if (startHidden && newInstanceIsBackground) {
       if (process.env.WEPORT_PROBE_OFFSCREEN !== '1' && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
         mainWindow.focus()
       }
       return
     }
-    showMainWindow()
+    try {
+      showMainWindow()
+    } catch (e) {
+      discardDiag(`second-instance show failed: ${String((e as Error)?.stack || e)}`)
+    }
   })
 
   // 任务栏图标/分组标识（不设置时任务栏可能显示默认图标）

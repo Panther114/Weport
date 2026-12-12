@@ -105,3 +105,5 @@ release-commit-msg.txt
 
 # Deferred receiver experiments and generated local state are not release source.
 /infra/telemetry-worker/
+
+.claude/
