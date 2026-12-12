@@ -1,6 +1,6 @@
 import { normalizeLocalMediaUrl } from '../../utils/mediaUrl'
 import { memo, useEffect, useRef, useState } from 'react'
-import { Download, ImageOff, Loader2, Play, RefreshCw } from 'lucide-react'
+import { Download, Loader2, Play, RefreshCw } from 'lucide-react'
 import type { SnsMedia } from '../../types/sns'
 import { isSnsVideoUrl, snsMediaProtocolUrl } from '../../utils/snsParse'
 
@@ -12,7 +12,6 @@ interface SnsMediaGridProps {
   postType?: number
   onPreview: SnsPreviewHandler
   onDecrypt?: SnsDecryptHandler
-  onMediaDeleted?: () => void
 }
 
 const extractVideoFrame = async (videoPath: string): Promise<string> => {
@@ -63,18 +62,15 @@ const MediaItem = memo(
     postType,
     onPreview,
     onDecrypt,
-    onMediaDeleted,
     mediaIndex,
   }: {
     media: SnsMedia
     postType?: number
     onPreview: SnsPreviewHandler
     onDecrypt?: SnsDecryptHandler
-    onMediaDeleted?: () => void
     mediaIndex?: number
   }) => {
-    const [error, setError] = useState(false)
-    const [deleted, setDeleted] = useState(false)
+    const [error, setError] = useState('')
     const [loading, setLoading] = useState(true)
     const [thumbSrc, setThumbSrc] = useState('')
     const [videoPath, setVideoPath] = useState('')
@@ -95,41 +91,24 @@ const MediaItem = memo(
     // type 7 的朋友圈媒体不需要解密，直接使用原始 URL
     const skipDecrypt = postType === 7
 
-    const markDeleted = () => {
-      setDeleted(true)
-      onMediaDeleted?.()
-    }
-
-    const videoRetryOrDelete = (status?: number) => {
+    // A CDN response describes this asset only. It cannot prove post deletion.
+    const mediaFailed = (status?: number) => {
       if (status === 404 || status === 410) {
-        markDeleted()
-        return
-      }
-      if (retryCount.current < 2) {
+        setError('媒体暂不可用')
+      } else if (retryCount.current < 2) {
         retryCount.current += 1
-        setRetryKey((k) => k + 1)
+        retrySkipFailedCache.current = true
+        setThumbSrc('')
+        setRetryKey(k => k + 1)
       } else {
-        markDeleted()
-      }
-    }
-
-    const imageRetryOrFail = (status?: number) => {
-      if (status === 404 || status === 410) {
-        markDeleted()
-        return
-      }
-      if (retryCount.current < 2) {
-        retryCount.current += 1
-        setRetryKey((k) => k + 1)
-      } else {
-        setError(true)
+        setError('加载失败')
       }
     }
 
     const handleRetry = (e: React.MouseEvent) => {
       e.stopPropagation()
       retryCount.current = 0
-      setError(false)
+      setError('')
       // 跳过主进程 5 分钟失败缓存，显式重试立即重新走下载解密管线
       retrySkipFailedCache.current = true
       setRetryKey((k) => k + 1)
@@ -163,7 +142,7 @@ const MediaItem = memo(
       if (!visible) return
       let cancelled = false
       setLoading(true)
-      setError(false)
+      setError('')
 
       const load = async () => {
         try {
@@ -180,6 +159,8 @@ const MediaItem = memo(
               if (res.dataUrl) {
                 setThumbSrc(res.dataUrl)
               } else if (res.videoPath) setThumbSrc(toLocalUrl(res.videoPath))
+              else if (res.cachePath) setThumbSrc(toLocalUrl(res.cachePath))
+              else mediaFailed()
               // If no separate thumbnail exists, this response is already the
               // full asset and can be reused by the lightbox.
               if (targetUrl === media.url) {
@@ -190,7 +171,7 @@ const MediaItem = memo(
                 }
               }
             } else {
-              imageRetryOrFail(res.status)
+              mediaFailed(res.status)
             }
           } else if (targetUrl && targetUrl !== media.url && !isSnsVideoUrl(targetUrl)) {
             // Video posts usually carry an image thumbnail. Do not download
@@ -204,8 +185,10 @@ const MediaItem = memo(
             if (res.success) {
               if (res.dataUrl) setThumbSrc(res.dataUrl)
               else if (res.videoPath) setThumbSrc(toLocalUrl(res.videoPath))
+              else if (res.cachePath) setThumbSrc(toLocalUrl(res.cachePath))
+              else mediaFailed()
             } else {
-              videoRetryOrDelete(res.status)
+              mediaFailed(res.status)
             }
           } else {
             setIsGeneratingCover(true)
@@ -226,14 +209,13 @@ const MediaItem = memo(
                 if (!cancelled) setThumbSrc(localPath)
               }
             } else {
-              videoRetryOrDelete(result.status)
+              mediaFailed(result.status)
             }
             setIsGeneratingCover(false)
           }
         } catch {
           if (!cancelled) {
-            if (isVideo) videoRetryOrDelete()
-            else imageRetryOrFail()
+            mediaFailed()
             setIsGeneratingCover(false)
           }
         } finally {
@@ -257,6 +239,7 @@ const MediaItem = memo(
             const res = await window.electronAPI.sns.proxyImage({
               url: media.url,
               key: skipDecrypt ? undefined : media.key,
+              skipFailedCache: retrySkipFailedCache.current,
             })
             if (res.success && res.videoPath) {
               const local = toLocalUrl(res.videoPath)
@@ -264,8 +247,11 @@ const MediaItem = memo(
               if (typeof mediaIndex === 'number') onDecryptRef.current?.(mediaIndex, local, true)
               onPreview(local, true, undefined, mediaIndex)
             } else {
-              window.alert('视频解密失败')
+              setError('视频暂不可用')
             }
+          } catch {
+            setError('媒体暂不可用')
+            return
           } finally {
             setIsDecrypting(false)
           }
@@ -295,6 +281,9 @@ const MediaItem = memo(
                 onDecryptRef.current?.(mediaIndex, fullSrc, false)
               }
             }
+          } catch {
+            setError('媒体暂不可用')
+            return
           } finally {
             setIsDecrypting(false)
           }
@@ -365,25 +354,14 @@ const MediaItem = memo(
       }
     }
 
-    if (deleted) {
-      return (
-        <div className="sns-media-item deleted-media">
-          <div className="deleted-placeholder">
-            <ImageOff size={20} />
-            <span>已删除</span>
-          </div>
-        </div>
-      )
-    }
-
     if (error) {
       return (
-        <div className="sns-media-item failed-media" onClick={handleRetry} title="点击重试">
-          <div className="failed-placeholder">
-            <RefreshCw size={20} />
-            <span>加载失败</span>
-          </div>
-        </div>
+        <button type="button" className="sns-media-item failed-media" onClick={handleRetry} title="重新加载媒体">
+          <span className="failed-placeholder">
+            <RefreshCw size={18} />
+            <span>{error} · 重试</span>
+          </span>
+        </button>
       )
     }
 
@@ -407,6 +385,7 @@ const MediaItem = memo(
             playsInline
             disablePictureInPicture
             disableRemotePlayback
+            onError={() => mediaFailed()}
             onLoadedMetadata={(e) => {
               e.currentTarget.currentTime = 0.1
             }}
@@ -421,7 +400,7 @@ const MediaItem = memo(
             // 1.7s 里很大一块就是图像解码与缩放）。
             decoding="async"
             onError={() => {
-              if (!loading && !isVideo) imageRetryOrFail()
+              mediaFailed()
             }}
             alt=""
           />
@@ -449,7 +428,7 @@ const MediaItem = memo(
   },
 )
 
-export const SnsMediaGrid = memo(function SnsMediaGrid({ mediaList, postType, onPreview, onDecrypt, onMediaDeleted }: SnsMediaGridProps) {
+export const SnsMediaGrid = memo(function SnsMediaGrid({ mediaList, postType, onPreview, onDecrypt }: SnsMediaGridProps) {
   if (!mediaList || mediaList.length === 0) return null
 
   const count = mediaList.length
@@ -463,7 +442,7 @@ export const SnsMediaGrid = memo(function SnsMediaGrid({ mediaList, postType, on
   return (
     <div className={`sns-media-grid ${gridClass}`}>
       {mediaList.map((media, idx) => (
-        <MediaItem key={idx} media={media} postType={postType} onPreview={onPreview} onDecrypt={onDecrypt} onMediaDeleted={onMediaDeleted} mediaIndex={idx} />
+        <MediaItem key={idx + ":" + media.url + ":" + media.thumb} media={media} postType={postType} onPreview={onPreview} onDecrypt={onDecrypt} mediaIndex={idx} />
       ))}
     </div>
   )

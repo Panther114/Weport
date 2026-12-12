@@ -20,20 +20,27 @@ export default function WeBotHistory({ run, onClose, onOpenInAi }: {
 
   useEffect(() => {
     let active = true
+    let timer: number | undefined
+    let chatId: string | undefined
     const load = async () => {
       try {
-        const chats = await api.listTranscripts(run.taskId)
-        const chat = chats.find(item => item.invocation?.runId === run.id)
-        const result = chat ? await api.getTranscript(chat.id) : null
-        if (active) setTranscript(result)
+        if (!chatId) {
+          const chats = await api.listTranscripts(run.taskId)
+          chatId = chats.find(item => item.invocation?.runId === run.id)?.id
+        }
+        const result = chatId ? await api.getTranscript(chatId) : null
+        if (active) { setTranscript(result); setError('') }
       } catch (failure) {
         if (active) setError(String(failure))
       } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+          if (run.status === 'running') timer = window.setTimeout(load, 2000)
+        }
       }
     }
     void load()
-    return () => { active = false }
+    return () => { active = false; window.clearTimeout(timer) }
   }, [api, run.id, run.taskId, run.status])
 
   const open = async () => {

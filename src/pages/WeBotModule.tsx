@@ -320,9 +320,11 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
   }
 
   const removeTask = async (task: WeBotTask) => {
-    await api.weBot.deleteTask(task.id)
-    if (editingId === task.id) closeEditor()
-    await refresh()
+    try {
+      if (!await api.weBot.deleteTask(task.id)) throw Error('任务已不存在')
+      if (editingId === task.id) closeEditor()
+      await refresh()
+    } catch (error) { setMessage('删除任务失败：' + String(error)) }
   }
 
   const runTask = async (task: WeBotTask) => {
@@ -332,14 +334,18 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
       const result = await api.weBot.runNow(task.id)
       if (!result.success) setMessage(`运行失败：${result.error || '未知错误'}`)
       await refresh()
+    } catch (error) {
+      setMessage('运行失败：' + String(error))
     } finally {
       setBusyTaskId(null)
     }
   }
 
   const toggleEnabled = async (task: WeBotTask) => {
-    await api.weBot.updateTask(task.id, { enabled: !task.enabled })
-    await refresh()
+    try {
+      if (!await api.weBot.updateTask(task.id, { enabled: !task.enabled })) throw Error('任务已不存在')
+      await refresh()
+    } catch (error) { setMessage('修改任务失败：' + String(error)) }
   }
 
   // -------------------------------------------------------------------------

@@ -20,6 +20,8 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
   const [schedules, setSchedules] = useState<ArchiveSchedule[]>([])
   const [sessions, setSessions] = useState<Array<{ username: string; displayName?: string }>>([])
   const [sessionSearch, setSessionSearch] = useState('')
+  const [sessionError, setSessionError] = useState('')
+  const [attempt, retry] = useState(0)
   const [sessionsLoading, setSessionsLoading] = useState(true)
   const [selected, setSelected] = useState<string[]>([])
   const [destination, setDestination] = useState('')
@@ -54,16 +56,20 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
     let disposed = false
     setSelected([])
     setSessions([])
+    setSessionError('')
     setSessionsLoading(Boolean(accountId))
     if (accountId) {
       void window.electronAPI.chat.getSessions().then(result => {
-        if (!disposed) setSessions(result.sessions || [])
-      }).catch(() => {}).finally(() => {
+        if (!result.success || !result.sessions) throw Error(result.error || '读取会话失败')
+        if (!disposed) setSessions(result.sessions)
+      }).catch(err => {
+        if (!disposed) setSessionError(err instanceof Error ? err.message : String(err))
+      }).finally(() => {
         if (!disposed) setSessionsLoading(false)
       })
     }
     return () => { disposed = true }
-  }, [accountId])
+  }, [accountId, attempt])
   useEffect(() => {
     if (!opened || !sessionId) return
     let disposed = false
@@ -137,7 +143,8 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
           <input className="ui-input" type="search" value={sessionSearch} placeholder="搜索会话名或微信号"
             disabled={creating || !accountId} onChange={event => setSessionSearch(event.target.value)} />
         </label>
-        {visibleSessions.length ? <div className="archive-session-list"><Virtuoso
+        {sessionError && <div className="wp-error" role="alert">{sessionError} <button type="button" className="chip" onClick={() => retry(n => n + 1)}>重试</button></div>}
+        {sessionError ? null : visibleSessions.length ? <div className="archive-session-list"><Virtuoso
           style={{ height: '100%' }}
           data={visibleSessions}
           computeItemKey={(_, session) => session.username}

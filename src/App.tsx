@@ -597,11 +597,16 @@ export default function App() {
   /** 「设置 → AI 服务」内联的提供商编辑器数据源（provider 配置只在这里可改）。 */
   const [aiSetup, setAiSetup] = useState<SetupInfo | null>(null)
 
+  const [aiSetupFailed, setAiSetupFailed] = useState(false)
   async function refreshAiSetup() {
+    setAiSetupFailed(false)
     try {
-      setAiSetup((await api.ai.getSetup()) as unknown as SetupInfo)
+      const setup = await api.ai.getSetup()
+      if (!setup) throw Error('AI 服务配置不可用')
+      setAiSetup(setup as unknown as SetupInfo)
     } catch {
       setAiSetup(null)
+      setAiSetupFailed(true)
     }
   }
 
@@ -4162,7 +4167,9 @@ export default function App() {
                     <span>提供商与密钥只在这里配置，WeportAI · WeBot · WeClone 共用</span>
                   </div>
 
-                  {aiSetup ? (
+                  {aiSetupFailed ? (
+                    <div className="wp-error" role="alert">读取 AI 服务配置失败 <button className="chip" onClick={() => void refreshAiSetup()}>重试</button></div>
+                  ) : aiSetup ? (
                     <Suspense fallback={<div className="wp-loading">正在加载 AI 服务面板…</div>}>
                       <AiSettingsModal
                         inline
@@ -4188,7 +4195,9 @@ export default function App() {
                     </h2>
                     <span>哪个功能面用哪个服务（默认都跟随默认服务）</span>
                   </div>
-                  {aiAssignments.profiles.length === 0 ? (
+                  {!aiAssignments.success ? (
+                    <div className="wp-error" role="alert">读取服务分配失败 <button className="chip" onClick={() => void refreshAiAssignments()}>重试</button></div>
+                  ) : aiAssignments.profiles.length === 0 ? (
                     <div className="empty">还没有配置任何 AI 服务。到「AI 服务」添加一个提供商与模型，这里就会出现。</div>
                   ) : (
                     <>

@@ -1,3 +1,4 @@
+import { readTimelinePage, type TimelineCursor } from '../../src/utils/snsPagination'
 import { wcdbService } from './wcdbService'
 import { ConfigService } from './config'
 import { ContactCacheService } from './contactCacheService'
@@ -1722,31 +1723,29 @@ class SnsService {
             // 1. 分页加载全部帖子
             const allPosts: SnsPost[] = []
             const pageSize = 50
-            let endTs: number | undefined = endTime  // 使用 endTime 作为分页起始上界
-            let hasMore = true
+            let cursor: TimelineCursor | null = { end: endTime || 0, offset: 0 }
+            const seen = new Set<string>()
 
             progressCallback?.({ current: 0, total: 0, status: '正在加载朋友圈数据...' })
 
-            while (hasMore) {
+            while (cursor) {
                 const controlState = getControlState()
                 if (controlState) {
                     return buildInterruptedResult(controlState, allPosts.length, 0)
                 }
-                const result = await this.getTimeline(pageSize, 0, usernames, keyword, startTime, endTs)
-                if (result.success && result.timeline && result.timeline.length > 0) {
-                    allPosts.push(...result.timeline)
-                    // 下一页的 endTs 为当前最后一条帖子的时间 - 1
-                    const lastTs = result.timeline[result.timeline.length - 1].createTime - 1
-                    endTs = lastTs
-                    hasMore = result.timeline.length >= pageSize
-                    // 如果已经低于 startTime，提前终止
-                    if (startTime && lastTs < startTime) {
-                        hasMore = false
-                    }
-                    progressCallback?.({ current: allPosts.length, total: 0, status: `已加载 ${allPosts.length} 条动态...` })
-                } else {
-                    hasMore = false
+                const page: { rows: SnsPost[]; next: TimelineCursor | null } = await readTimelinePage<SnsPost>(
+                    (limit, at) => this.getTimeline(limit, at.offset, usernames, keyword, startTime, at.end),
+                    cursor, pageSize,
+                )
+                const before = allPosts.length
+                for (const post of page.rows) {
+                    if (seen.has(post.id)) continue
+                    seen.add(post.id)
+                    allPosts.push(post)
                 }
+                if (page.next && allPosts.length === before) throw Error('朋友圈分页未推进，请重试')
+                cursor = page.next
+                progressCallback?.({ current: allPosts.length, total: 0, status: `已加载 ${allPosts.length} 条动态...` })
             }
 
             if (allPosts.length === 0) {

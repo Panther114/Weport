@@ -35,10 +35,13 @@ const fixtures = ast.statements.filter(node =>
   }).join('\n')
 const preload = join(work, 'preload.cjs')
 await build({ entryPoints: ['electron/preload.ts'], outfile: preload, bundle: true, platform: 'node', external: ['electron'] })
+const catalog = join(work, 'catalog.cjs')
+await build({ entryPoints: ['electron/services/ai/providerCatalog.ts'], outfile: catalog, bundle: true, platform: 'node' })
 const channels = [...readFileSync('electron/preload.ts', 'utf8').matchAll(/ipcRenderer\.invoke\('([^']+)'/g)].map(match => match[1])
 const bootstrap = `
 const {app,BrowserWindow,ipcMain,session,shell,desktopCapturer,clipboard}=require('electron');
 const {join}=require('node:path');
+const { getProviderCatalog } = require(${JSON.stringify(catalog)});
 const APP_VERSION=${JSON.stringify(JSON.parse(readFileSync('package.json')).version)};
 const configService={getCacheBasePath:()=>${JSON.stringify(join(work, 'empty-cache'))},get:(key)=>({decryptKey:'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',contentProtectionEnabled:false,silentStartup:false,windowCloseBehavior:'tray'}[key])};
 const readdirSync=()=>[];
@@ -235,7 +238,7 @@ try {
     }
   }
   if(requested.includes('settings')) {
-    for(const [label,file] of [['诊断','diagnostics'],['数据','settings-storage'],['外观','settings-appearance']]) {
+    for(const [label,file] of [['AI 服务','settings-ai'],['服务分配','settings-assign'],['诊断','diagnostics'],['数据','settings-storage'],['外观','settings-appearance']]) {
       await page.locator('.settings-nav-item').filter({has:page.getByText(label,{exact:true})}).click(); await page.waitForTimeout(700)
       if(file==='settings-storage') { await page.locator('.storage-settings > details > summary').click(); await page.locator('.storage-settings').evaluate(element=>element.scrollIntoView({block:'start'})) }
       await capture(file)

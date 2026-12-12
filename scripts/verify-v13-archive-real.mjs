@@ -164,7 +164,7 @@ try {
           messagesInBoundedSecond: document.messages.length, verifiedMediaBytes })
       }
       if (tier !== 'not-located') {
-        const accountId = await page.evaluate(() => window.electronAPI.dataAccess.currentAccount())
+        const accountId = await page.evaluate(() => window.electronAPI.config.get('myWxid'))
         const created = await page.evaluate(request => window.electronAPI.archive.create(request), {
           accountId, sessionIds: [sample.sessionId], destination: path.join(scratch, 'bounded-media-library'),
           dateRange: { start: row.createTime, end: row.createTime }, includeMedia: true, mediaPolicy: 'best-available',
@@ -243,7 +243,7 @@ try {
   record('tray-restore-terminal-status',{phantomTasks:0})
   if (process.argv.includes('--library')) {
     const expectedRows = await reader(chosen, 0, 0)
-    const currentAccountId = await page.evaluate(() => window.electronAPI.dataAccess.currentAccount())
+    const currentAccountId = await page.evaluate(() => window.electronAPI.config.get('myWxid'))
     const created = await page.evaluate(request => window.electronAPI.archive.create(request), {
       accountId: currentAccountId, sessionIds: [chosen], destination: path.join(scratch, 'portable-library'), includeMedia: false, mediaPolicy: 'best-available',
     })
