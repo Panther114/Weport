@@ -3899,6 +3899,17 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
   ipcMain.handle('webot:getTranscript', (_e, id: string) => weportAiService.getAutomationChat(String(id || '')))
   ipcMain.handle('webot:listRuns', (_e, taskId?: string) => ensureWeBotService().listRuns(taskId ? String(taskId) : undefined, 500))
   ipcMain.handle('webot:listNotes', (_e, options?: any) => ensureWeBotService().listNotes(options || {}))
+  ipcMain.handle('webot:exportNote', async (_event, id: string) => {
+    const note = ensureWeBotService().getNote(String(id))
+    if (!note) throw Error('笔记已不存在')
+    const target = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: 'WeBot-' + note.createdAt + '.md',
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    })
+    if (target.canceled || !target.filePath) return false
+    await writeFileAsync(target.filePath, ['# ' + note.title, note.taskTitle + ' · ' + new Date(note.createdAt).toLocaleString(), note.summary, ''].join('\n\n'), 'utf8')
+    return true
+  })
   ipcMain.handle('webot:getNote', (_e, id: string) => ensureWeBotService().getNote(String(id || '')))
   ipcMain.handle('webot:updateNote', (_e, id: string, patch: any) => ensureWeBotService().updateNote(String(id || ''), patch || {}))
   ipcMain.handle('webot:deleteNote', (_e, id: string) => ensureWeBotService().deleteNote(String(id || '')))
@@ -6192,6 +6203,14 @@ async function runScreenshotMode() {
   }
 
   const clickTab = async (label: string): Promise<boolean> => {
+    if (label === 'WeBot 笔记') {
+      await clickTab('WeBot')
+      for (let i = 0; i < 50; i++) {
+        if (await mainWindow?.webContents.executeJavaScript("(() => { const b = document.querySelector('[data-webot-notes]'); b?.click(); return !!b })()", true)) return true
+        await sleep(100)
+      }
+      return false
+    }
     if (label === '诊断') {
       await clickTab('设置')
       await sleep(100)

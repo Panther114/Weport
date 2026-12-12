@@ -165,6 +165,12 @@ try {
       await page.locator('input').filter({visible:true}).first().fill('公园'); await page.locator('input').filter({visible:true}).first().press('Enter'); await page.waitForTimeout(600)
     }
     await capture(tab)
+    if (tab === 'webot') {
+      await page.locator('[data-webot-notes]').click()
+      await page.locator('.webot-note').first().waitFor()
+      await capture('webot-notes')
+      await page.locator('[data-tab="webot"]').click()
+    }
     if(tab==='export') {
       const start = page.getByRole('button', { name: '开始导出', exact: true })
       const search = page.getByRole('searchbox', { name: '搜索导出会话' })

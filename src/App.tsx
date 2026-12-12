@@ -1,3 +1,4 @@
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import ToastStack, { pushToast } from './components/ui/ToastStack'
 import NotificationCaptureSetting from './components/settings/NotificationCaptureSetting'
 import { exportDateRange } from './utils/exportDateRange'
@@ -349,7 +350,9 @@ const EXPORT_DEFAULTS = {
  */
 const NAV_GROUPS: Array<{ id: string; label: string }> = [
   { id: 'wechat', label: '微信' },
+  { id: 'data', label: '数据' },
   { id: 'intelligence', label: '智能' },
+  { id: 'tools', label: '工具' },
 ]
 
 const TABS: Array<{
@@ -361,17 +364,17 @@ const TABS: Array<{
   hint: string
 }> = [
   { id: 'connect', label: '连接微信', icon: PlugZap, group: 'wechat', hint: '数据目录、账号与解密密钥' },
-  { id: 'export', label: '导出数据', icon: Download, group: 'wechat', hint: '选择会话与格式，导出到本地' },
-  { id: 'archive', label: '归档库', icon: Archive, group: 'wechat', hint: '创建、验证与离线阅读可迁移归档' },
+  { id: 'export', label: '导出数据', icon: Download, group: 'data', hint: '选择会话与格式，导出到本地' },
+  { id: 'archive', label: '归档库', icon: Archive, group: 'data', hint: '创建、验证与离线阅读可迁移归档' },
   { id: 'reader', label: '聊天阅读', icon: ReaderIcon, group: 'wechat', hint: '在应用里直接翻阅本地聊天记录（只读）' },
   { id: 'sns', label: '朋友圈', icon: Images, group: 'wechat', hint: '浏览与导出朋友圈动态' },
-  { id: 'poster', label: '海报', icon: PosterIcon, group: 'wechat', hint: '把一段对话或动态做成可分享的图片' },
-  { id: 'analytics', label: '分析', icon: LineChart, group: 'wechat', hint: '全局与群聊统计图表' },
-  { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'wechat', hint: '防撤回触发与已撤回消息' },
-  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'wechat', hint: '弹窗外观、玻璃样式与接收范围' },
+  { id: 'poster', label: '海报', icon: PosterIcon, group: 'data', hint: '把一段对话或动态做成可分享的图片' },
+  { id: 'analytics', label: '分析', icon: LineChart, group: 'data', hint: '全局与群聊统计图表' },
+  { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'tools', hint: '防撤回触发与已撤回消息' },
+  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'tools', hint: '弹窗外观、玻璃样式与接收范围' },
   { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '本地聊天记录分析助手' },
   { id: 'webot', label: 'WeBot', icon: CalendarClock, group: 'intelligence', hint: '按时间或新消息触发的分析任务' },
-  { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'intelligence', hint: '任务留下的结论与记录' },
+  { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'webot-internal', hint: '任务留下的结论与记录' },
   { id: 'weclone', label: 'WeClone', icon: Fingerprint, group: 'intelligence', hint: '从聊天记录构建可对话的人格副本' },
   { id: 'search', label: '搜索', icon: SearchIcon, group: 'wechat', hint: '跨会话搜索消息、标签与收藏' },
   { id: 'settings', label: '设置', icon: SettingsIcon, group: 'system', hint: '启动、外观、AI 服务、数据与接口' },
@@ -402,6 +405,7 @@ function StatusChip({ ok, label }: { ok: boolean; label: string }) {
 
 export default function App() {
   const [version, setVersion] = useState('')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('weport.railCollapsed') === 'true')
   const [tab, setTab] = useState<Tab>('connect')
   const [dbPath, setDbPath] = useState('')
   const [exportPath, setExportPath] = useState('')
@@ -2122,6 +2126,7 @@ export default function App() {
 
   function renderRailItem(t: (typeof TABS)[number], label = t.label) {
     const Icon = t.icon
+    const active = tab === t.id || (tab === 'webot-notes' && t.id === 'webot')
     // Setup and diagnostics must remain available when connection prerequisites fail.
     const needsDatabase = ['export', 'reader', 'sns', 'poster', 'analytics', 'antirecall', 'search'].includes(t.id)
     const locked = needsDatabase && (!allReady || (updateInfo?.forced === true && updateInfo.allowReadOnly === false))
@@ -2129,15 +2134,17 @@ export default function App() {
       <button
         key={t.id}
         type="button"
-        aria-current={tab === t.id ? 'page' : undefined}
+        aria-current={active ? 'page' : undefined}
+        title={label}
+        aria-label={label}
         className="rail-item"
         data-tab={t.id}
         data-nav-label={t.label}
-        data-active={tab === t.id}
+        data-active={active}
         disabled={locked}
         onClick={() => switchTab(t.id)}
       >
-        <Icon size={16} strokeWidth={tab === t.id ? 2 : 1.6} />
+        <Icon size={16} strokeWidth={active ? 2 : 1.6} />
         <span>{label}</span>
       </button>
     )
@@ -2330,7 +2337,7 @@ export default function App() {
   const backgroundKind = backgroundKindOf(appearance.backgroundPlaybackPath)
 
   return (
-    <div className="shell">
+    <div className="shell" data-collapsed={collapsed}>
       <svg aria-hidden="true" className="navigation-gradient-defs" width="0" height="0">
         <defs>
           <linearGradient id="weport-navigation-gradient" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
@@ -2430,6 +2437,11 @@ export default function App() {
       </GlassSurface>
 
       <header className="topbar">
+        <button type="button" className="icon-btn-ghost rail-toggle" aria-expanded={!collapsed}
+          title={collapsed ? '展开侧栏' : '收起侧栏'} aria-label={collapsed ? '展开侧栏' : '收起侧栏'}
+          onClick={() => { setCollapsed(!collapsed); localStorage.setItem('weport.railCollapsed', String(!collapsed)) }}>
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
         <div className="topbar-title">
           <h2>{activeTab.label}</h2>
           <p>{activeTab.hint}</p>
@@ -2469,7 +2481,7 @@ export default function App() {
         </div>
       )}
 
-      <div className="workspace" key={tab}>
+      <div className="workspace" key={tab === 'webot-notes' ? 'webot' : tab}>
         {tab === 'connect' && (
           /* 重排：原来是「左栏 = 数据位置 + 账号，右栏 = 密钥」的两列排布，读起来
              是 1 → 3 → 2 —— 密钥排在账号前面，而它实际上必须最后做。现在改成
@@ -3158,7 +3170,7 @@ export default function App() {
         )}
         {(tab === 'webot' || tab === 'webot-notes') && (
           <Suspense fallback={<LazyFallback label={tab === 'webot-notes' ? 'WeBot 笔记' : 'WeBot'} />}>
-            <WeBotModule key={selectedWxid} section={tab === 'webot-notes' ? 'notes' : 'tasks'} onOpenInAi={id => {
+            <WeBotModule key={selectedWxid} onSectionChange={next => switchTab(next === 'notes' ? 'webot-notes' : 'webot')} section={tab === 'webot-notes' ? 'notes' : 'tasks'} onOpenInAi={id => {
               setWeBotChatRequest({ account: selectedWxid, id })
               switchTab('ai')
             }} />

@@ -596,7 +596,7 @@
 
 .webot-note-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -676,7 +676,8 @@
 
 .webot-note-actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-left: auto;
 }
 
@@ -688,3 +689,37 @@
 @media (max-width: 900px) {
   .webot-card { grid-template-columns: minmax(0, 1fr); }
 }
+
+.webot-toolbar .webot-filter { width: auto; margin-right: auto; }
+.webot .webot-runs {
+  padding: 0;
+  gap: 2px;
+  background: transparent;
+  border: none;
+}
+.webot .webot-run {
+  background: transparent;
+  border: none;
+  min-height: 28px;
+  justify-content: center;
+  padding: 3px 6px;
+  &:hover { background: var(--accent-softer); }
+}
+.webot-run-outcome {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+.webot-run-detail { color: var(--accent); }
+.webot-note-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 24%) auto;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.webot-budget summary { cursor: pointer; color: var(--text-dim); }
+.webot .webot-note { padding: 10px 14px; }
+.webot .webot-note footer { gap: 4px; }

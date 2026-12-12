@@ -705,6 +705,7 @@ interface ElectronApi {
     getTranscript: (id: string) => ReturnType<ElectronApi['ai']['getChat']>
     listRuns: (taskId?: string) => Promise<WeBotRun[]>
     listNotes: (options?: { taskId?: string; limit?: number }) => Promise<WeBotNote[]>
+    exportNote: (id: string) => Promise<boolean>
     getNote: (id: string) => Promise<WeBotNote | null>
     updateNote: (id: string, patch: { pinned?: boolean }) => Promise<WeBotNote | null>
     /** 逐条删除一条笔记（卡片右上角的 ✕）。 */

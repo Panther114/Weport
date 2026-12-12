@@ -388,6 +388,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getTranscript: (id: string) => ipcRenderer.invoke('webot:getTranscript', id),
     listRuns: (taskId?: string) => ipcRenderer.invoke('webot:listRuns', taskId),
     listNotes: (options?: { taskId?: string; limit?: number }) => ipcRenderer.invoke('webot:listNotes', options),
+    exportNote: (id: string) => ipcRenderer.invoke('webot:exportNote', id),
     getNote: (id: string) => ipcRenderer.invoke('webot:getNote', id),
     /** 置顶是笔记唯一的状态：已读/未读整条功能在 v1.0.1 删除。 */
     updateNote: (id: string, patch: { pinned?: boolean }) => ipcRenderer.invoke('webot:updateNote', id, patch),

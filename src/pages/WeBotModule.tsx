@@ -29,6 +29,7 @@ const HOUR12_OPTIONS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
 interface Props {
   section: WeBotSection
+  onSectionChange: (section: WeBotSection) => void
   onOpenInAi: (chatId: string) => void
 }
 
@@ -66,9 +67,14 @@ type Draft = ReturnType<typeof emptyDraft>
  * 的两面 —— 任务产出笔记，笔记链接回任务。分成两个平级入口只会让用户在
  * 两个页面之间来回跳。
  */
-export default function WeBotModule({ section, onOpenInAi }: Props) {
+export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Props) {
   const api = window.electronAPI
   const [tasks, setTasks] = useState<WeBotTask[]>([])
+  const [filter, setFilter] = useState<'all' | 'enabled' | 'paused' | 'failed'>('all')
+  const [query, setQuery] = useState('')
+  const [noteTask, setNoteTask] = useState('')
+  const [noteDate, setNoteDate] = useState('')
+  const [saving, setSaving] = useState(false)
   const [notes, setNotes] = useState<WeBotNote[]>([])
   const [minimized, setMinimized] = useState(() => new Set(minimizedNoteIds))
   const [deleteTarget, setDeleteTarget] = useState<WeBotNote | 'all' | null>(null)
@@ -120,7 +126,7 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
         api.weBot.listTasks(),
         // 笔记板只放**成功运行**的结论（失败的在运行记录里）。服务端已经过滤，
         // 渲染层不再自己筛 —— 两处各筛一次迟早会分叉。
-        api.weBot.listNotes(),
+        api.weBot.listNotes({ limit: 500 }),
         api.weBot.listRuns(),
       ])
       setTasks(nextTasks)
@@ -218,6 +224,21 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
     return map
   }, [runs])
 
+  const visibleNotes = useMemo(() => notes.filter(note => {
+    const date = new Date(note.createdAt)
+    const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+    return (!noteTask || note.taskId === noteTask) && (!noteDate || day === noteDate) &&
+      [note.title, note.taskTitle, note.summary].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  }).sort((a,b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt), [notes, query, noteTask, noteDate])
+  const visibleTasks = tasks.filter(task => filter === 'all' ||
+    (filter === 'failed' ? runsByTask.get(task.id)?.[0]?.status === 'error' : task.enabled === (filter === 'enabled')))
+  const outcome = (run: WeBotRun) => {
+    if (run.error) return /ENOTFOUND|fetch failed|ECONN/i.test(run.error) ? '无法连接模型服务，请检查网络与服务地址' : run.error
+    if (run.outcome === 'no-change') return '没有新的相关消息'
+    if (run.outcome === 'duplicate') return '本次内容已处理'
+    const note = notes.find(item => item.runId === run.id)
+    return note ? note.title : run.status === 'running' ? '正在处理…' : run.noteId ? '已生成笔记' : '无笔记'
+  }
   const startCreate = () => {
     setEditingId(null)
     setDraft(emptyDraft())
@@ -276,7 +297,8 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
     return { kind: 'interval', everyMinutes: value.everyMinutes, anchorMs: 0 }
   }
 
-  const save = async () => {
+  const save = async (test = false) => {
+    if (saving) return
     if (!draft.title.trim()) {
       setMessage('请先填写任务标题')
       return
@@ -290,9 +312,10 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
       limits: { maxMessages: draft.maxMessages, maxInputChars: draft.maxInputChars, maxTotalTokens: draft.maxTotalTokens, timeoutMs: draft.timeoutSeconds * 1000 },
     }
     if (digest && !draft.references.length) { setMessage('请先用 @ 选择摘要会话；范围在创建后固定。'); return }
+    setSaving(true)
     try {
       if (editingId) {
-        await api.weBot.updateTask(editingId, {
+        const updated = await api.weBot.updateTask(editingId, {
           title: draft.title.trim(),
           description: draft.description.trim(),
           schedule,
@@ -302,8 +325,10 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
           references: draft.references,
           ...(digest ? { digest } : {}),
         })
+        if (!updated) throw Error('任务不存在，请刷新列表')
       } else {
-        await api.weBot.createTask({
+        const created = await api.weBot.createTask({
+          enabled: !test,
           title: draft.title.trim(),
           description: draft.description.trim(),
           schedule,
@@ -313,13 +338,20 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
           references: draft.references,
           ...(digest ? { digest } : {}),
         })
+        if (test) {
+          closeEditor()
+          setFilter('all')
+          await refresh()
+          await runTask(created)
+          return
+        }
       }
-      setMessage('')
+      setFilter('all')
       closeEditor()
       await refresh()
     } catch (error) {
       setMessage(`保存失败：${String((error as Error)?.message || error)}`)
-    }
+    } finally { setSaving(false) }
   }
 
   const removeTask = async (task: WeBotTask) => {
@@ -419,17 +451,14 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
 
   return (
     <div className="webot">
-      {/* 顶部不再放「定时任务 / 笔记」切换 —— 左侧栏的 WeBot / WeBot 笔记
-          就是同一个动作，一页里两套等价导航只会让人犹豫该点哪个。
-          这里只保留一条紧凑工具栏：左边说明当前视图，右边放该视图的动作。 */}
       <div className="webot-toolbar">
-        <div>
-          <span className="webot-toolbar-sub">
-            {section === 'tasks'
-              ? `${tasks.length} 个任务`
-              : `${notes.length} 条笔记`}
-          </span>
+        <div className="ui-segmented" role="group" aria-label="WeBot 视图">
+          <button type="button" aria-pressed={section === 'tasks'} onClick={() => onSectionChange('tasks')}>任务 · {tasks.length}</button>
+          <button type="button" data-webot-notes aria-pressed={section === 'notes'} onClick={() => onSectionChange('notes')}>笔记 · {notes.length}</button>
         </div>
+        {section === 'tasks' && <select className="ui-input webot-filter" aria-label="任务状态" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
+          <option value="all">全部任务</option><option value="enabled">已启用</option><option value="paused">已暂停</option><option value="failed">上次失败</option>
+        </select>}
         <div className="webot-toolbar-actions">
           {section === 'tasks' ? (
             <button type="button" className="primary-btn" onClick={openCreate}>
@@ -716,8 +745,8 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
                 <span>允许与其他任务同时运行（默认串行，避免同时抢占数据库）</span>
               </label>
                   {draft.digestTemplate !== 'custom' ? (
-                    <fieldset className="webot-budget">
-                      <legend>运行限制</legend>
+                    <details className="webot-budget">
+                      <summary>高级设置 · 运行限制</summary>
                       <p className="webot-hint">只读取所选账号与会话的新增消息；首次检查近七天。来源范围创建后固定。</p>
                       <div className="webot-budget-grid">
                         <label className="webot-field"><span>每次最多消息数</span><input type="number" min={1} max={1000} value={draft.maxMessages} onChange={e => setDraft(prev => ({ ...prev, maxMessages: Number(e.target.value) }))} /></label>
@@ -726,16 +755,18 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
                         <label className="webot-field"><span>超时秒数</span><input type="number" min={1} max={300} value={draft.timeoutSeconds} onChange={e => setDraft(prev => ({ ...prev, timeoutSeconds: Number(e.target.value) }))} /></label>
                       </div>
                       <p className="webot-hint">没有新增时不调用模型、不通知。每次最多一次请求；Token 预算不是账单硬上限，结论需复核。</p>
-                    </fieldset>
+                    </details>
                   ) : null}
                 </div>
               </div>
 
+              <p className="webot-hint">{draft.triggerMode === 'schedule' ? describeSchedule(buildSchedule(draft)) : '匹配新消息时运行'} · 需保持 Weport 运行。退出或休眠期间不会执行，恢复后按补跑设置处理。</p>
               <div className="webot-editor-actions">
                 <button type="button" className="ghost-btn" onClick={closeEditor}>
                   取消
                 </button>
-                <button type="button" className="primary-btn" onClick={() => void save()}>
+                {!editingId && draft.triggerMode === 'schedule' && <button type="button" className="secondary-btn" disabled={saving} title="保存为暂停状态并真实运行一次，可能产生模型费用" onClick={() => void save(true)}>保存并试运行（暂不启用）</button>}
+                <button type="button" className="primary-btn" disabled={saving} onClick={() => void save()}>
                   <Check size={14} />
                   {editingId ? '保存修改' : '创建任务'}
                 </button>
@@ -750,7 +781,8 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
               </div>
             ) : null}
 
-            {tasks.map((task) => {
+            {tasks.length > 0 && !visibleTasks.length && <p className="webot-empty">没有符合条件的任务</p>}
+            {visibleTasks.map((task) => {
               const taskRuns = runsByTask.get(task.id) || []
               const lastRun = taskRuns[0]
               const logOpen = openLogs.has(task.id)
@@ -770,7 +802,7 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
                       <span>
                         <Clock size={12} /> {task.trigger ? `消息正则：/${task.trigger.pattern}/${task.trigger.flags} · 冷却 ${task.trigger.cooldownSeconds} 秒` : describeSchedule(task.schedule)}
                       </span>
-                      <span>{task.trigger ? task.enabled ? '等待新消息匹配' : '已停用' : `下次 ${describeNextRun(task.nextRunAt)}`}</span>
+                      <span>{!task.enabled ? '已暂停' : task.trigger ? '等待新消息匹配' : `下次 ${describeNextRun(task.nextRunAt)}`}</span>
                     </div>
 
                     {task.references.length > 0 ? (
@@ -786,9 +818,9 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
 
                   </div>
                   <div className="webot-card-actions">
-                    <button type="button" className="ghost-btn" disabled={busyTaskId === task.id} onClick={() => void runTask(task)} title="立即运行一次">
+                    <button type="button" className="ghost-btn" disabled={running || !!busyTaskId || (!!task.trigger && !task.enabled)} onClick={() => void runTask(task)} title="立即运行一次">
                       <Play size={13} />
-                      {busyTaskId === task.id ? '运行中…' : '运行'}
+                      {running ? '运行中…' : lastRun?.status === 'error' ? '重试' : '运行'}
                     </button>
                     <button type="button" className="ghost-btn" onClick={() => openEdit(task)}>
                       <PenLine size={13} /> 编辑
@@ -821,17 +853,19 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
                   {task.triggerError ? <div className="webot-card-error" role="alert">消息触发：{task.triggerError}</div> : null}
 
                   {logOpen || lastRun ? (
-                    <div className="webot-runs" aria-label={`${task.title} 的运行记录`}>
+                    <div className="webot-runs" data-expanded={logOpen} aria-label={`${task.title} 的运行记录`}>
                       {taskRuns.length === 0 ? (
                         <div className="webot-runs-empty">这个任务还没有运行过。</div>
                       ) : (
                         (logOpen ? taskRuns : taskRuns.slice(0, 1)).map((run) => (
                           <button type="button" className="webot-run" key={run.id} data-status={run.status} onClick={() => setSelectedRunId(run.id)}>
                             <div className="webot-run-head">
-                              <span className="webot-run-time">{formatStamp(run.startedAt)}</span>
+                              <span className="webot-run-time">{!logOpen && '上次运行 · '}{formatStamp(run.startedAt)}</span>
                               <span className="webot-run-status" data-status={run.status}>
                                 {runStatusLabel(run.status)}
                               </span>
+                              <span className="webot-run-outcome">{outcome(run)}</span>
+                              <span className="webot-run-detail">查看详情</span>
                               <span className="webot-run-duration">{formatDuration(run.durationMs)}</span>
                             </div>
                           </button>
@@ -851,8 +885,17 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
             <div className="webot-empty">还没有笔记。任务跑完后，结果会以简短卡片的形式出现在这里。</div>
           ) : null}
 
+          <div className="webot-note-filters">
+            <input className="ui-input" type="search" aria-label="搜索笔记" placeholder="搜索标题、内容或任务" value={query} onChange={e => setQuery(e.target.value)} />
+            <select className="ui-input" aria-label="来源任务" value={noteTask} onChange={e => setNoteTask(e.target.value)}>
+              <option value="">全部任务</option>
+              {Array.from(new Map(notes.map(n => [n.taskId, n.taskTitle]))).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </select>
+            <input className="ui-input" aria-label="笔记日期" type="date" value={noteDate} onChange={e => setNoteDate(e.target.value)} />
+          </div>
+          {notes.length > 0 && !visibleNotes.length && <p className="webot-empty">没有匹配的笔记</p>}
           <div className="webot-note-list">
-            {notes.map((note) => (
+            {visibleNotes.map((note) => (
               <article className="webot-note" key={note.id}>
                 <header>
                   <h4><button type="button" className="ghost-btn" aria-expanded={!minimized.has(note.id)} onClick={() => toggleNote(note.id)}>{minimized.has(note.id) ? <ChevronRight size={13} /> : <ChevronDown size={13} />}{note.title}</button></h4>
@@ -872,14 +915,19 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
                     </span>
                   ))}
                   <div className="webot-note-actions">
+                    {runs.some(r => r.id === note.runId) && <button type="button" className="ghost-btn" onClick={() => setSelectedRunId(note.runId)}>来源</button>}
+                    <button type="button" className="ghost-btn" onClick={() => void navigator.clipboard.writeText(note.summary).then(() => pushToast('ok', '笔记已复制')).catch(() => setMessage('复制笔记失败'))}>复制</button>
+                    <button type="button" className="ghost-btn" onClick={() => void api.weBot.exportNote(note.id).then(saved => { if (saved) pushToast('ok', '已导出 Markdown') }).catch(() => setMessage('导出笔记失败'))}>导出</button>
                     <button
                       type="button"
                       className="ghost-btn"
                       aria-pressed={note.pinned}
                       title={note.pinned ? '取消置顶' : '置顶'}
                       onClick={async () => {
-                        await api.weBot.updateNote(note.id, { pinned: !note.pinned })
-                        await refresh()
+                        try {
+                          if (!await api.weBot.updateNote(note.id, { pinned: !note.pinned })) throw Error('笔记不存在')
+                          await refresh()
+                        } catch (error) { setMessage('更新笔记失败：' + String(error)) }
                       }}
                     >
                       <Pin size={13} />
