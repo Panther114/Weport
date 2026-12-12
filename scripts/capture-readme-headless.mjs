@@ -90,7 +90,7 @@ app.whenReady().then(async()=>{
  override('snapshot:list',()=>({success:true,snapshots:[]}));
  override('backup:list',()=>({success:true,backups:[]}));
  override('storage:status',()=>({entries:['media','cache','search-index','archive-library','ai-data','ai-workspace','model-cache','exports'].map(kind=>({kind,path:'D:\\\\demo\\\\Weport\\\\'+kind,retention:['search-index','model-cache'].includes(kind)?'derived-rebuildable':'user-managed'})),relocation:null,cleanup:null,mediaPath:'D:\\\\demo\\\\Weport\\\\media',exportPath:DEMO_EXPORT_PATH}));
- override('weclone:chat',(_e,cloneId,message,history,guard)=>{globalThis.__readmeCalls.push({channel:'weclone:chat',cloneId,message,history,guard});return {success:true,reply:/Hello|weekend|park/.test(message)?'Sounds good. Let’s meet at three.':'可以，下午三点见。',meta:{cloneId,providerId:'demo-only',model:'synthetic-fixture'}}});
+ override('weclone:chat',(_e,cloneId,message,history)=>{globalThis.__readmeCalls.push({channel:'weclone:chat',cloneId,message,history});return {success:true,reply:/Hello|weekend|park/.test(message)?'Sounds good. Let’s meet at three.':'可以，下午三点见。',meta:{cloneId,providerId:'demo-only',model:'synthetic-fixture'}}});
  override('export:exportSessions',async(event,root,options)=>{
    globalThis.__readmeCalls.push({channel:'export:exportSessions',root,options});
    if(globalThis.__readmeProgressGate) {
@@ -223,18 +223,12 @@ try {
       const exported=await app.evaluate(()=>globalThis.__readmeCalls.findLast(c=>c.channel==='export:exportSessions'))
       if(exported?.options.mediaPolicy!=='original-only'||exported.options.dateRange.end-exported.options.dateRange.start!==18000)throw Error('Reader export options lost at IPC')
       await page.locator('.reader-export-options').waitFor({ state: 'hidden' })
-      await page.getByRole('button',{name:'复制范围',exact:true}).click()
-      await page.locator('.reader-row[data-kind="text"]').first().click()
-      await page.getByRole('button',{name:'WeClone 回复草稿',exact:true}).click()
-      await page.getByLabel('选择草稿使用的分身').selectOption('clone-demo-1')
-      if(await page.getByRole('button',{name:'生成一次草稿',exact:true}).isEnabled())throw Error('Draft consent gate missing')
-      await page.getByRole('checkbox',{name:/我已审阅片段/}).check()
-      await page.getByRole('button',{name:'生成一次草稿',exact:true}).click()
-      await page.getByLabel('可编辑的回复草稿').waitFor()
-      const drafted=await app.evaluate(()=>globalThis.__readmeCalls.find(c=>c.channel==='weclone:chat'))
-      if(drafted?.guard.accountId!=='wxid_demo'||drafted.guard.sessionId!=='family@chatroom'||drafted.history.length!==0)throw Error('Reader draft account guard lost at IPC')
-      await page.locator('.reader-reply-output').scrollIntoViewIfNeeded()
-      await capture('reader-draft')
+      const clock=page.locator('.reader-row[data-kind="text"] .reader-time').first()
+      await clock.click()
+      await page.locator('body > .reader-action-layer .reader-actions').waitFor({state:'visible'})
+      await capture('reader-actions')
+      await page.keyboard.press('Escape')
+      await page.locator('.reader-action-layer').waitFor({state:'hidden'})
     }
   }
   if(requested.includes('settings')) {

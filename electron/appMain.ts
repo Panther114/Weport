@@ -3994,8 +3994,8 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
   // （还没生成过克隆、模型 key 不可用）需要具体的下一步指引。
   ipcMain.handle(
     'weclone:chat',
-    (_e, cloneId: string, message: string, history?: Array<{ role: string; content: string }>, readerGuard?: { accountId: string; sessionId: string }) =>
-      weCloneService.chatWithClone({ cloneId: String(cloneId || ''), message: String(message || ''), history, readerGuard })
+    (_e, cloneId: string, message: string, history?: Array<{ role: string; content: string }>) =>
+      weCloneService.chatWithClone({ cloneId: String(cloneId || ''), message: String(message || ''), history })
   )
   ipcMain.handle('weclone:cancel', () => {
     wecloneControllers.get('generate')?.abort()

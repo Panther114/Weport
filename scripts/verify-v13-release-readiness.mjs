@@ -52,7 +52,7 @@ for(const capture of captures.captures){assert(!capture.visible&&capture.stddev>
 const images=[...fs.readFileSync('README.md','utf8').matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map(match=>match[1])
 assert(images.length>10)
 assert(images.every(file=>captures.readmeImages.includes(file)))
-assert(['reader-export','reader-draft','reader-narrow','settings-light','search-semantic'].every(tab=>captures.captures.some(capture=>capture.tab===tab)))
+assert(['reader-export','reader-actions','reader-narrow','settings-light','search-semantic'].every(tab=>captures.captures.some(capture=>capture.tab===tab)))
 const rendered=json('.ui-probe/readme-current/receipt.json');assert.equal(rendered.errors.length,0);assert.equal(rendered.missing.length,0)
 const bench=json('.ui-probe/bench-last.json')
 assert.equal(bench.measurementMode,'hidden-offscreen-compositor');assert.equal(bench.appAsarSha256,fileHash(artifact))

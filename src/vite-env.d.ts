@@ -759,7 +759,7 @@ interface ElectronApi {
      * 和分身对话 —— **完全在本机完成**（人格档案 + 本地检索 + 用户自己的模型 API）。
      * `hint` 是给用户看的下一步指引（还没生成过克隆 / 模型 key 不可用）。
      */
-    chat: (cloneId: string, message: string, history?: Array<{ role: string; content: string }>, readerGuard?: { accountId: string; sessionId: string }) => Promise<{
+    chat: (cloneId: string, message: string, history?: Array<{ role: string; content: string }>) => Promise<{
       success: boolean
       reply?: string
       elapsedMs?: number
