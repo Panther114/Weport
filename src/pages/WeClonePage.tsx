@@ -1,5 +1,5 @@
 import { pushToast } from '../components/ui/ToastStack'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  Users,
   XCircle,
 } from 'lucide-react'
 import { EmptyState } from '../components/EmptyState'
@@ -26,7 +25,7 @@ import { useLiveTask } from '../hooks/useLiveTask'
 import { LIVE_TASK, liveTask } from '../utils/liveTask'
 import type { WeCloneListItem, WeCloneProgressInfo } from '../types/weclone'
 
-type WeCloneSection = 'hub' | 'manage' | 'create'
+type WeCloneSection = 'manage' | 'create'
 
 /**
  * 上次停留的分区 —— **模块级**，活得比这个页面久。
@@ -40,7 +39,7 @@ type WeCloneSection = 'hub' | 'manage' | 'create'
  *      把用户送回 manage/hub 等于让他自己再点一次才能看见进度。
  *      "切走再回来还得重新找一遍进度"正是用户报的那件事。
  */
-let lastSection: WeCloneSection = 'hub'
+let lastSection: WeCloneSection = 'manage'
 
 export default function WeClonePage() {
   const api = window.electronAPI
@@ -189,28 +188,13 @@ export default function WeClonePage() {
 
   // ---------------------------------------------------------------- 派生统计
   const totalClones = clones.length
-  const latestCutoff = useMemo(() => {
-    let max = ''
-    for (const c of clones) {
-      if (c.knowledgeCutoff && c.knowledgeCutoff > max) max = c.knowledgeCutoff
-    }
-    return max
-  }, [clones])
-
-  /**
-   * 最近那个克隆的生成深度（段数 / 耗时）。
-   *
-   * 入口页原来只说"N 个 WeClone · 知识截止 X"—— 那是**数据范围**，不是
-   * **生成质量**。用户最想知道的是"这次它到底读了多少段、跑了多久"，因为
-   * 「它不了解我」的抱怨只有这两个数字能回答。详情在卡片上，一眼可见的
-   * 摘要放在入口页。
-   */
-  const latestDepth = useMemo(() => {
-    const newest = [...clones].sort((a, b) => String(b.generatedAt).localeCompare(String(a.generatedAt)))[0]
-    if (!newest || !newest.shardCount) return ''
-    const minutes = Math.round((newest.elapsedMs || 0) / 60000)
-    return `${newest.shardCount} 段${minutes > 0 ? ` · ${minutes} 分钟` : ''}`
-  }, [clones])
+  const [models, setModels] = useState('读取模型分配…')
+  useEffect(() => {
+    void api.ai.getConsumerAssignments().then(({consumers}) => {
+      const name = (id: string) => consumers.find(item => item.consumer === id)?.model || '尚未配置'
+      setModels('生成：' + name('weclone') + ' · 对话首选：' + name('chat'))
+    }).catch(() => setModels('模型信息不可用，请在设置中检查服务分配'))
+  }, [api, section])
 
   const handleRefreshAll = useCallback(() => {
     setListLoading(true)
@@ -236,8 +220,9 @@ export default function WeClonePage() {
 
     // 前置检查 2：AI 服务配置
     try {
-      const setup = await api.ai.getSetup()
-      if (!setup.profiles || setup.profiles.length === 0 || !setup.hasApiKey) {
+      const { consumers, profiles } = await api.ai.getConsumerAssignments()
+      const generation = consumers.find(row => row.consumer === 'weclone')
+      if (!generation?.model || !profiles.some(row => row.id === generation.profileId && row.hasApiKey)) {
         pushToast('err', '请先配置 WePort AI', '生成人格档案需要可用的 AI 服务，请前往「设置 → AI 服务」添加')
         return
       }
@@ -306,44 +291,6 @@ export default function WeClonePage() {
     }
   }, [api, confirmDelete, deleteBusy, pushToast, refreshList])
 
-  // ---------------------------------------------------------------- Hub（入口选择）
-  if (section === 'hub') {
-    return (
-      <div className="v09-page analytics-hub weclone-hub">
-        {/* hero 与页面头重复，去掉后两张卡片能在不滚动的情况下全部可见
-            （与「分析」入口同样的处理）。 */}
-        <div className="analytics-hub-cards">
-          <button type="button" className="analytics-big-card" onClick={() => gotoSection('manage')}>
-            <div className="analytics-big-icon">
-              <Users size={44} strokeWidth={1.4} />
-            </div>
-            <div className="analytics-big-title">管理 WeClone</div>
-            <div className="analytics-big-desc">
-              {totalClones > 0
-                ? `${totalClones} 个 WeClone · 知识截止 ${latestCutoff || '—'}${latestDepth ? ` · ${latestDepth}` : ''} · 全部仅存本机`
-                : '查看已生成的 WeClone · 档案预览、行为设置与本机对话'}
-            </div>
-            <div className="analytics-big-arrow">
-              <span>进入管理</span>
-              <ArrowRight size={15} />
-            </div>
-          </button>
-          <button type="button" className="analytics-big-card" onClick={() => gotoSection('create')}>
-            <div className="analytics-big-icon">
-              <Sparkles size={44} strokeWidth={1.4} />
-            </div>
-            <div className="analytics-big-title">新建 WeClone</div>
-            <div className="analytics-big-desc">逐段提炼全部聊天记录 · 可选脱敏 · 可随时取消</div>
-            <div className="analytics-big-arrow">
-              <span>开始生成</span>
-              <ArrowRight size={15} />
-            </div>
-          </button>
-        </div>
-      </div>
-    )
-  }
-
   // ---------------------------------------------------------------- 工具栏（manage / create 共用）
   const toolbar = (
     <div className="v09-toolbar">
@@ -351,7 +298,7 @@ export default function WeClonePage() {
         <Fingerprint size={17} />
         <span>{section === 'manage' ? '管理 WeClone' : '新建 WeClone'}</span>
         <span className="v09-sub">
-          {section === 'manage' ? '人格档案与每个克隆的行为设置' : '逐段提炼聊天记录，生成本地人格档案'}
+          {models}
         </span>
       </div>
       <div className="v09-actions">
@@ -363,10 +310,8 @@ export default function WeClonePage() {
             档案保存在本机
           </span>
         )}
-        <button type="button" className="chip" onClick={() => gotoSection('hub')}>
-          <ArrowLeft size={14} />
-          返回
-        </button>
+        {section === 'create' ? <button type="button" className="chip" onClick={() => gotoSection('manage')}><ArrowLeft size={14} />返回档案</button> :
+          <button type="button" className="chip weclone-new" onClick={() => gotoSection('create')}><Sparkles size={14} />{generating ? '查看进度' : '新建 WeClone'}</button>}
       </div>
     </div>
   )
@@ -394,7 +339,7 @@ export default function WeClonePage() {
             <EmptyState
               icon={Fingerprint}
               title="还没有 WeClone"
-              hint="前往「新建 WeClone」，把聊天记录逐段提炼成人格档案。全程在本机完成，不会上传到任何服务器。"
+              hint="前往「新建 WeClone」，把聊天记录逐段提炼成人格档案。生成时会将材料发给分配的模型服务。"
             />
             <div className="weclone-empty-cta">
               <button className="primary-btn" type="button" disabled={generating} onClick={() => gotoSection('create')}>
@@ -522,7 +467,7 @@ export default function WeClonePage() {
             <ShieldAlert size={12} />
             <span>
               已关闭脱敏：语料会保留原文，人格档案里也可能出现原始的手机号、住址等内容。
-              数据仍然只存在本机，但你自己跟它聊天时会看到这些。
+              未遮盖的材料会交给模型服务，可能包含隐私信息。
             </span>
           </p>
         )}
@@ -600,7 +545,7 @@ export default function WeClonePage() {
           <ShieldCheck size={12} />
           <span>
             你的聊天记录、生成出的档案与语料<strong>只保存在本机</strong>
-            ：不上传、不经过任何 Weport 服务器。对话时只会把它们交给你配置的那个模型。
+            。生成及对话时，相关内容会发送给配置的模型服务。
           </span>
         </p>
       </div>

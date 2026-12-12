@@ -60,6 +60,7 @@ import {
 import {
     loadSessionItems,
     loadSessions,
+    itemFromMoment,
     loadSnsItems,
     loadItemImage,
     manualQuoteItem,
@@ -111,7 +112,8 @@ function readSavedPosterTemplates(): SavedPosterTemplate[] {
  *    "导出中请勿切页"。真正长的那部分（写盘）在主进程里，由 `poster:saveImage`
  *    的 Promise 负责。
  */
-export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPosterRequest }) {
+type PosterRequest = ReaderPosterRequest | { moment: import('../types/sns').SnsPost }
+export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRequest }) {
     const [workflowStep, setWorkflowStep] = useState<PosterWorkflowStep>('content')
     const [options, setOptions] = useState<PosterOptions>(DEFAULT_POSTER_OPTIONS)
     const [items, setItems] = useState<PosterItem[]>([])
@@ -141,7 +143,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
     const [savedTemplates, setSavedTemplates] = useState<SavedPosterTemplate[]>(readSavedPosterTemplates)
     const [templateName, setTemplateName] = useState('')
     const importTemplateRef = useRef<HTMLInputElement | null>(null)
-    const consumedSourceRef = useRef<ReaderPosterRequest | null>(null)
+    const consumedSourceRef = useRef<PosterRequest | null>(null)
     const [qrNote, setQrNote] = useState<string | null>(null)
     const previewRef = useRef<PosterPreviewHandle | null>(null)
 
@@ -152,6 +154,18 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
 
     useEffect(() => {
         if (!sourceRequest || consumedSourceRef.current === sourceRequest) return
+        if ('moment' in sourceRequest) {
+            let current = true
+            setSource('sns')
+            setLoadingItems(true)
+            void itemFromMoment(sourceRequest.moment).then(item => {
+                if (!current) return
+                setItems([item])
+                if (item.imageUnavailable) setStatus({ kind: 'warn', text: '首张图片不可用，请核对海报内容' })
+            }).catch(e => { if (current) setStatus({ kind: 'error', text: String(e) }) })
+              .finally(() => { if (current) setLoadingItems(false) })
+            return () => { current = false }
+        }
         consumedSourceRef.current = sourceRequest
         const sourceItems = posterItemsFromReaderMessages(sourceRequest.messages)
         setSource('session')
@@ -563,6 +577,8 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
                             className="poster-workflow-step"
                             data-step={step.id}
                             data-active={active}
+                            disabled={step.id !== 'content' && !visibleItems.length}
+                            title={step.id !== 'content' && !visibleItems.length ? '先选择可见内容或试用示例' : undefined}
                             aria-current={active ? 'step' : undefined}
                             onClick={() => setWorkflowStep(step.id)}
                         >
@@ -581,6 +597,12 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
                     <div key={workflowStep} className="poster-step-scroll" data-step={workflowStep}>
                         {workflowStep === 'content' ? (
                             <>
+                                {!items.length && <div className="poster-start"><span>在阅读器多选消息、从朋友圈带入动态，或直接写一句话。</span>
+                                    <button className="secondary-btn" disabled={loadingItems} onClick={() => {
+                                        setSource('manual')
+                                        setItems([manualQuoteItem({ text: '雨停了，桥下的水面映着整座城的灯。', senderName: '示例' })])
+                                        setWorkflowStep('style')
+                                    }}>用示例预览</button></div>}
                                 <PosterSourcePanel
                                     source={source}
                                     onSourceChange={setSource}
@@ -648,6 +670,11 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
                                 </div>
 
                                 <PosterTemplatePicker options={options} onApply={(id) => setOptions((prev) => applyTemplate(prev, id))} />
+                                <div className="poster-start">画布
+                                    {([[12000,'长图'],[1080,'1:1'],[1440,'3:4'],[1920,'9:16']] as const).map(([height,name]) =>
+                                        <button key={height} className="chip" aria-pressed={options.pageMaxHeight === height} onClick={() => patchOptions({pageMaxHeight:height})}>{name}</button>)}
+                                    <small>超长单条自动加高，避免裁切。</small>
+                                </div>
                                 <div className="poster-template-current">
                                     <span className="poster-template-current-dot" />
                                     <span>当前：<strong>{activeTemplate.name}</strong> · {activeTemplate.hint}</span>

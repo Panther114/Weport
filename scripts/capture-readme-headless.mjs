@@ -74,8 +74,8 @@ app.whenReady().then(async()=>{
  override('config:updateWxidEntry',()=>({success:true}));
  override('task:status',()=>globalThis.__readmeTaskStatus || {});
  override('bug-report:clear-images',()=>({success:true}));
- override('ai:getAssignments',()=>({success:true,consumers:[],profiles:demoAiSetup().profiles,activeProfileId:demoAiSetup().profiles[0].id}));
- override('ai:getConsumerAssignments',()=>({success:true,consumers:[],profiles:demoAiSetup().profiles,activeProfileId:demoAiSetup().profiles[0].id}));
+ override('ai:getAssignments',()=>({success:true,consumers:['chat','weclone','webot'].map(consumer=>({consumer,model:demoAiSetup().model,profileId:demoAiSetup().profiles[0].id,profileName:demoAiSetup().profiles[0].name,followsDefault:true})),profiles:demoAiSetup().profiles,activeProfileId:demoAiSetup().profiles[0].id}));
+ override('ai:getConsumerAssignments',()=>({success:true,consumers:['chat','weclone','webot'].map(consumer=>({consumer,model:demoAiSetup().model,profileId:demoAiSetup().profiles[0].id,profileName:demoAiSetup().profiles[0].name,followsDefault:true})),profiles:demoAiSetup().profiles,activeProfileId:demoAiSetup().profiles[0].id}));
  override('app:getLaunchAtStartupStatus',()=>({enabled:false,supported:true}));
  override('export:getExportLog',()=>null);
  override('mcp:getStatus',()=>({running:false,port:5032}));
@@ -209,6 +209,7 @@ try {
       checks.push('export-scope-filters-format-date-layout-and-stable-progress')
     }
     if(tab==='archive') {
+      if(await page.getByRole('button',{name:'新建归档',exact:true}).count()) await page.getByRole('button',{name:'新建归档',exact:true}).click()
       const search = page.getByRole('searchbox', { name: '会话' })
       await search.fill('一家人')
       await page.getByRole('checkbox', { name: '一家人', exact: true }).check()
@@ -270,7 +271,7 @@ try {
     await page.getByRole('dialog', { name: '筛选条件' }).waitFor()
     await page.keyboard.press('Escape')
     if(await filter.getAttribute('aria-expanded')!=='false') throw Error('Filter picker did not dismiss')
-    await page.locator('.sp-semantic summary').click()
+    await page.getByRole('button',{name:'语义模型设置'}).click()
     await page.getByRole('button',{name:'E5 聊天语义（query/query）',exact:true}).click()
     const prefixes=await page.locator('.sp-semantic-fields input').evaluateAll(inputs=>inputs.slice(3).map(input=>input.value))
     if(prefixes.length!==2||prefixes.some(prefix=>prefix!=='query: '))throw Error('Semantic preset lost preprocessing fields')
@@ -352,13 +353,26 @@ try {
     await snsExport.waitFor({ state: 'hidden' });
     checks.push('webot-editor-and-sns-export-controls');
     await page.locator('[data-tab="weclone"]').click();
-    await page.locator('.analytics-big-card').first().click();
     await page.locator('.weclone-card').waitFor();
     await capture('weclone-manage');
     await page.getByRole('button',{name:'行为',exact:true}).first().click();
     await capture('weclone-behavior');
     await page.locator('.weclone-settings-dialog').getByRole('button',{name:'完成',exact:true}).click();
     checks.push('weclone-management-action-hierarchy');
+    await page.locator('[data-tab="poster"]').click()
+    const styleStep = page.locator('.poster-workflow-step[data-step="style"]')
+    await styleStep.waitFor()
+    if (!await styleStep.isDisabled()) throw Error('Empty poster can advance')
+    await page.getByRole('button',{name:'用示例预览'}).click()
+    await page.getByRole('button',{name:'3:4',exact:true}).click()
+    await page.waitForFunction(() => document.querySelector('.poster-stage .pp-page')?.offsetHeight === 1440)
+    await capture('poster-sample')
+    checks.push('poster-guard-and-actual-3-4-page')
+    await page.locator('[data-tab="sns"]').click()
+    await page.getByRole('button',{name:'制作海报',exact:true}).first().click()
+    await page.locator('.poster-stage .pp-page').first().waitFor()
+    await capture('poster-moment')
+    checks.push('moment-direct-poster')
 
 
     // Desktop app minimum width, rather than a mobile layout it does not support.
@@ -374,7 +388,7 @@ try {
     await page.getByRole('button',{name:'浅色',exact:true}).click();
     for(const tab of ['ai','webot','weclone','sns','archive','search','export','poster']) {
       await page.locator('[data-tab="'+tab+'"]').click();await page.waitForTimeout(150);
-      if(tab==='weclone') { if(await page.locator('.analytics-big-card').count())await page.locator('.analytics-big-card').first().click(); await page.locator('.weclone-card').waitFor(); }
+      if(tab==='weclone') { await page.locator('.weclone-card').waitFor(); }
       await capture(tab+'-light');
     }
     checks.push('all-major-control-surfaces-in-light-theme');

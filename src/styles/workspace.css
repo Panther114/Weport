@@ -308,3 +308,18 @@
 .ai-shell.ws-hidden { grid-template-columns:clamp(190px,16vw,220px) minmax(0,1fr) 0; }
 .ai-handoff { margin:auto; max-width:680px; }
 .ai-handoff button,.ai-error-bubble button { margin-left:8px; }
+
+.poster-start { display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);padding:6px 0; }
+.poster-start span { flex:1;min-width:120px; }
+.poster-start button[aria-pressed=true],.analytics-tab[aria-pressed=true] { color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent); }
+.poster-workflow-step:disabled { opacity:.52;cursor:default; }
+
+.settings-nav > input { width:100%;min-width:0;flex:none; }
+.settings-nav:has(.settings-nav-item) .settings-empty { display:none; }
+.settings-nav-item:is([title*='提供商'],[title*='Todoist'],[title*='备份'],[title*='运行自检']) { margin-top:5px; }
+.settings-nav .settings-nav-item { min-height:32px;flex:none; }
+.settings-pane .sp-semantic { font-size:13px;line-height:1.65; }
+
+.export-outcome {display:grid;gap:5px;overflow-wrap:anywhere;font-size:12px;}
+.connectors-panel details { font-size:12px;line-height:1.65;padding-block:6px; }
+.settings-nav { overflow:auto; max-height:100%; }

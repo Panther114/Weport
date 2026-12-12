@@ -312,7 +312,7 @@ export function paginateBlocks(
         pages.push({
             index: pages.length,
             blocks: withHeader,
-            height: pageHeight(withHeader),
+            height: Math.max(options.pageMaxHeight <= 1920 ? options.pageMaxHeight : 0, pageHeight(withHeader)),
             itemKeys: withHeader.map((b) => b.itemKey).filter((k): k is string => Boolean(k)),
         })
         current = []

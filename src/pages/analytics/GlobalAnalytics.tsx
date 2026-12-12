@@ -99,6 +99,7 @@ export const GlobalAnalytics: React.FC = () => {
   const [rankingLoading, setRankingLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [detailsLoading, setDetailsLoading] = useState(false)
+  const [failures, setFailures] = useState<Record<string,{message:string; retry:()=>Promise<void>}>>({})
   const [detailsError, setDetailsError] = useState('')
   const loadRevision = useRef(0)
   const [error, setError] = useState<string | null>(null)
@@ -155,28 +156,38 @@ export const GlobalAnalytics: React.FC = () => {
     setLoading(true)
     setError(null)
     setDetailsError('')
+    setFailures({})
     setDetailsLoading(true)
     if (force) rankingCacheRef.current.clear()
     try {
       // Ready-to-render core statistics must not wait for cursor-based charts.
-      const [statsRes, timeRes, exclRes] = await Promise.all([
-        window.electronAPI.analytics.getOverallStatistics(force),
-        window.electronAPI.analytics.getTimeDistribution(force),
-        window.electronAPI.analytics.getExcludedUsernames(),
-      ])
+      const statsRes = await window.electronAPI.analytics.getOverallStatistics(force)
       if (request !== loadRevision.current) return
       if (statsRes.success && statsRes.data) setStats(statsRes.data)
       else { setError(statsRes.error || '加载统计失败'); setDetailsLoading(false); return }
-      if (timeRes.success) setTimeDist(timeRes.data)
-      else setDetailsError(timeRes.error || '时段统计加载失败')
-      if (exclRes.success) setExcluded(exclRes.data || [])
       setLoading(false)
-      const detail = async (label: string, work: () => Promise<void>) => {
+      const detail = async (label: string, work: () => Promise<void>): Promise<void> => {
+        if (request !== loadRevision.current) return
         try { await work() } catch (error) {
-          if (request === loadRevision.current) setDetailsError(previous => [previous, `${label}：${String(error)}`].filter(Boolean).join('；'))
+          if (request === loadRevision.current) setFailures(previous => ({
+            ...previous, [label]: { message: String(error), retry: async () => {
+              setFailures(old => { const copy = { ...old }; delete copy[label]; return copy })
+              await detail(label, work)
+            } },
+          }))
         }
       }
       void Promise.all([
+        detail('时段统计', async () => {
+          const result = await window.electronAPI.analytics.getTimeDistribution(force)
+          if (!result.success) throw Error(result.error || '加载失败')
+          if (request === loadRevision.current) setTimeDist(result.data)
+        }),
+        detail('排除名单', async () => {
+          const result = await window.electronAPI.analytics.getExcludedUsernames()
+          if (!result.success) throw Error('加载失败')
+          if (request === loadRevision.current) setExcluded(result.data || [])
+        }),
         detail('发送趋势', async () => {
           const result = await window.electronAPI.analytics.getSelfSentDailyDistribution()
           if (!result.success) throw new Error(result.error || '加载失败')
@@ -428,7 +439,8 @@ export const GlobalAnalytics: React.FC = () => {
   return (
     <div className="analytics-global">
       {detailsLoading ? <div className="v09-sub" role="status">基本统计已就绪，正在加载详细图表…</div> : null}
-      {detailsError ? <div className="wp-error" role="alert">{detailsError}</div> : null}
+      {Object.entries(failures).map(([label, failure]) => <div key={label} className="wp-error" role="alert">{label}加载失败 · {failure.message} <button className="chip" onClick={() => void failure.retry()}>重试{label}</button></div>)}
+      {detailsError ? <div className="wp-error" role="alert">{detailsError} <button className="chip" onClick={() => { setDetailsError(''); void loadRankings(rankingLimit, includeGroups, { force:true }) }}>重试排行</button></div> : null}
       {/* 页面顶部改成和其他页一致的状态条：左边一句话说清「这些数字覆盖什么
           范围」，右边一个刷新。原来是一个光秃秃的 chip 加一行灰字，既不像按钮区
           也不像说明区。 */}

@@ -74,7 +74,7 @@ const toDayKey = (ts: number) => {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 }
 
-export default function SnsPage({ accountId }: { accountId: string }) {
+export default function SnsPage({ accountId, onPoster }: { accountId: string; onPoster?: (post: SnsPost) => void }) {
   const [authors, setAuthors] = useState<SnsAuthor[]>([])
   const [authorsLoading, setAuthorsLoading] = useState(true)
   const [authorSearch, setAuthorSearch] = useState('')
@@ -833,12 +833,13 @@ export default function SnsPage({ accountId }: { accountId: string }) {
         post={post}
         onPreview={(src, isVideo, live, mediaIndex) => handlePreviewPost(post, src, isVideo, live, mediaIndex)}
         onDecrypt={(mediaIndex, src, isVideo) => previewSrcsRef.current.set(`${post.id}:${mediaIndex}`, { src, isVideo })}
+        onPoster={onPoster}
         onDebug={setDebugPost}
         onDelete={handlePostDelete}
         onOpenAuthorPosts={handleOpenAuthor}
       />
     ),
-    [handlePreviewPost, handlePostDelete, handleOpenAuthor],
+    [handlePreviewPost, handlePostDelete, handleOpenAuthor, onPoster],
   )
 
   return (

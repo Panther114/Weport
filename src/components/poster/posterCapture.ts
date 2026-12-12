@@ -213,6 +213,13 @@ export async function captureNode(node: HTMLElement, options: CaptureOptions = {
     const height = node.offsetHeight
     if (width <= 0 || height <= 0) throw new Error('导出节点没有可抓取的布局尺寸')
     const canvas = await html2canvas(node, {
+        // html2canvas parses both document backgrounds even for a nested page.
+        // Keep Chromium's color(srgb ...) workspace tints out of the cloned canvas.
+        onclone(doc) {
+            for (const root of [doc.documentElement, doc.body]) {
+                root.style.setProperty('background-color', 'transparent', 'important')
+            }
+        },
         backgroundColor: options.backgroundColor ?? null,
         width,
         height,

@@ -445,32 +445,7 @@ export async function loadSnsItems(options: {
         const items: PosterItem[] = []
         for (let i = 0; i < posts.length; i++) {
             const post = posts[i]
-            const id = str(post.id).trim() || `sns:${i}`
-            const nickname = str(post.nickname).trim()
-            const text = str(post.contentDesc).trim()
-            const media = Array.isArray(post.media) ? (post.media as SnsMediaLike[]) : []
-            items.push({
-                key: id,
-                sessionId: str(post.username).trim() || 'sns',
-                senderName: nickname,
-                senderUsername: str(post.username).trim() || undefined,
-                senderAvatarUrl: str(post.avatarUrl).trim() || undefined,
-                isSend: false,
-                ts: normalizeTimestamp(post.createTime),
-                kind: media.length > 0 ? 'image' : 'text',
-                text: text || str(post.linkTitle).trim(),
-                imageUnavailable: media.length > 0,
-                imageAlt: '朋友圈图片',
-                visible: true,
-            })
-            if (options.inlineImages && media.length > 0) {
-                const src = await proxyMedia(media[0])
-                if (src) {
-                    const created = items[items.length - 1]
-                    created.imageSrc = src
-                    created.imageUnavailable = false
-                }
-            }
+            items.push(await itemFromMoment(post, Boolean(options.inlineImages), i))
         }
         return { items }
     } catch (e) {
@@ -510,4 +485,35 @@ export function manualQuoteItem(input: { text: string; senderName?: string; isSe
         text: input.text,
         visible: true,
     }
+}
+
+export async function itemFromMoment(post: SnsPostLike, inlineImages = true, i = 0): Promise<PosterItem> {
+    const items: PosterItem[] = []
+    const id = str(post.id).trim() || `sns:${i}`
+    const nickname = str(post.nickname).trim()
+    const text = str(post.contentDesc).trim()
+    const media = Array.isArray(post.media) ? (post.media as SnsMediaLike[]) : []
+    items.push({
+        key: id,
+        sessionId: str(post.username).trim() || 'sns',
+        senderName: nickname,
+        senderUsername: str(post.username).trim() || undefined,
+        senderAvatarUrl: str(post.avatarUrl).trim() || undefined,
+        isSend: false,
+        ts: normalizeTimestamp(post.createTime),
+        kind: media.length > 0 ? 'image' : 'text',
+        text: text || str(post.linkTitle).trim(),
+        imageUnavailable: media.length > 0,
+        imageAlt: '朋友圈图片',
+        visible: true,
+    })
+    if (inlineImages && media.length > 0) {
+        const src = await proxyMedia(media[0])
+        if (src) {
+            const created = items[items.length - 1]
+            created.imageSrc = src
+            created.imageUnavailable = false
+        }
+    }
+    return items[0]
 }

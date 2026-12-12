@@ -5567,7 +5567,7 @@ async function runV09DumpMode() {
   log(`anaTab = ${JSON.stringify(anaTab)}`)
   if (!anaTab?.ok) { results.fail = 'analytics tab missing'; log('FAIL: 未找到分析页签'); app.exit(1); return }
   await dumpDom('hub', {
-    bigCards: '.analytics-big-card',
+    bigCards: '.analytics-tab',
     bigTitles: '.analytics-big-title',
     bigIcons: '.analytics-big-icon',
   })
@@ -5575,7 +5575,7 @@ async function runV09DumpMode() {
   if ((hubDom.bigCards?.count ?? 0) < 4) { results.fail = 'hub cards missing'; log('FAIL: 分析入口未展示四个报告入口'); app.exit(1); return }
 
   // 3) 全局分析
-  await wc.executeJavaScript(`(() => { const b = document.querySelector('.analytics-big-card'); b?.click(); return !!b; })()`)
+  await wc.executeJavaScript(`(() => { const b = document.querySelector('.analytics-tab'); b?.click(); return !!b; })()`)
   await sleep(2600)
   await dumpDom('global', {
     statCards: '.stat-card',
@@ -5619,8 +5619,8 @@ const globalDom = results.global as Record<string, any>
 
   // 4) 年度报告
   await wc.executeJavaScript(`(() => { const b = document.querySelector('.analytics-page .v09-actions .chip'); b?.click(); return !!b; })()`)
-  await waitForSelector('.analytics-big-card')
-  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[2]?.click(); return cards.length; })()`)
+  await waitForSelector('.analytics-tab')
+  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[2]?.click(); return cards.length; })()`)
   await waitForSelector('.annual-year-row .chip')
   await dumpDom('annualYears', { yearChips: '.annual-year-row .chip' })
   const annualYearsDom = results.annualYears as Record<string, any>
@@ -5652,7 +5652,7 @@ const globalDom = results.global as Record<string, any>
   // 5) 关闭年度报告 → 返回选择 → 群聊分析
   await wc.executeJavaScript(`(() => { const b = Array.from(document.querySelectorAll('.annual-actions .icon-btn-ghost')); b[0]?.click(); return b.length; })()`)
   await sleep(1000)
-  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[3]?.click(); return cards.length; })()`)
+  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[3]?.click(); return cards.length; })()`)
   await waitForSelector('.dual-report-friend')
   await dumpDom('dualReport', {
     friendRows: '.dual-report-friend',
@@ -5664,7 +5664,7 @@ const globalDom = results.global as Record<string, any>
   if (!dualOk) { results.fail = 'dual report assertions failed'; log('FAIL: 双人报告入口断言失败'); app.exit(1); return }
   await wc.executeJavaScript(`(() => { const b = document.querySelector('.dual-report-page .annual-actions .chip'); b?.click(); return !!b; })()`)
   await sleep(1000)
-  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[1]?.click(); return cards.length; })()`)
+  await wc.executeJavaScript(`(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[1]?.click(); return cards.length; })()`)
   await sleep(2200)
   await dumpDom('groupList', { groups: '.group-item', groupNames: '.group-item-name' })
   const groupListDom = results.groupList as Record<string, any>
@@ -5824,7 +5824,7 @@ const groupDetailDom = results.groupDetail as Record<string, any>
       return !!back;
     })()`)
     await sleep(900)
-    const cardClick = await wc.executeJavaScript(`(() => { const c = document.querySelector('.analytics-big-card'); c?.click(); return !!c; })()`)
+    const cardClick = await wc.executeJavaScript(`(() => { const c = document.querySelector('.analytics-tab'); c?.click(); return !!c; })()`)
     await sleep(2000)
     const global = await wc.executeJavaScript(`
       (() => {
@@ -6982,7 +6982,7 @@ async function runScreenshotMode() {
     log(`[screenshot] sns state = ${JSON.stringify(state)}`)
   })
   // 7.2) 分析入口（两个大卡片并排）
-  await captureV09('analytics-hub', 'analytics-hub.png', ['.analytics-big-card'], async () => {
+  await captureV09('analytics-hub', 'analytics-hub.png', ['.analytics-tab'], async () => {
     await clickTab('分析')
     await sleep(400)
     await mainWindow!.webContents.executeJavaScript(
@@ -6993,7 +6993,7 @@ async function runScreenshotMode() {
   // 7.3) 全局分析（统计卡片 + 图表）
   await captureV09('global', 'analytics-global.png', ['.analytics-global .analytics-summary-strip'], async () => {
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const c = document.querySelector('.analytics-big-card'); c?.click(); return !!c; })()`,
+      `(() => { const c = document.querySelector('.analytics-tab'); c?.click(); return !!c; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -7004,9 +7004,9 @@ async function runScreenshotMode() {
       `(() => { const back = document.querySelector('.analytics-page .v09-actions .chip'); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[2]?.click(); return !!cards[2]; })()`,
+      `(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[2]?.click(); return !!cards[2]; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -7025,14 +7025,14 @@ async function runScreenshotMode() {
       true,
     ).catch(() => false)
     await sleep(500)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
       `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择')); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[1]?.click(); return !!cards[1]; })()`,
+      `(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[1]?.click(); return !!cards[1]; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -7054,9 +7054,9 @@ async function runScreenshotMode() {
       true,
     ).catch(() => false)
     await sleep(500)
-    await waitForDom('.analytics-big-card', isRealScreenshotMode ? 120 : 40)
+    await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const cards = document.querySelectorAll('.analytics-big-card'); cards[3]?.click(); return !!cards[3]; })()`,
+      `(() => { const cards = document.querySelectorAll('.analytics-tab'); cards[3]?.click(); return !!cards[3]; })()`,
       true,
     ).catch(() => false)
     await sleep(700)
@@ -7271,22 +7271,14 @@ async function runScreenshotMode() {
   // WeClone（人格克隆）：进入时停在 hub（入口选择），因此断言 hub 的节点。
   // 注意 .weclone-server-chip 只在 manage 段渲染，用它会在 hub 上误判为
   // "did not render" —— 断言必须对应当前实际渲染的那一段。
-  await captureV09('weclone', 'weclone.png', ['.weclone-hub', '.analytics-hub-cards'], async () => {
+  await captureV09('weclone', 'weclone.png', ['.weclone-grid', '.weclone-empty-cta'], async () => {
     await clickTab('WeClone')
   })
 
   // WeClone 的 manage / create 两段此前从未被渲染过（hub 是唯一有截图的界面），
   // 各自补一张：没有截图的界面就等于没有验证过。
   await captureV09('weclone-manage', 'weclone-manage.png', ['.weclone-grid', '.weclone-empty-cta'], async () => {
-    await mainWindow!.webContents.executeJavaScript(
-      `(() => {
-         const b = Array.from(document.querySelectorAll('.analytics-big-card')).find((x) => x.textContent.includes('管理 WeClone'));
-         b?.click();
-         return !!b;
-       })()`,
-      true,
-    ).catch(() => false)
-    await sleep(600)
+    await sleep(300)
   })
 
   await captureV09('weclone-create', 'weclone-create.png', ['.weclone-generate-main'], async () => {
@@ -7301,7 +7293,7 @@ async function runScreenshotMode() {
     await sleep(400)
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.analytics-big-card')).find((x) => x.textContent.includes('新建 WeClone'));
+         const b = Array.from(document.querySelectorAll('.weclone-new')).find((x) => x.textContent.includes('新建 WeClone'));
          b?.click();
          return !!b;
        })()`,

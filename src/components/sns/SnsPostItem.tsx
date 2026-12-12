@@ -171,6 +171,7 @@ interface SnsPostItemProps {
   post: SnsPost
   onPreview: (src: string, isVideo?: boolean, liveVideoPath?: string, mediaIndex?: number) => void
   onDecrypt?: (mediaIndex: number, src: string, isVideo?: boolean) => void
+  onPoster?: (post: SnsPost) => void
   onDebug: (post: SnsPost) => void
   onDelete?: (postId: string, username: string) => void
   onOpenAuthorPosts?: (post: SnsPost) => void
@@ -181,6 +182,7 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
   post,
   onPreview,
   onDecrypt,
+  onPoster,
   onDebug,
   onDelete,
   onOpenAuthorPosts,
@@ -254,9 +256,10 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
               {(dbDeleted) && (
                 <span className="post-deleted-badge">
                   <Trash2 size={12} />
-                  <span>已删除</span>
+                  <span>本地记录已删除</span>
                 </span>
               )}
+              {onPoster && <button type="button" className="chip" onClick={e => { e.stopPropagation(); onPoster(post) }}>制作海报</button>}
               <button
                 className="icon-btn-ghost delete-btn"
                 onClick={(e) => {

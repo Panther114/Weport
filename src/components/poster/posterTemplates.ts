@@ -234,7 +234,7 @@ function normalizePosterOptions(value: unknown): PosterOptions | null {
             strength: VALID_STRENGTHS.has(redaction.strength as RedactionStrength) ? redaction.strength as RedactionStrength : DEFAULT_POSTER_OPTIONS.redaction.strength,
             kinds: kinds.length ? [...new Set(kinds)] : [...DEFAULT_REDACTION_KINDS],
         },
-        pageMaxHeight: Math.round(numeric(input.pageMaxHeight, DEFAULT_POSTER_OPTIONS.pageMaxHeight, 4000, 20000)),
+        pageMaxHeight: [1080, 1440, 1920].includes(Number(input.pageMaxHeight)) ? Number(input.pageMaxHeight) : Math.round(numeric(input.pageMaxHeight, DEFAULT_POSTER_OPTIONS.pageMaxHeight, 4000, 20000)),
         zoom: numeric(input.zoom, DEFAULT_POSTER_OPTIONS.zoom, 0.2, 1),
     }
 }
