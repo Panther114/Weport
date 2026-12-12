@@ -57,7 +57,7 @@ import { evidenceReference, evidenceId, evidenceContentHash, validateClaim, type
 import { assertDataScope, restrictSearchResult, validateDataScope, type DataAccessScope } from './dataAccessService'
 import { retrieveIndexedMessages } from './searchRetrieval'
 import { migrateLegacyAi } from './ai/accountMigration'
-import { loadChatIndexes, persistChatIndexes } from './ai/automationStorage'
+import { findUnindexedChats, loadChatIndexes, persistChatIndexes } from './ai/automationStorage'
 import { appendArchive, readArchive, readTranscript, mergeTranscript } from './ai/transcriptStorage'
 import { resolveStorageLocation } from './storageLocations'
 import { CodingWorkspace } from './ai/codingWorkspace'
@@ -1013,6 +1013,16 @@ export class WeportAiService {
 
   listChats(options?: { includeAutomations?: boolean }): AiChatMeta[] {
     return this.loadChats().filter(chat => options?.includeAutomations || chat.invocation?.kind !== 'automation' || chat.openedInAi)
+  }
+
+  restoreMissingChats(): number {
+    const chats = this.loadChats()
+    const recovered = findUnindexedChats(this.sessionsDir, chats)
+    if (!recovered.length) return 0
+    const previous = chats.length
+    chats.push(...recovered)
+    try { this.persistChats() } catch (error) { chats.splice(previous); throw error }
+    return recovered.length
   }
 
   listAutomationChats(taskId?: string): AiChatMeta[] {

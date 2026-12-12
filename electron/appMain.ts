@@ -3807,6 +3807,20 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
     weportAiService.updateSetup(patch || {})
     return { success: true }
   })
+  ipcMain.handle('ai:restoreMissing', () => weportAiService.restoreMissingChats())
+  ipcMain.handle('ai:exportChat', async (_event, id: string) => {
+    const data = weportAiService.getChat(String(id))
+    if (!data) throw Error('对话不存在')
+    const target = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: 'WeportAI-' + data.chat.createdAt + '.md',
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    })
+    if (!target.filePath || target.canceled) return false
+    const turns = data.messages.filter(m => (m.role === 'assistant' || m.role === 'user') && m.content)
+      .map(m => '## ' + (m.role === 'user' ? '我' : 'WeportAI') + ' · ' + new Date(m.createdAt).toLocaleString() + '\n\n' + m.content)
+    await writeFileAsync(target.filePath, ['# ' + data.chat.title, ...turns, ''].join('\n\n'), 'utf8')
+    return true
+  })
   ipcMain.handle('ai:listChats', () => ({ chats: weportAiService.listChats() }))
   ipcMain.handle('ai:createChat', (_e, title?: string, options?: { memoryEnabled?: boolean }) => ({ chat: weportAiService.createChat(title, undefined, options) }))
   ipcMain.handle('ai:renameChat', (_e, chatId: string, title: string) => ({
@@ -4517,6 +4531,8 @@ function installScreenshotDemoHandlers() {
   override('ai:activateProfile', () => ({ success: true }))
   override('ai:deleteProfile', () => ({ success: true }))
   override('ai:testProfile', () => ({ success: true, models: ['deepseek-v4-flash', 'deepseek-v4-pro'] }))
+  override('ai:restoreMissing', () => 0)
+  override('ai:exportChat', () => false)
   override('ai:listChats', () => ({ chats: [demoAiChatData().chat] }))
   override('ai:createChat', () => ({ chat: demoAiChatData().chat }))
   override('ai:getChat', () => demoAiChatData())

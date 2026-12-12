@@ -295,3 +295,16 @@
   .shell { transition: grid-template-columns 180ms ease-out; }
   .shell :is(.topbar,.rail,.panel,.workspace) { transition: background-color 180ms, border-color 180ms; }
 }
+
+.ai-library { display:grid; gap:6px; padding:6px 10px; }
+.ai-library input { min-width:0; width:100%; padding:4px 8px; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:7px; height:30px; }
+.ai-library div { display:flex; gap:4px; }
+.ai-library button { flex:1; height:28px; font-size:12px; color:var(--text-muted); border:0; border-radius:6px; background:transparent; }
+.ai-library button:is(:hover,[aria-pressed=true]) { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%, transparent); }
+.ai-chat-list small,.ai-library small,.ai-handoff { display:block; padding:5px; font-size:12px; color:var(--text-muted); }
+.ai-chat-list section { min-width:0; }
+.ai-chat-item:not(:hover,:focus-within) .ai-chat-del { display:none; }
+.ai-chat-item:focus-within .ai-chat-del { opacity:1; visibility:visible; pointer-events:auto; }
+.ai-shell.ws-hidden { grid-template-columns:clamp(190px,16vw,220px) minmax(0,1fr) 0; }
+.ai-handoff { margin:auto; max-width:680px; }
+.ai-handoff button,.ai-error-bubble button { margin-left:8px; }

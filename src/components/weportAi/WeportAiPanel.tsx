@@ -1,7 +1,7 @@
 import { groupTurns } from './turns'
 import { pushToast } from '../ui/ToastStack'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Pin, X } from 'lucide-react'
 import ReferencePicker, { type ReferenceCandidate, type ReferencePickerHandle } from '../reference/ReferencePicker'
 import FloatingLayer from '../ui/FloatingLayer'
 import { findActiveMention, referenceKindLabel, rewriteMentionQuery, stripMention, type ChatReference } from '../../utils/mentionTrigger'
@@ -341,7 +341,34 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   const [busy, setBusy] = useState(false)
   const [actions, setActions] = useState<AiAction[]>([])
   const [actionsOpen, setActionsOpen] = useState(false)
-  const [wsCollapsed, setWsCollapsed] = useState(false)
+  const [wsCollapsed, setWsCollapsed] = useState(() => window.innerWidth < 1150)
+  useEffect(() => {
+    const small = matchMedia('(max-width: 1149px)')
+    const resize = () => setWsCollapsed(small.matches)
+    small.addEventListener('change', resize)
+    return () => small.removeEventListener('change', resize)
+  }, [])
+  const [query, setQuery] = useState('')
+  const [automation, setAutomation] = useState(false)
+  const [runs, setRuns] = useState<AiChatMeta[]>([])
+  const [pins, setPins] = useState<string[]>(() => {
+    try { const ids = JSON.parse(localStorage.getItem('ai.pins') || '[]'); return Array.isArray(ids) ? ids : [] } catch { return [] }
+  })
+  const [repair, setRepair] = useState(false)
+  const drafts = useRef(new Map<string, { input: string; references: ChatReference[]; top?: number }>())
+  const pendingScroll = useRef<number | undefined>(undefined)
+  const failedInputs = useRef(new Map<string, string>())
+  const filtered = (automation ? runs : chats).filter(chat => chat.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const groups = [
+    { label: '置顶', items: filtered.filter(chat => pins.includes(chat.id)) },
+    { label: automation ? 'WeBot 运行记录' : '对话', items: filtered.filter(chat => !pins.includes(chat.id)) },
+  ]
+  useEffect(() => {
+    if (!automation) return
+    let valid = true
+    void api.weBot.listTranscripts().then(list => { if (valid) setRuns(list) }).catch(e => { if (valid) pushToast('err', String(e)) })
+    return () => { valid = false }
+  }, [automation, api, chats])
   const [workspaceView, setWorkspaceView] = useState<'notes' | 'coverage' | 'scope'>('notes')
   const [viewingNote, setViewingNote] = useState<{ note: AiNote; content: string } | null>(null)
   const [debugOpen, setDebugOpen] = useState(false)
@@ -384,6 +411,13 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
       if (activeIdRef.current === id && !chatLoading && !error) return
       // Loading or failed reads are never evidence that a stored chat is empty.
       const revision = ++openRevision.current
+      const previous = activeIdRef.current
+      if (previous && !chatLoading) drafts.current.set(previous, { input, references, top: stickToBottom.current ? undefined : scrollRef.current?.scrollTop })
+      const draft = drafts.current.get(id)
+      setInput(draft?.input || '')
+      pendingScroll.current = draft?.top
+      stickToBottom.current = draft?.top == null
+      setFollowPaused(!stickToBottom.current)
       setChatLoading(true)
       setActiveMemoryEnabled(false)
       setCodingDirectory(null)
@@ -396,7 +430,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
       setPreparedContext(null)
       setViewingNote(null)
       setNoteDeleteTarget(null)
-      setReferences([])
+      setReferences(draft?.references || [])
       setActiveId(id)
       // 同步更新 ref，别等下面那个 effect：`getChat` 的响应可能在 React 提交
       // 这次 setActiveId 之前就回来，那样第 391 行的守卫会把响应当成"过期"丢弃，
@@ -467,7 +501,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         if (openRevision.current === revision) setChatLoading(false)
       }
     },
-    [api, chatLoading, error],
+    [api, chatLoading, error, input, references],
   )
 
   const ensureChat = useCallback(async () => {
@@ -618,8 +652,12 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
 
   useEffect(() => {
     const el = scrollRef.current
-    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
-  }, [messages, live])
+    if (!el || chatLoading) return
+    if (pendingScroll.current != null) {
+      el.scrollTop = pendingScroll.current
+      pendingScroll.current = undefined
+    } else if (stickToBottom.current) el.scrollTop = el.scrollHeight
+  }, [messages, live, chatLoading])
 
   /**
    * 用户往上滚一次就**停跟随**，直到他滑回底部（或点"回到最新"）。
@@ -653,6 +691,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   const handleThreadScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
+    if (pendingScroll.current != null) return
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24
     if (!atBottom && Date.now() - userScrollIntentAt.current < 600) {
       stickToBottom.current = false
@@ -771,6 +810,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     const text = (textOverride ?? input).trim()
     if (!text || !activeId || running || chatLoading || memoryUpdating || sendPending.current.has(activeId)) return
     const sentChatId = activeId
+    failedInputs.current.delete(sentChatId)
     sendPending.current.add(sentChatId)
     setRunning(true)
     setInput('')
@@ -791,6 +831,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         : text
       const res = await api.ai.send(activeId, payload, { processing: localOnly ? 'local-only' : 'cloud-enabled',
         ...(prepared ? { tools: 'none', accountId: prepared.scope.accountId, scope: prepared.scope } : {}) })
+      if (!res.success) failedInputs.current.set(sentChatId, text)
       if (!res.success && res.error && activeIdRef.current === sentChatId) {
         setError(res.error)
         setLive(null)
@@ -798,6 +839,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         if (data && activeIdRef.current === activeId) setMessages(data.messages || [])
       }
     } catch (e) {
+      failedInputs.current.set(sentChatId, text)
       if (activeIdRef.current === sentChatId) { setError(String(e)); setLive(null) }
     } finally {
       sendPending.current.delete(sentChatId)
@@ -870,6 +912,9 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     const chatId = deleteConfirmId
     setDeleteConfirmId(null)
     await api.ai.deleteChat(chatId)
+    drafts.current.delete(chatId)
+    failedInputs.current.delete(chatId)
+    if (activeIdRef.current === chatId) activeIdRef.current = null
     const list = await refreshChats()
     if (chatId === activeId) {
       setActiveId(null)
@@ -1012,14 +1057,22 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
           <Plus size={14} />
           新建对话
         </button>
+        <div className="ai-library">
+          <input type="search" placeholder="搜索对话标题" aria-label="搜索对话标题" value={query} onChange={e => setQuery(e.target.value)} />
+          <div><button aria-pressed={!automation} onClick={() => setAutomation(false)}>对话</button>
+          <button aria-pressed={automation} onClick={() => setAutomation(true)}>WeBot</button></div>
+        </div>
         <div className="ai-chat-list" role="list" aria-label="WeportAI 对话">
-          {chats.map((c) => (
+          {!filtered.length && <small>{query ? '没有匹配的标题' : '暂无记录'}</small>}
+          {groups.map(group => group.items.length > 0 && <section key={group.label}>
+            <small>{group.label} · {group.items.length}</small>
+            {group.items.map((c) => (
             <div
               key={c.id}
               className={`ai-chat-item${c.id === activeId ? ' active' : ''}${dragId === c.id ? ' dragging' : ''}`}
               data-active={c.id === activeId}
               role="listitem"
-              draggable={editingId !== c.id}
+              draggable={!automation && editingId !== c.id && !query}
               onDragStart={(e) => {
                 setDragId(c.id)
                 e.dataTransfer.effectAllowed = 'move'
@@ -1030,7 +1083,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               }}
               onDrop={(e) => {
                 e.preventDefault()
-                if (dragId) handleDrop(dragId, c.id)
+                if (dragId && pins.includes(dragId) === pins.includes(c.id)) handleDrop(dragId, c.id)
               }}
               onDragEnd={() => setDragId(null)}
             >
@@ -1056,12 +1109,20 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                   <button
                     type="button"
                     className="ai-chat-main"
-                    onClick={() => void openChat(c.id)}
+                    onClick={() => {
+                      if (!automation) void openChat(c.id)
+                      else void api.weBot.openTranscriptInAi(c.id).then(async id => { await refreshChats(); await openChat(id) }).catch(e => pushToast('err', String(e)))
+                    }}
                     title={c.title}
                   >
                     {c.invocation?.kind === 'automation' ? <Timer size={13} aria-label="WeBot" /> : <MessageSquareText size={13} strokeWidth={1.8} />}
                     <span>{c.title}</span>
                   </button>
+                  <button className="ai-chat-del" title={pins.includes(c.id) ? '取消置顶' : '置顶'} onClick={() => {
+                    const next = pins.includes(c.id) ? pins.filter(id => id !== c.id) : [...pins, c.id]
+                    setPins(next)
+                    localStorage.setItem('ai.pins', JSON.stringify(next))
+                  }}><Pin size={12}/></button>
                   <button
                     type="button"
                     className="ai-chat-del"
@@ -1081,7 +1142,17 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                 </>
               )}
             </div>
-          ))}
+          ))}</section>)}
+        </div>
+        <div className="ai-library">
+          {repair ? <><small>重新收录本账号未列出的本地对话，可能包含删除时残留的文件。</small>
+            <div><button onClick={() => void api.ai.restoreMissing().then(async count => {
+              await refreshChats()
+              setRepair(false)
+              pushToast('info', '已恢复 ' + count + ' 个对话')
+            }).catch(e => pushToast('err', String(e)))}>确认恢复</button><button onClick={() => setRepair(false)}>取消</button></div>
+          </> : <div><button onClick={() => setRepair(true)}>找回历史</button>
+            <button disabled={!activeId || chatLoading || running} title="导出用户和助手正文，含已压缩的历史原文" onClick={() => activeId && void api.ai.exportChat(activeId).then(ok => { if (ok) pushToast('ok', '已导出对话') }).catch(e => pushToast('err', String(e)))}>导出对话</button></div>}
         </div>
         <div className="ai-side-foot">
           <span className="ai-model-tag">
@@ -1162,20 +1233,10 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               <span
                 className="ai-meter"
                 data-tone={ctxStats.lastRequestTokens / ctxStats.contextWindow > 0.75 ? 'warn' : undefined}
-                title="最近一次请求的上下文占用"
+                title="最近一次请求占用的模型窗口。达到约 80% 后可能自动压缩旧轮次，原文保留在历史中。"
               >
                 <span className="ai-meter-label">上下文</span>
                 <b>{Math.round((ctxStats.lastRequestTokens / ctxStats.contextWindow) * 100)}%</b>
-              </span>
-            ) : null}
-            {/* 这里曾经还有「单价」与「本轮花费」两个读数。定价估算在 v1.0.1 移除：
-                它依赖 models.dev 的定价表，而那张表覆盖不到用户实际在用的服务商，
-                于是长期显示「未定价」，偶尔出现的数字也只是估算。token 用量仍然显示
-                —— 那是我们自己数的，不是估的。 */}
-            {usage ? (
-              <span className="ai-meter" data-tone="ok" title="最近一次请求的缓存命中率">
-                <span className="ai-meter-label">缓存</span>
-                <b>{usage.promptTokens > 0 ? Math.round((usage.cacheHitTokens / usage.promptTokens) * 100) : 0}%</b>
               </span>
             ) : null}
             {/* 压缩上下文的显式入口。自动压缩只在用户回合边界且超过 0.8 窗口时
@@ -1321,9 +1382,26 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             </div>
           )}
 
+          {ctxStats && ctxStats.contextWindow > 0 && ctxStats.lastRequestTokens >= ctxStats.contextWindow * 0.8 && !running &&
+            <div className="ai-handoff">上下文接近上限，可压缩旧轮次或在新对话中检查摘要后继续。
+              <button className="secondary-btn" disabled={!!input || chatLoading} onClick={() => {
+                const summary = [...messages].reverse().find(m => m.role === 'assistant' && m.content)?.content
+                if (!summary) return pushToast('info', '暂无可接续的回复')
+                void api.ai.createChat('接续对话', { memoryEnabled: false }).then(async created => {
+                  drafts.current.set(created.chat.id, { input: '请根据以下上次回复继续：\n' + summary.slice(-4000), references: [] })
+                  await refreshChats()
+                  await openChat(created.chat.id)
+                }).catch(e => pushToast('err', String(e)))
+              }}>接续上次回复</button></div>}
           {error && (
             <div className="ai-msg err">
-              <div className="ai-error-bubble">{error}</div>
+              <div className="ai-error-bubble">{error}
+                {activeId && failedInputs.current.has(activeId) ? <button className="secondary-btn" disabled={running || !!input} onClick={() => {
+                  setInput(failedInputs.current.get(activeId) || '')
+                  setError('')
+                  inputRef.current?.focus()
+                }}>恢复输入并检查范围</button> : <button className="secondary-btn" onClick={() => void (activeId ? openChat(activeId) : ensureChat()).catch(e => setError(String(e)))}>重新加载</button>}
+              </div>
             </div>
           )}
         </div>

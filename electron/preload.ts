@@ -350,6 +350,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     assignConsumer: (consumer: string, profileId: string) => ipcRenderer.invoke('ai:assignConsumer', consumer, profileId),
     testProfile: (input: any) => ipcRenderer.invoke('ai:testProfile', input),
     setSetup: (patch: any) => ipcRenderer.invoke('ai:setSetup', patch),
+    restoreMissing: () => ipcRenderer.invoke('ai:restoreMissing'),
+    exportChat: (id: string) => ipcRenderer.invoke('ai:exportChat', id),
     listChats: () => ipcRenderer.invoke('ai:listChats'),
     createChat: (title?: string, options?: { memoryEnabled?: boolean }) => ipcRenderer.invoke('ai:createChat', title, options),
     renameChat: (chatId: string, title: string) => ipcRenderer.invoke('ai:renameChat', chatId, title),
