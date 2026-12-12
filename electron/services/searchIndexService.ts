@@ -665,6 +665,10 @@ function isLowSurrogate(code: number): boolean {
 /** 消息类型 → 命中类型。`rawContent` 给得出 appmsg 细分时用它（只有分类，不碰正文） */
 export function classifyKind(localType: number, rawContent = ''): SearchHitKind {
   switch (localType) {
+    case 25769803825:
+    case 34359738417:
+    case 103079215153:
+      return 'file'
     case 1:
       return 'text'
     case 3:
@@ -839,6 +843,16 @@ export class SearchIndexService {
   // -------------------------------------------------------------------------
 
   /** UI readiness must include the persisted corpus, even before the first query. */
+  lastCommit(): number | undefined {
+    const wxid = String(this.options.resolveWxid() || '').trim()
+    if (!wxid) return undefined
+    if (this.corpus?.wxid === wxid) return this.corpus.manifest.builtAt
+    // Cold MCP callers need a timestamp without loading message bodies.
+    const file = join(this.accountDir(wxid), MANIFEST_FILE)
+    const manifest = readJsonTolerant<Manifest>(file, { backupOnCorrupt:false }).value
+    return manifest?.wxid === wxid ? manifest.builtAt : undefined
+  }
+
   async loadStatus(): Promise<SearchIndexStatus> {
     await this.ensureLoaded()
     return this.status()

@@ -27,7 +27,27 @@ import { snsService } from './snsService'
 import { analyticsService } from './analyticsService'
 import { groupAnalyticsService } from './groupAnalyticsService'
 import { dataAccessService, assertDataScope, restrictSearchResult, type DataAccessGrant } from './dataAccessService'
-import { retrieveIndexedMessages } from './searchRetrieval'
+import { retrieveIndexedMessages, lastIndexCommit, syncSearchIndex } from './searchRetrieval'
+import { activityOrder, attachText, describeMessage, iso, messagePage, SessionPages } from './mcpResults'
+
+const sessionSchema = {
+  limit: z.number().int().min(1).max(500).optional(),
+  cursor: z.string().uuid().optional().describe('Continue the same activity-ordered snapshot for up to five minutes'),
+}
+function envelope(value:unknown) {
+  const snapshot = chatService.isReadOnlySnapshot?.() === true
+  return { lastSyncedAt: iso(lastIndexCommit()), source: snapshot ? 'history-snapshot' : 'database',
+    ...(value as object) }
+}
+function searchResponse(result:Awaited<ReturnType<typeof retrieveIndexedMessages>>, refreshed = false) {
+  const indexedThrough = iso(result.coverage?.indexedAt)
+  const hits = result.hits.map(describeMessage)
+  const incomplete = refreshed && (!indexedThrough || result.coverage?.stale || result.coverage?.indexTruncated ||
+    result.coverage?.failedTables?.length || chatService.isReadOnlySnapshot?.())
+  return { ...result, hits, messages:hits, success: !result.error && !incomplete,
+    ...(incomplete ? {error:'Source changed or index incomplete. Retry refresh.'} : {}),
+    lastSyncedAt:indexedThrough, indexedThrough, indexStale:result.coverage?.stale ?? null }
+}
 
 interface McpHttpSession {
   server: McpServer
@@ -71,17 +91,23 @@ class McpService {
   }
 
   private registerScopedTools(server: McpServer, grant: DataAccessGrant): void {
-    const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }] })
+    const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(envelope(value)) }] })
+    const pages = new SessionPages()
     const check = (sessionId?: string) => {
       if (!dataAccessService.active(grant.id)) throw new Error('Client grant expired or was revoked.')
       assertDataScope(grant, this.currentAccount(), sessionId)
     }
-    server.registerTool('list_sessions', { description: 'List chats inside this client scope.', inputSchema: {} }, async () => {
+    server.registerTool('list_sessions', { description: 'List chats inside this client scope.', inputSchema: sessionSchema }, async ({limit,cursor}) => {
       check()
+      const scope = { accountId:grant.accountId, from:grant.from, to:grant.to, fromIso:iso(grant.from), toIso:iso(grant.to) }
+      if (cursor) return text({...pages.next(grant.id,cursor,limit),scope})
       const result = await chatService.getSessions()
       check()
-      return text({ success: result.success, error: result.error, sessions: result.sessions?.filter(row => grant.sessionIds.includes(row.username))
-        .map(row => ({ username: row.username, displayName: row.displayName, type: row.type })), scope: { accountId: grant.accountId, from: grant.from, to: grant.to } })
+      if (!result.success) return text({success:false,error:result.error, scope})
+      const rows = (result.sessions || []).filter(row => grant.sessionIds.includes(row.username))
+        .map(row => ({...row, lastTimestamp: row.lastTimestamp*1000 >= grant.from && row.lastTimestamp*1000 <= grant.to ? row.lastTimestamp : 0}))
+        .sort(activityOrder).map(row => ({ username: row.username, displayName: row.displayName, type: row.type }))
+      return text({...pages.start(grant.id,rows,limit),scope})
     })
     server.registerTool('get_messages', { description: 'Read one authorized chat inside the fixed date range.', inputSchema: {
       sessionId: z.string().min(1), limit: z.number().int().min(1).max(500).optional(), offset: z.number().int().min(0).optional(),
@@ -89,7 +115,7 @@ class McpService {
       check(sessionId)
       const result = await chatService.getMessages(sessionId, offset || 0, limit || 50, grant.from, grant.to)
       check(sessionId)
-      return text({ ...result, messages: result.messages?.filter(row => row.createTime * 1000 >= grant.from && row.createTime * 1000 <= grant.to), scope: { accountId: grant.accountId, from: grant.from, to: grant.to } })
+      return text({ ...messagePage({...result,messages:result.messages?.filter(row => row.createTime * 1000 >= grant.from && row.createTime * 1000 <= grant.to)},offset || 0), scope: { accountId: grant.accountId, from: grant.from, to: grant.to, fromIso:iso(grant.from), toIso:iso(grant.to) } })
     })
     server.registerTool('search_messages', { description: 'Search only authorized chats and dates.', inputSchema: {
       keyword: z.string().min(1), sessionId: z.string().optional(), limit: z.number().int().min(1).max(200).optional(),
@@ -97,13 +123,14 @@ class McpService {
       check(sessionId)
       const result = await retrieveIndexedMessages({ text: keyword, limit: limit || 50, scope: { sessionIds: sessionId ? [sessionId] : grant.sessionIds, from: grant.from, to: grant.to } })
       check(sessionId)
-      return text(restrictSearchResult(result, grant))
+      return text(searchResponse(restrictSearchResult(result, grant)))
     })
   }
 
   private registerTools(server: McpServer): void {
+    const pages = new SessionPages()
     const text = (payload: unknown) => ({
-      content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+      content: [{ type: 'text' as const, text: JSON.stringify(envelope(payload), null, 2) }],
     })
 
     server.registerTool(
@@ -171,20 +198,24 @@ class McpService {
       {
         title: '列出会话',
         description: '列出所有聊天会话（私聊与群聊）及其消息量提示',
-        inputSchema: { limit: z.number().int().min(1).max(500).optional().describe('最多返回数量，默认全部') },
+        inputSchema: sessionSchema,
       },
-      async ({ limit }) => {
+      async ({ limit,cursor }) => {
+        const owner = this.currentAccount()
+        if (cursor) return text(pages.next(owner,cursor,limit))
         const r = await chatService.getSessions()
+        if (owner !== this.currentAccount()) return text({success:false,error:'Account changed'})
         if (!r.success) return text(r)
-        const sessions = (r.sessions || []).slice(0, limit || undefined).map((s) => ({
+        const sessions = [...(r.sessions || [])].sort(activityOrder).map((s) => ({
           username: s.username,
           displayName: s.displayName || s.username,
           lastTimestamp: s.lastTimestamp,
+          lastTimestampIso: iso(s.lastTimestamp,true),
           messageCountHint: s.messageCountHint ?? null,
           isFolded: s.isFolded ?? false,
           isMuted: s.isMuted ?? null,
         }))
-        return text({ success: true, count: sessions.length, sessions })
+        return text(pages.start(owner,sessions,limit))
       },
     )
 
@@ -197,11 +228,22 @@ class McpService {
           sessionId: z.string().min(1).describe('会话ID（username，如 wxid_xxx 或 xxx@chatroom）'),
           limit: z.number().int().min(1).max(500).optional().describe('消息条数，默认 50'),
           offset: z.number().int().min(0).optional().describe('偏移量，默认 0'),
+          includeAttachmentText: z.boolean().optional().describe('读取已下载并校验的 UTF-8 文本附件，每页最多 8 个、合计 256 KiB'),
         },
       },
-      async ({ sessionId, limit, offset }) => {
-        const r = await chatService.getMessages(sessionId, offset || 0, limit || 50)
-        return text(r.success ? { success: true, messages: r.messages, hasMore: r.hasMore } : r)
+      async ({ sessionId, limit, offset, includeAttachmentText }) => {
+        const account = this.currentAccount()
+        const source = await chatService.getMessages(sessionId, offset || 0, limit || 50)
+        const r = includeAttachmentText ? {...source, messages:source.messages?.map(row => ({...row}))} : source
+        if (includeAttachmentText && r.success && r.messages && account && account === this.currentAccount()) {
+          const { exportService } = await import('./export')
+          await attachText(r.messages, async row => {
+            if (account !== this.currentAccount()) return
+            return (await exportService.context.resolveLocalFileAttachment(row)).localPath
+          })
+        }
+        if (account !== this.currentAccount()) return text({success:false,error:'Account changed',nextOffset:null})
+        return text(messagePage(r,offset || 0))
       },
     )
 
@@ -212,18 +254,24 @@ class McpService {
         description: '查询本机消息索引（需先在搜索页建立索引），返回命中、精确来源和覆盖范围；可限定会话。索引快照不代表实时历史。',
         inputSchema: {
           keyword: z.string().min(1).describe('搜索关键词'),
+          refresh: z.boolean().optional().describe('等待当前账号完成索引同步后再搜索，离线快照或不完整同步返回失败'),
           sessionId: z.string().optional().describe('限定会话ID，不传则全库搜索'),
           limit: z.number().int().min(1).max(200).optional().describe('最多返回数量，默认 50'),
         },
       },
-      async ({ keyword, sessionId, limit }) => {
+      async ({ keyword, sessionId, limit, refresh }) => {
         const account = this.currentAccount()
         if (!account) return text({ success: false, error: 'Connect an account before searching its index.', messages: [] })
+        if (refresh) {
+          try { await syncSearchIndex() }
+          catch (e) { return text({success:false,error:String(e),messages:[],indexStale:true}) }
+          if (account !== this.currentAccount()) return text({success:false,error:'Account changed during refresh.',messages:[]})
+        }
         const result = await retrieveIndexedMessages({ text: keyword, limit: limit || 50,
           scope: sessionId ? { sessionIds: [sessionId] } : {} })
         if (this.currentAccount() !== account) return text({ success: false, error: 'Account changed during search.', messages: [] })
         // Keep the legacy messages field as an alias; entries are indexed hits with exact provenance.
-        return text({ ...result, success: !result.error, messages: result.hits })
+        return text(searchResponse(result,refresh))
       },
     )
 
@@ -348,11 +396,14 @@ class McpService {
       {
         title: '联系排行榜',
         description: '按消息量排名的联系人 Top 榜',
-        inputSchema: { limit: z.number().int().min(1).max(100).optional().describe('数量，默认 20') },
+        inputSchema: { limit: z.number().int().min(1).max(500).optional(), offset:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER-501).optional() },
       },
-      async ({ limit }) => {
-        const r = await analyticsService.getContactRankings(limit || 20)
-        return text(r)
+      async ({ limit = 20, offset = 0 }) => {
+        const r = await analyticsService.getContactRankings(offset+limit+1)
+        if (!r.success) return text({...r,nextOffset:null})
+        const data = (r.data || []).slice(offset,offset+limit).map(row => ({...row,lastMessageTimeIso:iso(row.lastMessageTime,true)}))
+        const hasMore = (r.data?.length || 0) > offset+limit
+        return text({...r,data,hasMore,nextOffset:hasMore ? offset+limit : null})
       },
     )
 

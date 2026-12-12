@@ -13,7 +13,7 @@ vi.mock('./weBotRegistry', () => ({ getWeBotService: () => null }))
 vi.mock('./snsService', () => ({ snsService: {} }))
 vi.mock('./analyticsService', () => ({ analyticsService: {} }))
 vi.mock('./groupAnalyticsService', () => ({ groupAnalyticsService: {} }))
-vi.mock('./searchRetrieval', () => ({ retrieveIndexedMessages: vi.fn(async () => ({ hits: [], coverage: { complete: true } })) }))
+vi.mock('./searchRetrieval', () => ({ lastIndexCommit:()=>undefined, retrieveIndexedMessages: vi.fn(async () => ({ hits: [], coverage: { complete: true } })) }))
 import { mcpService } from './mcpService'
 import { dataAccessService } from './dataAccessService'
 import { chatService } from './chatService'
@@ -53,12 +53,12 @@ describe('MCP client scope enforcement over real HTTP transport', () => {
     const x = await client()
     const result = await x.client.callTool({ name: 'get_messages', arguments: { sessionId: 'allowed' } })
     expect(chatService.getMessages).toHaveBeenLastCalledWith('allowed', 0, 50, 10000, 20000)
-    expect(JSON.parse((result.content as any)[0].text).messages).toEqual([{ createTime: 15 }])
+    expect(JSON.parse((result.content as any)[0].text).messages).toEqual([{ createTime: 15, typeName:'unknown',timestamp:'1970-01-01T00:00:15.000Z',createTimeIso:'1970-01-01T00:00:15.000Z' }])
     vi.mocked(retrieveIndexedMessages).mockResolvedValueOnce({ hits: [{ sessionId: 'allowed', ts: 15000 },
       { sessionId: 'allowed', ts: 20001, snippet: 'SECRET DATE' }, { sessionId: 'private', ts: 15000, snippet: 'SECRET CHAT' }],
       total: 3, cursor: null, elapsedMs: 1, truncated: false } as any)
     const searched = await x.client.callTool({ name: 'search_messages', arguments: { keyword: '你好 hello' } })
-    expect(JSON.parse((searched.content as any)[0].text).hits).toEqual([{ sessionId: 'allowed', ts: 15000 }])
+    expect(JSON.parse((searched.content as any)[0].text).hits).toEqual([{ sessionId: 'allowed', ts: 15000, typeName:'unknown',timestamp:'1970-01-01T00:00:15.000Z',tsIso:'1970-01-01T00:00:15.000Z' }])
     expect(retrieveIndexedMessages).toHaveBeenLastCalledWith({ text: '你好 hello', limit: 50, scope: { sessionIds: ['allowed'], from: 10000, to: 20000 } })
   })
   it('rejects account switching and prevents another principal taking an existing session', async () => {

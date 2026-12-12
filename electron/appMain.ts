@@ -87,7 +87,7 @@ import { weCloneService } from './services/weCloneService'
 import { TASK_KEY, taskStatusService } from './services/taskStatusService'
 import { AnnotationsService } from './services/annotationsService'
 import { SearchIndexService, createExportContextDecoder } from './services/searchIndexService'
-import { registerSearchRetrieval } from './services/searchRetrieval'
+import { registerSearchRetrieval, registerIndexSync } from './services/searchRetrieval'
 import { runWithAbortSignal } from './services/ai/abortRun'
 import { connectorsService } from './services/connectors/connectorsService'
 import { registerCliCommands } from './services/cliCommands'
@@ -4074,7 +4074,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       error: String(error?.message || error), message: build.cancelled ? '语义索引构建已取消' : '语义索引构建失败' })).finally(() => { semanticBuild = null })
     return { taskId: build.taskId }
   })
-  ipcMain.handle('search:buildIndex', (_event, payload?: { force?: boolean; wxid?: string }) => {
+  const startSearchIndex = (payload?: { force?: boolean; wxid?: string }) => {
     const service = getSearchIndexService()
     if (semanticBuild) return { taskId: semanticBuild.taskId }
     // 重复点击不产生第二个构建：返回同一个 taskId，界面继续跟原来那条进度
@@ -4098,7 +4098,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       mainWindow?.webContents.send('search:indexProgress', { taskId, ...progress })
     }
     taskStatusService.begin(TASK_KEY.searchIndex, '准备建立索引…', 'scan')
-    void service
+    const completion = service
       .build({
         force: payload?.force === true,
         wxid: payload?.wxid,
@@ -4108,7 +4108,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       .then((result) => {
         if (result.cancelled) {
           taskStatusService.end(TASK_KEY.searchIndex, 'aborted', { message: '索引构建已取消' })
-          return
+          return false
         }
         taskStatusService.end(TASK_KEY.searchIndex, 'done', {
           message: `索引完成：${result.docs} 条消息（新增 ${result.indexed}）`,
@@ -4122,13 +4122,30 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
             truncated: result.truncated,
           },
         })
+        return !result.truncated && !result.damagedShards.length && service.status().reconciled === true
       })
       .catch((error) => {
         const message = String((error as Error)?.message || error)
         console.error('[search-index] 构建失败:', message)
         taskStatusService.end(TASK_KEY.searchIndex, 'failed', { error: message, message: '索引构建失败' })
+        return false
       })
-    return { taskId }
+    return { taskId, completion }
+  }
+  ipcMain.handle('search:buildIndex', (_event, payload?: { force?: boolean; wxid?: string }) => ({
+    taskId: startSearchIndex(payload).taskId,
+  }))
+  registerIndexSync(async () => {
+    if (!configService) throw Error('Configuration unavailable')
+    if (chatService.isReadOnlySnapshot()) throw Error('Historical snapshot cannot sync live data')
+    const wxid = String(configService.get('myWxid') || '')
+    const connection = await chatService.connect()
+    if (!connection.success || connection.readOnlySnapshot || !wxid || wxid !== configService.get('myWxid')) {
+      throw Error('A stable live account connection is required to refresh the index')
+    }
+    const build = startSearchIndex({wxid})
+    if (!('completion' in build)) throw Error('Index busy. Retry after the active task finishes.')
+    if (!await build.completion || chatService.isReadOnlySnapshot()) throw Error('Index refresh incomplete')
   })
   /**
    * 取消索引构建（**契约之外的扩展通道**）。
