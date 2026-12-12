@@ -11,7 +11,7 @@
   gap: var(--space-4);
   height: 100%;
   min-height: 0;
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  padding: var(--space-1);
   overflow-y: auto;
 }
 
@@ -105,49 +105,51 @@
 
 .webot-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
 }
 
 .webot-empty {
   padding: var(--space-5);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius);
   color: var(--text-faint);
   font-size: 12.5px;
   line-height: 1.7;
 }
 
 .webot-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ui-gap) var(--ui-inset);
+  min-width: 0;
+  padding: var(--ui-inset);
+  border-bottom: 1px solid var(--line);
+
+  &:last-child { border-bottom: 0; }
 
   &[data-active='true'] {
-    border-color: var(--accent);
+    background: var(--accent-soft);
     box-shadow: inset 2px 0 0 var(--accent);
-  }
-
-  // 停用的任务整体压暗（开关本身保持全亮）：列表里一眼分出哪些还在跑。
-  &[data-enabled='false'] header,
-  &[data-enabled='false'] .webot-card-meta,
-  &[data-enabled='false'] .ref-chips,
-  &[data-enabled='false'] .webot-card-actions {
-    opacity: 0.6;
   }
 
   header {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2);
+    align-items: center;
+    gap: var(--ui-gap);
   }
+
+  .webot-runs,
+  .webot-card-error { grid-column: 1 / -1; }
+}
+
+.webot-card-overview {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .webot-card-title {
@@ -195,9 +197,7 @@
   align-items: center;
   gap: var(--space-1);
   flex-shrink: 0;
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
 }
 
 // 删除是破坏性动作，推到最右边与「运行 / 编辑」拉开距离，避免连点删掉任务。
@@ -433,9 +433,7 @@
   margin-left: 2px;
 }
 
-// 运行记录：与卡片同一张脸，只是纵向排几行「什么时候 / 什么结果 / 跑了多久」。
-// 失败原因整段换行显示 —— 「上次失败：fetch failed」就是因为只留了一句
-// 没有上下文的短文本，用户无从判断。
+// 运行历史使用可点击的状态行，完整内容在对话弹窗中。
 .webot-runs {
   display: flex;
   flex-direction: column;
@@ -461,7 +459,21 @@
   padding: 6px var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--bg);
-  border-left: 2px solid var(--line);
+  border: 1px solid var(--line);
+  border-left-width: 2px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 150ms, border-color 150ms, transform 150ms;
+
+  &:hover { background: var(--accent-softer); border-color: var(--accent); }
+  &:active { transform: scale(0.985); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active { transform: none; }
+  }
 
   &[data-status='error'] {
     border-left-color: var(--danger);
@@ -478,6 +490,7 @@
 
 .webot-run-head {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: var(--space-2);
   font-size: 11.5px;
@@ -671,3 +684,7 @@
 .webot-note h4 .ghost-btn { min-height: 28px; padding: 2px 0; border: 0; background: none; box-shadow: none; text-align: left; color: inherit; font: inherit; }
 
 .webot [hidden] { display: none !important; }
+
+@media (max-width: 900px) {
+  .webot-card { grid-template-columns: minmax(0, 1fr); }
+}

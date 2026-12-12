@@ -18,15 +18,7 @@ import {
   ChevronDown,
   Archive,
   HardDrive,
-  FileText,
-  Braces,
   Code2,
-  Table2,
-  FileCode,
-  MessageSquareText,
-  Rows3,
-  Boxes,
-  FileSpreadsheet,
   Database,
   FolderOpen,
   KeyRound,
@@ -36,7 +28,6 @@ import {
   Trash2,
   RotateCcw,
   Paperclip,
-  FileType,
   // ListChecks 已不再导入：v1.0 移除了通知页的「前置条件」清单，
   // 它与左侧栏的全局状态栏重复表达同一件事。
   Filter,
@@ -188,6 +179,9 @@ import './styles/v1.scss'
 // 和 v1.scss 之后生效。
 import './styles/theme.scss'
 import './styles/interaction.scss'
+import './styles/workspace.css'
+import './components/export/exportWorkspace.css'
+import { ExportDateFields } from './components/export/ExportDateFields'
 
 type Tab = 'connect' | 'export' | 'archive' | 'reader' | 'antirecall' | 'notifications' | 'ai' | 'webot' | 'webot-notes' | 'weclone' | 'sns' | 'poster' | 'analytics' | 'search' | 'diagnostics' | 'settings'
 type Format = 'txt' | 'json' | 'arkme-json' | 'html' | 'markdown' | 'excel' | 'sql' | 'chatlab' | 'chatlab-jsonl' | 'weclone'
@@ -244,17 +238,17 @@ type AntiRevokeStatus = 'installed' | 'uninstalled' | 'unknown'
 const DEFAULT_DB_HINT = String.raw`C:\Users\<you>\Documents\xwechat_files`
 let toastSeq = 1
 
-const FORMATS: Array<{ value: Format; label: string; desc: string; icon: React.ComponentType<{ size?: number | string; strokeWidth?: number | string }> }> = [
-  { value: 'txt', label: 'TXT', desc: '纯文本', icon: FileText },
-  { value: 'json', label: 'JSON', desc: '完整消息详情', icon: Braces },
-  { value: 'html', label: 'HTML', desc: '网页浏览', icon: Code2 },
-  { value: 'excel', label: 'XLSX', desc: '表格统计', icon: Table2 },
-  { value: 'markdown', label: 'Markdown', desc: 'AI 友好', icon: FileCode },
-  { value: 'chatlab', label: 'ChatLab', desc: '标准格式', icon: MessageSquareText },
-  { value: 'chatlab-jsonl', label: 'ChatLab JSONL', desc: '流式 · 适合大量消息', icon: Rows3 },
-  { value: 'arkme-json', label: 'Arkme JSON', desc: '紧凑 JSON', icon: Boxes },
-  { value: 'weclone', label: 'WeClone CSV', desc: 'CSV 兼容', icon: FileSpreadsheet },
-  { value: 'sql', label: 'PostgreSQL', desc: '数据库脚本', icon: Database },
+const FORMATS: Array<{ value: Format; label: string; desc: string }> = [
+  { value: 'txt', label: 'TXT', desc: '纯文本' },
+  { value: 'json', label: 'JSON', desc: '完整消息详情' },
+  { value: 'html', label: 'HTML', desc: '网页浏览' },
+  { value: 'excel', label: 'XLSX', desc: '表格统计' },
+  { value: 'markdown', label: 'Markdown', desc: 'AI 友好' },
+  { value: 'chatlab', label: 'ChatLab', desc: '标准格式' },
+  { value: 'chatlab-jsonl', label: 'ChatLab JSONL', desc: '流式 · 适合大量消息' },
+  { value: 'arkme-json', label: 'Arkme JSON', desc: '紧凑 JSON' },
+  { value: 'weclone', label: 'WeClone CSV', desc: 'CSV 兼容' },
+  { value: 'sql', label: 'PostgreSQL', desc: '数据库脚本' },
 ]
 
 const FORMAT_FOLDERS: Record<Format, string> = {
@@ -274,20 +268,20 @@ const WRITE_LAYOUTS: Array<{ value: WriteLayout; label: string; desc: string; tr
   {
     value: 'A',
     label: '文本在根目录',
-    desc: '最常用（建议）',
-    tree: ['群聊_名称.txt', 'media/群聊_名称/'],
+    desc: '消息文件直接保存在格式目录中',
+    tree: ['群聊_名称', 'media/群聊_名称/'],
   },
   {
     value: 'B',
     label: '按类型分目录',
-    desc: '文字媒体分类',
-    tree: ['texts/ 文本', 'images/ 媒体'],
+    desc: '消息与媒体按类型分开保存',
+    tree: ['texts/ 消息', 'images/ 图片'],
   },
   {
     value: 'C',
     label: '按会话分目录',
     desc: '每会话一个目录',
-    tree: ['群聊_名称/', '├ 文本 + media/'],
+    tree: ['群聊_名称/', '消息 + media/'],
   },
 ]
 
@@ -376,7 +370,7 @@ const TABS: Array<{
   { id: 'poster', label: '海报', icon: PosterIcon, group: 'wechat', hint: '把一段对话或动态做成可分享的图片' },
   { id: 'analytics', label: '分析', icon: LineChart, group: 'wechat', hint: '全局与群聊统计图表' },
   { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'wechat', hint: '防撤回触发与已撤回消息' },
-  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'wechat', hint: '弹窗外观、玻璃样式与接收范围都在这里（系统「设置」页里没有）' },
+  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'wechat', hint: '弹窗外观、玻璃样式与接收范围' },
   { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '本地聊天记录分析助手' },
   { id: 'webot', label: 'WeBot', icon: CalendarClock, group: 'intelligence', hint: '按时间或新消息触发的分析任务' },
   { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'intelligence', hint: '任务留下的结论与记录' },
@@ -416,6 +410,7 @@ export default function App() {
   const [format, setFormat] = useState<Format>('txt')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [selectedWxid, setSelectedWxid] = useState('')
+  const [weBotChatRequest, setWeBotChatRequest] = useState<{ account: string; id: string }>()
   const [decryptKey, setDecryptKey] = useState('')
   const [readerOpenRequest, setReaderOpenRequest] = useState<ReaderOpenRequest>()
   useEffect(() => {
@@ -449,6 +444,9 @@ export default function App() {
    */
   const exportProgressRef = useRef<ExportProgressBarHandle | null>(null)
   const [exportLog, setExportLog] = useState<ExportLogInfo | null>(null)
+  const exportLogRequest = useRef(0)
+  const exportRunning = useLiveTaskPhase(LIVE_TASK.export).startsWith('running:')
+  const exportBusy = busy || exportRunning
   /** v1.2 §10.2 ②：上一次导出的自检摘要（`ok === false` 时页面上要看得见，不能只在 toast 里一闪）。 */
   const [exportIntegrity, setExportIntegrity] = useState<ExportIntegritySummary | null>(null)
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
@@ -495,6 +493,7 @@ export default function App() {
   const [httpApiPort, setHttpApiPort] = useState(5031)
   // 设置页在 v1.0 改成「左侧分类 + 右侧内容」：之前是六块等权重的面板竖着
   // 排成一条长滚动，想改一项得先滚过另外五项。默认落在「常规」。
+  const settingsPaneRef = useRef<HTMLDivElement>(null)
   const [settingsSection, setSettingsSection] = useState<'general' | 'appearance' | 'ai' | 'assign' | 'connectors' | 'data' | 'connect' | 'privacy' | 'diagnostics' | 'report' | 'about'>('general')
   const [storageSettingsOpen, setStorageSettingsOpen] = useState(false)
   const [mcpStatus, setMcpStatus] = useState<{ running: boolean; port: number; host: string; tokenConfigured: boolean } | null>(null)
@@ -628,8 +627,10 @@ export default function App() {
   const [displayNamePref, setDisplayNamePref] = useState<DisplayNamePref>('group-nickname')
   const [exportConcurrency, setExportConcurrency] = useState(3)
   const [writeLayout, setWriteLayout] = useState<WriteLayout>('A')
-  const [showAdvanced, setShowAdvanced] = useState(true)
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [showExportDates, setShowExportDates] = useState(false)
   const [exportSessions, setExportSessions] = useState<ExportSessionPickerItem[]>([])
+  const [exportOnlyUnmuted, setExportOnlyUnmuted] = useState(false)
   const [selectedExportSessionIds, setSelectedExportSessionIds] = useState<Set<string>>(new Set())
   const [exportSelectionMode, setExportSelectionMode] = useState<ExportSelectionMode>('selected')
   const [exportFavoritesByWxid, setExportFavoritesByWxid] = useState<ExportSessionFavoritesByWxid>({})
@@ -752,6 +753,7 @@ export default function App() {
     setWriteLayout(EXPORT_DEFAULTS.writeLayout)
     setExportStartDate('')
     setExportEndDate('')
+    setShowExportDates(false)
     setExportMediaPolicy('best-available')
     setExportMedia(EXPORT_DEFAULTS.media)
     saveExportOptions({ mediaPolicy: 'best-available' })
@@ -777,15 +779,10 @@ export default function App() {
   }
 
   const refreshExportLog = useCallback(async (path: string) => {
-    if (!path.trim()) {
-      setExportLog(null)
-      return
-    }
-    try {
-      setExportLog(await api.export.getExportLog(path.trim()))
-    } catch {
-      setExportLog(null)
-    }
+    const request = ++exportLogRequest.current
+    const folder = path.trim()
+    const log = folder ? await api.export.getExportLog(folder).catch(() => null) : null
+    if (request === exportLogRequest.current) setExportLog(log)
   }, [api])
 
   /**
@@ -1224,7 +1221,9 @@ export default function App() {
   }, [api, detectDb, refreshAccounts, refreshExportLog, loadAccountKey, pushToast])
 
   useEffect(() => {
-    void refreshExportLog(exportPath)
+    exportLogRequest.current += 1
+    const timer = window.setTimeout(() => void refreshExportLog(exportPath), 180)
+    return () => window.clearTimeout(timer)
   }, [exportPath, refreshExportLog])
 
   const keyOk = isValidDecryptKey(decryptKey.trim())
@@ -1449,7 +1448,9 @@ export default function App() {
     return () => window.removeEventListener(WEPORT_CANCEL_INDEX_EVENT, cancelIndex)
   }, [handleCancelTask])
 
-  async function runExport() {    if (!dbPath.trim()) {
+  async function runExport() {
+    if (busy || liveTask(LIVE_TASK.export).getState().status === 'running') return
+    if (!dbPath.trim()) {
       pushToast('err', '请选择微信数据目录')
       return
     }
@@ -1487,6 +1488,7 @@ export default function App() {
       // v0.9.6: the IPC integrator must scope the main-process session list to
       // this explicit selection before calling exportService.exportSessions.
       sessionIds: exportSelectionMode === 'selected' ? Array.from(selectedExportSessionIds) : undefined,
+      onlyUnmuted: exportOnlyUnmuted,
       format,
       dateRange,
       exportImages: exportMedia.images,
@@ -2077,6 +2079,12 @@ export default function App() {
   }
 
   const formatFolder = FORMAT_FOLDERS[format] || 'TXT'
+  const exportPathSeparator = exportPath.includes('\\') || /^[A-Za-z]:/.test(exportPath) ? '\\' : '/'
+  const exportPreviewPath = [
+    exportPath.trim().replace(/[\\/]+$/, ''), formatFolder,
+    writeLayout === 'B' ? 'texts' : writeLayout === 'C' ? '群聊_名称' : '',
+  ].filter((part, index) => index === 0 || part).join(exportPathSeparator)
+
   const installedCount = antiRevokeSessions.filter((session) => antiRevokeInstalled[session.username] === 'installed').length
   const pendingCount = antiRevokeSessions.filter((session) => antiRevokeInstalled[session.username] === 'uninstalled').length
   const unknownCount = antiRevokeSessions.filter((session) => {
@@ -2746,62 +2754,21 @@ export default function App() {
         )}
 
         {tab === 'export' && (
-          <section className="panel panel-fill export-page">
-            {/* 页头 + 进度合成一个吸顶块。
-                进度原来挂在右栏卡片流的最前面：窗口不到 1280 CSS px 时右栏整块
-                落到会话列表**下面**，进度条和「取消导出」被推出视口；宽窗口下右栏
-                虽然吸顶，进度也会先把「高级选项」顶到折叠线以下。进度是这一页最
-                需要随时看得见的东西，所以并入吸顶块 —— 两种布局下都始终可见，
-                而且它在正常流里的位置就在顶部，不会盖住任何内容。
-
-                吸顶块本身不设 top，页头保持 top: 0，进度条就是它的下一行。
-
-                进度条**自己订阅**导出进度（见 ExportProgressBar）：把它内联在这里、
-                由 App 持有进度 state 时，每条进度事件都会重渲染整个 App（4000 多行、
-                含全部页面），导出期间就是一次持续的全量 reconciliation —— 用户看到
-                的"所有元素被推来推去"的抖动来源就是这个。 */}
+          <section className="export-page" aria-label="导出聊天记录">
             <div className="exp-sticky">
-            <ExportProgressBar ref={exportProgressRef} api={api.export} busy={busy} />
-
-            <div className="panel-head exp-head">
-              {/* 主操作放在页头并让页头吸顶：导出按钮从此**始终可见**，而且
-                  不会像底部悬浮条那样盖住内容。页头只保留范围、恢复默认与导出；
-                  清空导出库在高级选项里，避免维护操作挤占主操作。 */}
-              <div className="exp-head-state">
-                <span className="exp-head-chip">
-                  <FileType size={13} />
-                  {FORMATS.find((f) => f.value === format)?.label}
-                </span>
-                <span className="exp-head-chip">
-                  <FolderOpen size={13} />
-                  {WRITE_LAYOUTS.find((l) => l.value === writeLayout)?.label}
-                </span>
-                <span className="exp-head-chip">
-                  <Users size={13} />
-                  {exportSelectionMode === 'all' ? '全部会话' : `已选 ${selectedExportSessionIds.size} 个`}
-                </span>
-              </div>
-              <div className="panel-head-actions">
-                <button
-                  className="ghost-btn"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => resetExportDefaults()}
-                  title="恢复默认导出设置（目录结构 A · TXT）"
-                >
-                  <RotateCcw size={13} />
-                  恢复默认
-                </button>
-                <button className="primary-btn" type="button" disabled={busy} onClick={() => void runExport()}>
+              <div className="exp-head">
+                <ExportProgressBar ref={exportProgressRef} api={api.export} busy={busy} idleContent={
+                  <div className="exp-head-state">
+                    <Users size={14} aria-hidden="true" />
+                    <span>{exportSelectionMode === 'all' ? '全部会话' : '已选 ' + selectedExportSessionIds.size + ' 个会话'}</span>
+                    <span className="exp-summary-format">{FORMATS.find(f => f.value === format)?.label}</span>
+                  </div>
+                } />
+                <button className="primary-btn" type="button" disabled={exportBusy || !exportPath.trim() || (exportSelectionMode === 'selected' && selectedExportSessionIds.size === 0)} onClick={() => void runExport()}>
                   <Download size={14} />
-                  {busy
-                    ? '导出中…'
-                    : exportSelectionMode === 'all'
-                      ? '开始导出'
-                      : `导出已选（${selectedExportSessionIds.size}）`}
+                  {exportBusy ? '导出中…' : '开始导出'}
                 </button>
               </div>
-            </div>
             </div>
 
             {/* 自检失败时显示告警；通过但存在源 server_id 冲突时显示信息提示。 */}
@@ -2864,218 +2831,8 @@ export default function App() {
               </div>
             ) : null}
 
-            {/* 两栏：左边是「怎么导 / 导哪些」这几步，右边是常驻的动作与状态。
-                原来五段纵向堆叠，页面有三屏高，主按钮够不到；现在主按钮和进度
-                都在吸顶块里，右栏留给高级选项与导出记录。 */}
             <div className="export-layout">
-              <div className="export-main">
-                {/* 1. 输出设置 */}
-                <div className="exp-section">
-                  <div className="exp-sec-head">
-                    <span className="exp-num">1</span>
-                    <FolderOpen size={14} />
-                    输出设置
-                  </div>
-                  <div className="field">
-                    <label htmlFor="exportPath">输出文件夹</label>
-                    <div className="path-row">
-                      <input
-                        id="exportPath"
-                        className="path-input"
-                        value={exportPath}
-                        placeholder="选择导出根目录…"
-                        onChange={(e) => setExportPath(e.target.value)}
-                        onBlur={() => {
-                          if (exportPath.trim()) void persist({ exportPath: exportPath.trim() })
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && exportPath.trim()) {
-                            void persist({ exportPath: exportPath.trim() })
-                            void refreshExportLog(exportPath.trim())
-                          }
-                        }}
-                        spellCheck={false}
-                      />
-                      <button className="ghost-btn" type="button" onClick={() => void pickExportFolder()} disabled={busy}>
-                        浏览
-                      </button>
-                    </div>
-                  </div>
-                  <div className="field" style={{ marginBottom: 0 }}>
-                    <label>目录结构</label>
-                    <div className="layout-row" role="radiogroup" aria-label="目录结构">
-                      {WRITE_LAYOUTS.map((l) => (
-                        <button
-                          key={l.value}
-                          type="button"
-                          className="chip format-chip layout-chip"
-                          data-active={writeLayout === l.value}
-                          role="radio"
-                          aria-checked={writeLayout === l.value}
-                          onClick={() => {
-                            setWriteLayout(l.value)
-                            void saveExportOptions({ layout: l.value })
-                          }}
-                          disabled={busy}
-                        >
-                          <strong>
-                            <span className="layout-badge">{l.value}</span>
-                            {l.label}
-                          </strong>
-                          <code className="layout-tree">
-                            {l.tree.map((line, i) => (
-                              <span key={i}>{line}</span>
-                            ))}
-                          </code>
-                          <span>{l.desc}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="hint" style={{ marginTop: 8 }}>
-                      输出预览：
-                      <code className="exp-path">
-                        {exportPath.trim()
-                          ? `${exportPath.trim()}\\${formatFolder}\\${writeLayout === 'B' ? 'texts\\' : writeLayout === 'C' ? '群聊_名称\\' : ''}`
-                          : '未选择根目录'}
-                      </code>
-                      <span> · 命名：<code>群聊_名称</code> / <code>私聊_名称</code></span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* 2. 导出格式 */}
-                <div className="exp-section">
-                  <div className="exp-sec-head">
-                    <span className="exp-num">2</span>
-                    <FileType size={14} />
-                    导出格式
-                  </div>
-                  <div className="format-grid" role="radiogroup" aria-label="导出格式">
-                    {FORMATS.map((f) => {
-                      const FIcon = f.icon
-                      return (
-                        <button
-                          key={f.value}
-                          type="button"
-                          className="chip format-chip"
-                          data-active={format === f.value}
-                          role="radio"
-                          aria-checked={format === f.value}
-                          onClick={() => {
-                            setFormat(f.value)
-                            void saveExportOptions({ format: f.value })
-                          }}
-                          disabled={busy}
-                        >
-                          <span className="fmt-head">
-                            <FIcon size={14} strokeWidth={1.8} />
-                            <strong>{f.label}</strong>
-                          </span>
-                          <span>{f.desc}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                <div className="exp-section">
-                  <div className="exp-sec-head">日期范围</div>
-                  <div className="export-date-range">
-                    <label>开始时间<input type="datetime-local" step="1" aria-label="导出开始时间" value={exportStartDate} max={exportEndDate || undefined} disabled={busy} onChange={(event) => setExportStartDate(event.target.value)} /></label>
-                    <span>至</span>
-                    <label>结束时间<input type="datetime-local" step="1" aria-label="导出结束时间" value={exportEndDate} min={exportStartDate || undefined} disabled={busy} onChange={(event) => setExportEndDate(event.target.value)} /></label>
-                    <button type="button" className="ghost-btn" disabled={busy || (!exportStartDate && !exportEndDate)} onClick={() => { setExportStartDate(''); setExportEndDate('') }}>全部时间</button>
-                  </div>
-                  <p className="hint">使用本地时间，精确到秒，包含起止时刻；留空表示不限。</p>
-                </div>
-
-                {/* 3. 内容 */}
-                <div className="exp-section">
-                  <div className="exp-sec-head">
-                    <span className="exp-num">3</span>
-                    <Paperclip size={14} />
-                    内容（媒体与附件）
-                  </div>
-                  <div className="media-row">
-                    {([
-                      ['images', '图片'],
-                      ['videos', '视频'],
-                      ['voices', '语音'],
-                      ['emojis', '表情包'],
-                      ['files', '文件'],
-                    ] as Array<[keyof typeof exportMedia, string]>).map(([key, label]) => (
-                      <label key={key} className="media-check">
-                        <input
-                          type="checkbox"
-                          checked={exportMedia[key] === true}
-                          onChange={(e) => {
-                            const next = { ...exportMedia, [key]: e.target.checked }
-                            setExportMedia(next)
-                            void saveExportOptions({ media: next })
-                          }}
-                          disabled={busy}
-                        />
-                        <span>导出{label}</span>
-                      </label>
-                    ))}
-                    {(exportMedia.videos || exportMedia.files) && (
-                      <label className="media-size">
-                        <span>视频/文件最大体积</span>
-                        <input
-                          className="num-input"
-                          type="number"
-                          min={1}
-                          max={4096}
-                          value={exportMedia.maxFileSizeMb}
-                          onChange={(e) => {
-                            const v = Math.max(1, Math.min(4096, Number(e.target.value) || 1))
-                            setExportMedia((prev) => ({ ...prev, maxFileSizeMb: v }))
-                          }}
-                          onBlur={() => void saveExportOptions({ media: exportMedia })}
-                          disabled={busy}
-                        />
-                        <span>MB</span>
-                      </label>
-                    )}
-                  </div>
-                  {exportMedia.images && <label className="export-quality-field">图片画质
-                    <select aria-label="导出图片画质" value={exportMediaPolicy} disabled={busy} onChange={event => { const mediaPolicy = event.target.value as typeof exportMediaPolicy; setExportMediaPolicy(mediaPolicy); saveExportOptions({ mediaPolicy }) }}>
-                      <option value="best-available">本地最佳画质（允许显示版与缩略图）</option>
-                      <option value="original-only">仅原图（无法确认原图时保留占位）</option>
-                    </select>
-                  </label>}
-                  {exportMedia.images && imageKeyRequired && (
-                    <div className="media-row" style={{ marginTop: 8, alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className="ghost-btn"
-                        onClick={() => void extractImageKey()}
-                        disabled={busy}
-                      >
-                        {imageKeysOk ? '重新获取图片密钥' : '获取图片密钥'}
-                      </button>
-                      <span className="hint" style={{ margin: 0 }}>
-                        {imageKeyStatus || (imageKeysOk
-                          ? '图片密钥已配置（按账号保存）'
-                          : imageKeyHint)}
-                      </span>
-                    </div>
-                  )}
-                  <p className="hint" style={{ marginTop: 6 }}>
-                    不勾选则仅导出文字消息（默认）。导出媒体时会同时导出对应文字消息。
-                  </p>
-                </div>
-
-                {/* 4. 选择会话 —— 放在配置之后。
-                    旧顺序是「235 行会话列表 → 四组配置 → 导出按钮」：列表先把全部
-                    配置挤到折叠线以下，而主按钮在整段最底部。现在的顺序对应真实的
-                    心智顺序：先决定怎么导 → 再决定导哪些 → 最后按下去。 */}
-                <div className="exp-section">
-                  <div className="exp-sec-head">
-                    <span className="exp-num">4</span>
-                    <Users size={14} />
-                    选择会话
-                  </div>
+              <section className="export-main" aria-label="选择会话">
                   <ExportSessionPicker
                     sessions={filteredExportSessions}
                     totalSessions={exportSessions.length}
@@ -3094,15 +2851,151 @@ export default function App() {
                     onToggleVisible={toggleVisibleExportSessions}
                     onRefresh={() => { void loadExportSessions(); setExportFavoritesReloadToken(token => token + 1) }}
                     allVisibleSelected={allVisibleExportSessionsSelected}
-                    disabled={busy}
+                    disabled={exportBusy}
                   />
-                </div>
-              </div>
+                  <label className="check-row">
+                    <input type="checkbox" checked={exportOnlyUnmuted} disabled={exportBusy} style={{ accentColor: 'var(--accent)' }}
+                      onChange={event => setExportOnlyUnmuted(event.target.checked)} />
+                    仅导出未开启免打扰的私聊和群聊
+                  </label>
+                  {exportOnlyUnmuted && <p className="hint">导出时重新读取微信状态，排除公众号及免打扰会话；适用于全部或已选范围。</p>}
+              </section>
+              <section className="export-side" aria-label="导出设置">
+                <section className="exp-section">
+                  <h3 className="exp-sec-head"><FolderOpen size={15} />输出设置</h3>
+                  <div className="export-output-fields">
+                    <label className="ui-field">导出格式
+                      <select className="ui-input" aria-label="导出格式" value={format} disabled={exportBusy} onChange={(event) => {
+                        const next = event.target.value as Format
+                        setFormat(next)
+                        void saveExportOptions({ format: next })
+                      }}>
+                        {FORMATS.map(f => <option key={f.value} value={f.value}>{f.label} · {f.desc}</option>)}
+                      </select>
+                    </label>
+                    <label className="ui-field">目录结构
+                      <select className="ui-input" aria-label="目录结构" value={writeLayout} disabled={exportBusy} aria-describedby="export-layout-description" onChange={(event) => {
+                        const next = event.target.value as WriteLayout
+                        setWriteLayout(next)
+                        void saveExportOptions({ layout: next })
+                      }}>
+                        {WRITE_LAYOUTS.map(layout => <option key={layout.value} value={layout.value}>{layout.label}</option>)}
+                      </select>
+                    </label>
+                    <p id="export-layout-description" className="ui-help export-layout-description">
+                      {WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.desc}
+                      <code>{WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.tree.join(' · ')}</code>
+                    </p>
+                    <div className="ui-field">
+                      <label htmlFor="exportPath">输出文件夹</label>
+                      <div className="path-row">
+                        <input
+                          id="exportPath"
+                          className="path-input ui-input"
+                          value={exportPath}
+                          placeholder="选择导出根目录…"
+                          disabled={exportBusy}
+                          onChange={(event) => setExportPath(event.target.value)}
+                          onBlur={() => void persist({ exportPath: exportPath.trim() })}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.currentTarget.blur()
+                          }}
+                          spellCheck={false}
+                        />
+                        <button className="ghost-btn" type="button" onClick={() => void pickExportFolder()} disabled={exportBusy}>浏览…</button>
+                      </div>
+                    </div>
+                    {exportPath.trim() && <p className="ui-help export-path-preview">输出预览 <code>{exportPreviewPath}</code></p>}
+                  </div>
+                </section>
+                <section className="exp-section">
+                  <div className="export-section-heading">
+                    <h3 className="exp-sec-head"><CalendarClock size={15} />日期范围</h3>
+                    <div className="ui-segmented" role="group" aria-label="导出日期范围">
+                      <button type="button" aria-pressed={!showExportDates} disabled={exportBusy} onClick={() => {
+                        setExportStartDate('')
+                        setExportEndDate('')
+                        setShowExportDates(false)
+                      }}>全部时间</button>
+                      <button type="button" aria-pressed={showExportDates} disabled={exportBusy} onClick={() => setShowExportDates(true)}>自定义</button>
+                    </div>
+                  </div>
+                  {showExportDates && <>
+                    <ExportDateFields start={exportStartDate} end={exportEndDate} onStart={setExportStartDate} onEnd={setExportEndDate} disabled={exportBusy} />
+                    <p className="ui-help">使用本地时间，包含起止时刻。留空表示不限。</p>
+                  </>}
+                </section>
+                <section className="exp-section">
+                  <h3 className="exp-sec-head"><Paperclip size={15} />媒体与附件</h3>
+                  <div className="media-row" role="group" aria-label="要导出的媒体">
+                    {([
+                      ['images', '图片'],
+                      ['videos', '视频'],
+                      ['voices', '语音'],
+                      ['emojis', '表情包'],
+                      ['files', '文件'],
+                    ] as Array<[keyof typeof exportMedia, string]>).map(([key, label]) => (
+                      <label key={key} className="media-check">
+                        <input
+                          type="checkbox"
+                          checked={exportMedia[key] === true}
+                          onChange={(e) => {
+                            const next = { ...exportMedia, [key]: e.target.checked }
+                            setExportMedia(next)
+                            void saveExportOptions({ media: next })
+                          }}
+                          disabled={exportBusy}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {(exportMedia.videos || exportMedia.files) && (
+                    <label className="media-size">
+                      <span>视频/文件最大体积</span>
+                      <input
+                        className="num-input"
+                        type="number"
+                        min={1}
+                        max={4096}
+                        value={exportMedia.maxFileSizeMb}
+                        onChange={(e) => {
+                          const v = Math.max(1, Math.min(4096, Number(e.target.value) || 1))
+                          setExportMedia((prev) => ({ ...prev, maxFileSizeMb: v }))
+                        }}
+                        onBlur={() => void saveExportOptions({ media: exportMedia })}
+                        disabled={exportBusy}
+                      />
+                      <span>MB</span>
+                    </label>
+                  )}
+                  {exportMedia.images && <label className="ui-field">图片画质
+                    <select className="ui-input" aria-label="导出图片画质" value={exportMediaPolicy} disabled={exportBusy} onChange={event => { const mediaPolicy = event.target.value as typeof exportMediaPolicy; setExportMediaPolicy(mediaPolicy); saveExportOptions({ mediaPolicy }) }}>
+                      <option value="best-available">本地最佳画质（允许显示版与缩略图）</option>
+                      <option value="original-only">仅原图（无法确认原图时保留占位）</option>
+                    </select>
+                  </label>}
+                  {exportMedia.images && imageKeyRequired && (
+                    <div className="media-row" style={{ marginTop: 8, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        onClick={() => void extractImageKey()}
+                        disabled={exportBusy}
+                      >
+                        {imageKeysOk ? '重新获取图片密钥' : '获取图片密钥'}
+                      </button>
+                      <span className="hint" style={{ margin: 0 }}>
+                        {imageKeyStatus || (imageKeysOk
+                          ? '图片密钥已配置（按账号保存）'
+                          : imageKeyHint)}
+                      </span>
+                    </div>
+                  )}
+                  <p className="ui-help">文字消息始终导出。</p>
+                </section>
 
-              <aside className="export-side">
-                {/* 进度已移到吸顶页头下方；右栏只留「高级选项 / 导出记录」。 */}
-                {/* 5. 高级选项 */}
-                <div className="exp-side-card">
+                <div className="exp-section exp-advanced">
                   <button
                     type="button"
                     className="exp-sec-head exp-collapse"
@@ -3124,7 +3017,7 @@ export default function App() {
                               setExportAvatars(e.target.checked)
                               void saveExportOptions({ avatars: e.target.checked })
                             }}
-                            disabled={busy}
+                            disabled={exportBusy}
                           />
                           <span>包含联系人头像</span>
                         </label>
@@ -3136,7 +3029,7 @@ export default function App() {
                               setExportVoiceAsText(e.target.checked)
                               void saveExportOptions({ voiceAsText: e.target.checked })
                             }}
-                            disabled={busy}
+                            disabled={exportBusy}
                           />
                           <span>包含已有语音文字（本地消息或转写缓存）</span>
                         </label>
@@ -3153,7 +3046,7 @@ export default function App() {
                                 setExportPathStyle(o.value)
                                 void saveExportOptions({ pathStyle: o.value })
                               }}
-                              disabled={busy}
+                              disabled={exportBusy}
                             >
                               {o.label}
                             </button>
@@ -3172,7 +3065,7 @@ export default function App() {
                                 setExportConflict(o.value)
                                 void saveExportOptions({ conflict: o.value })
                               }}
-                              disabled={busy}
+                              disabled={exportBusy}
                             >
                               {o.label}
                             </button>
@@ -3191,7 +3084,7 @@ export default function App() {
                                 setDisplayNamePref(o.value)
                                 void saveExportOptions({ namePref: o.value })
                               }}
-                              disabled={busy}
+                              disabled={exportBusy}
                             >
                               {o.label}
                             </button>
@@ -3210,7 +3103,7 @@ export default function App() {
                                 setExportConcurrency(c)
                                 void saveExportOptions({ concurrency: c })
                               }}
-                              disabled={busy}
+                              disabled={exportBusy}
                               title={c >= 10 ? '最快，易卡顿' : undefined}
                             >
                               {c}
@@ -3219,14 +3112,19 @@ export default function App() {
                         </div>
                       </div>
                       <div className="export-maintenance-row">
+                        <div><strong>恢复导出设置</strong><span>恢复默认格式、目录结构及其他导出选项</span></div>
+                        <button className="ghost-btn" type="button" disabled={exportBusy} onClick={resetExportDefaults}><RotateCcw size={13} />恢复默认</button>
+                      </div>
+                      <div className="export-maintenance-row">
                         <div><strong>导出库维护</strong><span>清理当前输出目录中的导出记录与文件</span></div>
-                        <button className="ghost-btn danger" type="button" disabled={busy || !exportPath.trim()} onClick={() => setClearOpen(true)}><Trash2 size={13} />清空导出库…</button>
+                        <button className="ghost-btn danger" type="button" disabled={exportBusy || !exportPath.trim()} onClick={() => setClearOpen(true)}><Trash2 size={13} />清空导出库…</button>
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="exp-side-card export-meta" aria-live="polite">
+                <div className="exp-section export-meta" aria-live="polite">
+                  <h3 className="exp-sec-head">导出记录</h3>
                   <div className="row">
                     <span>上次 TXT</span>
                     <strong className={exportLog?.txt ? undefined : 'muted'}>{exportLog?.txt || '尚未导出'}</strong>
@@ -3235,12 +3133,9 @@ export default function App() {
                     <span>上次 JSON</span>
                     <strong className={exportLog?.json ? undefined : 'muted'}>{exportLog?.json || '尚未导出'}</strong>
                   </div>
-                  <div className="row">
-                    <span>日志文件</span>
-                    <span className="muted">export_log.txt</span>
-                  </div>
+
                 </div>
-              </aside>
+              </section>
             </div>
           </section>
         )}
@@ -3248,6 +3143,8 @@ export default function App() {
         {tab === 'ai' && (
           <Suspense fallback={<LazyFallback label="WeportAI" />}>
             <WeportAiPanel key={selectedWxid}
+              initialChatId={weBotChatRequest?.account === selectedWxid ? weBotChatRequest.id : undefined}
+              onInitialChatOpened={() => setWeBotChatRequest(undefined)}
               onOpenSettings={() => {
                 setSettingsSection('ai')
                 switchTab('settings')
@@ -3281,7 +3178,10 @@ export default function App() {
         )}
         {(tab === 'webot' || tab === 'webot-notes') && (
           <Suspense fallback={<LazyFallback label={tab === 'webot-notes' ? 'WeBot 笔记' : 'WeBot'} />}>
-            <WeBotModule key={selectedWxid} section={tab === 'webot-notes' ? 'notes' : 'tasks'} />
+            <WeBotModule key={selectedWxid} section={tab === 'webot-notes' ? 'notes' : 'tasks'} onOpenInAi={id => {
+              setWeBotChatRequest({ account: selectedWxid, id })
+              switchTab('ai')
+            }} />
           </Suspense>
         )}
         {tab === 'sns' && (
@@ -3458,7 +3358,7 @@ export default function App() {
                   <ShieldPlus size={14} />
                   <div>
                     <strong>新群聊自动安装</strong>
-                    <span className="hint">只处理开启后首次观察到的群聊，会延迟排队，不影响消息通知</span>
+                    <span className="hint">启动时和发现新群聊时检查，后台分批补装缺失的触发器</span>
                   </div>
                 </div>
                 <label className="switch">
@@ -3675,7 +3575,6 @@ export default function App() {
                   <Sparkles size={15} />
                   通知玻璃
                 </h2>
-                <span>整张卡片的填充、文字、形状、材质与尺寸，改一下预览立刻变</span>
               </div>
               <Suspense fallback={<div className="wp-loading">正在加载玻璃设置…</div>}>
                 <NotificationCaptureSetting />
@@ -3775,19 +3674,20 @@ export default function App() {
                     className="settings-nav-item"
                     data-active={settingsSection === item.id}
                     aria-current={settingsSection === item.id ? 'page' : undefined}
-                    onClick={() => setSettingsSection(item.id)}
+                    title={item.hint}
+                    onClick={() => {
+                      if (settingsSection !== item.id) settingsPaneRef.current?.scrollTo(0, 0)
+                      setSettingsSection(item.id)
+                    }}
                   >
                     <Icon size={15} />
-                    <span>
-                      <strong>{item.label}</strong>
-                      <em>{item.hint}</em>
-                    </span>
+                    <strong>{item.label}</strong>
                   </button>
                 )
               })}
             </nav>
 
-            <div className="settings-pane">
+            <div className="settings-pane" ref={settingsPaneRef}>
               {settingsSection === 'privacy' && <PrivacySettings />}
               {settingsSection === 'diagnostics' && (
                 <>

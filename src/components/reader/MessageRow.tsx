@@ -263,7 +263,7 @@ export const MessageRow = memo(function MessageRow({
             className="reader-avatar"
             src={message.senderAvatarUrl}
             name={message.senderName}
-            size={30}
+            size={24}
             lazy
           />
         )}

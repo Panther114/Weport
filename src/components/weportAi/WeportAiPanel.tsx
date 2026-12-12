@@ -10,6 +10,8 @@ import {
   Settings2,
   Trash2,
   MessageSquareText,
+  Timer,
+  PanelRight,
   FileText,
   Brain,
   Send,
@@ -23,7 +25,6 @@ import {
   FolderOpen,
   KeyRound,
   ChevronDown,
-  ChevronRight,
   ChevronLeft,
   Zap,
   Eye,
@@ -39,13 +40,15 @@ import AiMarkdown from './AiMarkdown'
 import MemoryClaims from './MemoryClaims'
 import ContextBoundary, { type PreparedContext } from './ContextBoundary'
 import InvestigationCoverage from './InvestigationCoverage'
+import ChatHistoryCard from './ChatHistoryCard'
+import type { ChatHistoryDisplay } from '../../../electron/services/ai/chatHistoryDisplay'
 import './providerProfiles.css'
 import './workspaceControls.css'
 
 type AiChatMeta = { memoryEnabled?: boolean; id: string; title: string; createdAt: number; updatedAt: number; invocation?: { kind: 'automation'; taskId: string } }
 // `ok` 允许缺省：调用还在进行中时既不是成功也不是失败，`undefined` 让
 // ToolChip 渲染转圈而不是把它标成失败。
-type AiToolCall = { id: string; name: string; args: Record<string, unknown>; friendly: string; ok?: boolean; result?: string; imageCount?: number }
+type AiToolCall = { id: string; name: string; args: Record<string, unknown>; friendly: string; ok?: boolean; result?: string; imageCount?: number; history?: ChatHistoryDisplay }
 type AiMessage = {
   id: string
   role: 'user' | 'assistant' | 'tool'
@@ -310,12 +313,16 @@ function ToolChip({ call, live }: { call: AiToolCall; live?: boolean }) {
   )
 }
 
-export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () => void }) {
+export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitialChatOpened }: { onOpenSettings?: () => void; initialChatId?: string; onInitialChatOpened?: () => void }) {
   const api = window.electronAPI
   const [setup, setSetup] = useState<SetupInfo | null>(null)
   const [chats, setChats] = useState<AiChatMeta[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [activeMemoryEnabled, setActiveMemoryEnabled] = useState(false)
+  const [codingDirectory, setCodingDirectory] = useState<string | null>(null)
+  const [codingScoped, setCodingScoped] = useState(false)
+  const [codingUpdating, setCodingUpdating] = useState(false)
+  const [codingError, setCodingError] = useState('')
   const [memoryUpdating, setMemoryUpdating] = useState(false)
   const [chatLoading, setChatLoading] = useState(false)
   const openRevision = useRef(0)
@@ -324,6 +331,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
   const [messages, setMessages] = useState<AiMessage[]>([])
   const [running, setRunning] = useState(false)
   const [live, setLive] = useState<LiveState | null>(null)
+  const liveByChat = useRef(new Map<string, LiveState>())
   const [input, setInput] = useState('')
   const [preparedContext, setPreparedContext] = useState<{ chatId: string; context: PreparedContext } | null>(null)
   const [localOnly, setLocalOnly] = useState(false)
@@ -407,16 +415,13 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
   const openChat = useCallback(
     async (id: string) => {
       if (activeIdRef.current === id && !chatLoading && !error) return
-      // 切换前中止旧会话的运行：否则旧会话的 status:false 事件会被下面的
-      // chatId 过滤丢弃，running 永远卡在 true，Stop 也会打到错误的会话
-      if (activeId && activeId !== id) {
-        void api.ai.abort(activeId)
-        setRunning(false)
-      }
       // Loading or failed reads are never evidence that a stored chat is empty.
       const revision = ++openRevision.current
       setChatLoading(true)
       setActiveMemoryEnabled(false)
+      setCodingDirectory(null)
+      setCodingScoped(false)
+      setCodingError('')
       setRunning(false)
       setCtxStats(null)
       setWorkspaceDir('')
@@ -431,7 +436,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
       // 页面就永远停在空态（真机上表现为「打开 WeportAI 看不到上次的对话」）。
       activeIdRef.current = id
       setMessages([])
-      setLive(null)
+      setLive(liveByChat.current.get(id) ?? null)
       setError('')
       setUsage(null)
       setNotes([])
@@ -445,10 +450,14 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
           // A recreated renderer missed the initial status event. A newer event
           // wins over this snapshot if the run finishes while getChat is pending.
           if (runStatusRevisionRef.current === statusRevision) setRunning(data.running === true)
-          setMessages(data.messages || [])
+          const stored = data.messages || []
+          const storedIds = new Set(stored.map(message => message.id))
+          setMessages(current => [...stored, ...current.filter(message => !storedIds.has(message.id))])
           setWorkspaceDir(data.workspaceDir)
           setMemoryDir(data.memoryDir)
           setActiveMemoryEnabled(data.chat.memoryEnabled === true)
+          setCodingDirectory(data.codingDirectory ?? null)
+          setCodingScoped(Boolean(data.chat.accessScope))
           // 缓存命中率/用量是「该会话专属」的：切换会话后显示各自上次运行的数据
           const last = data.lastRun as
             | {
@@ -491,7 +500,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
         if (openRevision.current === revision) setChatLoading(false)
       }
     },
-    [api, activeId, chatLoading, error],
+    [api, chatLoading, error],
   )
 
   const ensureChat = useCallback(async () => {
@@ -509,10 +518,16 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
     void api.ai.getSetup().then((value) => setSetup(value as unknown as SetupInfo)).catch(() => undefined)
     if (!activeId && !initializing.current) {
       initializing.current = true
-      void ensureChat().catch(failure => setError(String(failure))).finally(() => { initializing.current = false })
+      const pending = initialChatId
+        ? Promise.all([refreshChats(), openChat(initialChatId)]).then(() => onInitialChatOpened?.())
+        : ensureChat()
+      void pending.catch(failure => setError(String(failure))).finally(() => { initializing.current = false })
     }
     void refreshActions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId])
 
+  useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       // 菜单渲染在 body 下的浮层里（不在 actionsRef 内），所以两处都要看：
       // 只查 actionsRef 会让"点菜单项"先把菜单关掉，点击落空。
@@ -524,26 +539,34 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
     document.addEventListener('mousedown', onDocClick)
 
     const unsub = api.ai.onEvent((e: AiEvent) => {
-      if (e.chatId !== activeIdRef.current) return
+      const selected = e.chatId === activeIdRef.current
+      // Keep the current step available when the user returns mid-stream.
+      const updateLive = (update: (previous: LiveState | null) => LiveState | null) => {
+        const next = update(liveByChat.current.get(e.chatId) ?? null)
+        if (next) liveByChat.current.set(e.chatId, next)
+        else liveByChat.current.delete(e.chatId)
+        if (selected) setLive(next)
+      }
       switch (e.type) {
         case 'status':
+          if (!selected) break
           runStatusRevisionRef.current += 1
           setRunning(e.running)
           break
         case 'context':
-          setCtxStats({ promptTokens: e.promptTokens, cacheHitTokens: e.cacheHitTokens, lastRequestTokens: e.lastRequestTokens, recentRate: e.recentRate, contextWindow: e.contextWindow })
+          if (selected) setCtxStats({ promptTokens: e.promptTokens, cacheHitTokens: e.cacheHitTokens, lastRequestTokens: e.lastRequestTokens, recentRate: e.recentRate, contextWindow: e.contextWindow })
           break
         case 'reasoning_delta':
-          setLive((prev) => applyDelta(prev, 'reasoning', e.delta))
+          updateLive((prev) => applyDelta(prev, 'reasoning', e.delta))
           break
         case 'text_delta':
-          setLive((prev) => applyDelta(prev, 'text', e.delta))
+          updateLive((prev) => applyDelta(prev, 'text', e.delta))
           break
         case 'deltas': {
           // 批量 delta：一批只做一次状态更新（逐 token 更新会把整段 markdown
           // 每个 delta 都重新解析一遍，长回复下渲染层自己把自己拖慢）。
           const items = e.items
-          setLive((prev) => {
+          updateLive((prev) => {
             let cur = prev
             for (const item of items) cur = applyDelta(cur, item.kind, item.delta)
             return cur
@@ -551,7 +574,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
           break
         }
         case 'tool_start':
-          setLive((prev) => ({
+          updateLive((prev) => ({
             reasoning: prev?.reasoning || '',
             text: prev?.text || '',
             firstTokenAt: prev?.firstTokenAt,
@@ -563,7 +586,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
           }))
           break
         case 'tool_result':
-          setLive((prev) => ({
+          updateLive((prev) => ({
             reasoning: prev?.reasoning || '',
             text: prev?.text || '',
             firstTokenAt: prev?.firstTokenAt,
@@ -574,12 +597,13 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
                 : t,
             ),
           }))
-          if (e.name === 'write_note' || e.name === 'list_notes') setNotesDirty(true)
+          if (selected && (e.name === 'write_note' || e.name === 'list_notes')) setNotesDirty(true)
           break
         case 'assistant_message': {
           // 每个步骤（含工具轮次）归档进 transcript，live 开一个全新的气泡 ——
           // 工具卡不再跨步骤累积，TPS 时间窗也回到本步（见 emptyLive 注释）。
-          setLive(emptyLive())
+          updateLive(emptyLive)
+          if (!selected) break
           const msg = e as unknown as { message: AiMessage; timing?: AiMessage['timing'] }
           setMessages((prev) => (prev.some((m) => m.id === msg.message.id) ? prev : [...prev, msg.timing ? { ...msg.message, timing: msg.timing } : msg.message]))
           break
@@ -588,12 +612,15 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
           void refreshChats().catch(() => undefined)
           break
         case 'error':
-          if (e.message) {
+          if (selected && e.message) {
             setError(e.message)
-            setLive(null)
           }
+          if (e.message) updateLive(() => null)
           break
         case 'done': {
+          updateLive(() => null)
+          void refreshChats().catch(() => undefined)
+          if (!selected) break
           setUsage(
             e.usage
               ? {
@@ -606,22 +633,10 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
               : null,
           )
           if (e.context) setCtxStats(e.context)
-          setLive(null)
-          void refreshChats().catch(() => undefined)
-          void (async () => {
-            if (activeId) {
-              try {
-                const data = await api.ai.getChat(activeId)
-                if (data && activeIdRef.current === activeId) setMessages(data.messages || [])
-              } catch { /* noop */ }
-            }
-          })()
-          if (notesDirty) {
-            setNotesDirty(false)
-            if (activeId) {
-              void api.ai.listNotes(activeId).then((n) => { if (activeIdRef.current === activeId) setNotes(n.notes || []) }).catch(() => undefined)
-            }
-          }
+          const revision = openRevision.current
+          void api.ai.getChat(e.chatId).then(data => {
+            if (data && activeIdRef.current === e.chatId && openRevision.current === revision) setMessages(data.messages || [])
+          }).catch(() => undefined)
           break
         }
       }
@@ -630,8 +645,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
       unsub()
       document.removeEventListener('mousedown', onDocClick)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId])
+  }, [api, refreshChats])
 
   useEffect(() => {
     if (notesDirty && activeId) {
@@ -843,7 +857,17 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
       if (activeIdRef.current === sentChatId) { setError(String(e)); setLive(null) }
     } finally {
       sendPending.current.delete(sentChatId)
-      if (activeIdRef.current === sentChatId) setRunning(false)
+      if (activeIdRef.current === sentChatId) {
+        setRunning(false)
+        if (preparedContext?.chatId === sentChatId) {
+          void api.ai.getChat(sentChatId).then(data => {
+            if (activeIdRef.current === sentChatId && data?.chat.accessScope) {
+              setCodingScoped(true)
+              setCodingDirectory(null)
+            }
+          }).catch(() => undefined)
+        }
+      }
     }
   }
 
@@ -864,9 +888,25 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
     } finally { setMemoryUpdating(false) }
   }
 
+  async function selectCodingDirectory(enabled: boolean) {
+    if (!activeId || chatLoading || codingUpdating) return
+    const id = activeId
+    const revision = openRevision.current
+    setCodingUpdating(true)
+    setCodingError('')
+    try {
+      const result = await api.ai.selectCodingDirectory(id, enabled)
+      if (activeIdRef.current === id && openRevision.current === revision && !result.cancelled) {
+        setCodingDirectory(result.directory ?? null)
+      }
+    } catch (error) {
+      if (activeIdRef.current === id && openRevision.current === revision) setCodingError(String(error))
+    } finally { setCodingUpdating(false) }
+  }
+
   async function handleNewChat() {
     // 当前已是空的「新对话」→ 复用，不再重复创建
-    if (activeId && !chatLoading && !running && !sendPending.current.has(activeId) && !error && !activeMemoryEnabled && messages.length === 0) {
+    if (activeId && !chatLoading && !running && !sendPending.current.has(activeId) && !error && !activeMemoryEnabled && !codingDirectory && messages.length === 0) {
       setLive(null)
       setError('')
       inputRef.current?.focus()
@@ -1076,7 +1116,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
                     onClick={() => void openChat(c.id)}
                     title={c.title}
                   >
-                    <MessageSquareText size={13} strokeWidth={1.8} />
+                    {c.invocation?.kind === 'automation' ? <Timer size={13} aria-label="WeBot" /> : <MessageSquareText size={13} strokeWidth={1.8} />}
                     <span>{c.title}</span>
                   </button>
                   <button
@@ -1136,7 +1176,16 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
         {/* 顶栏：会话标题 + 模型 + 上下文/缓存读数。原来主栏没有头，模型名塞在
             左栏底部，用户回答不出"我现在用的是哪个模型、上下文用了多少"。 */}
         <div className="ai-topbar">
-          <h1>{chats.find((c) => c.id === activeId)?.title || 'WeportAI'}</h1>
+          <div className="ai-topbar-title-row">
+            <h1>{chats.find((c) => c.id === activeId)?.title || 'WeportAI'}</h1>
+            <button type="button" className="ghost-btn icon-only ai-ws-toggle"
+              title={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
+              aria-label={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
+              aria-expanded={!wsCollapsed} aria-controls="ai-conversation-inspector"
+              onClick={() => setWsCollapsed(value => !value)}>
+              <PanelRight size={15} />
+            </button>
+          </div>
           <div className="ai-topbar-meta">
             <button type="button" className="ai-memory-toggle" role="switch"
               aria-label="当前对话记忆" aria-checked={activeMemoryEnabled}
@@ -1146,6 +1195,20 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
               <span className="ai-memory-track" aria-hidden="true"><span /></span>
               <span>记忆</span>
             </button>
+            <div className="ai-coding-control">
+              <button type="button" className="ai-memory-toggle" role="switch" aria-label="文件写入"
+                aria-checked={Boolean(codingDirectory)} disabled={!activeId || chatLoading || codingUpdating || codingScoped}
+                title={codingScoped ? '受限范围对话无法访问工作目录' : codingDirectory || '选择工作目录，允许 AI 读取和修改其文本文件'}
+                onClick={() => void selectCodingDirectory(!codingDirectory)}>
+                <span className="ai-memory-track" aria-hidden="true"><span /></span>
+                <span>文件写入</span>
+              </button>
+              {codingDirectory && <button type="button" className="ai-workspace-picker" disabled={codingUpdating || codingScoped}
+                aria-label="更换工作目录" title={`更换工作目录 · ${codingDirectory}`} onClick={() => void selectCodingDirectory(true)}>
+                <FolderOpen size={14} />
+                <span>{codingDirectory.split(/[\\/]/).filter(Boolean).pop() || codingDirectory}</span>
+              </button>}
+            </div>
             {setup?.model ? (
               <span className="ai-meter ai-meter-model" title={`当前 AI 服务与模型：${setup.model}`}>
                 <span className="ai-meter-label">模型</span>
@@ -1172,18 +1235,6 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
                 <b>{usage.promptTokens > 0 ? Math.round((usage.cacheHitTokens / usage.promptTokens) * 100) : 0}%</b>
               </span>
             ) : null}
-            {usage ? (
-              <span className="ai-meter" title="本轮累计 token 用量（提示 / 补全）">
-                <span className="ai-meter-label">本轮</span>
-                <b>{fmtTokens(usage.totalTokens)} tok</b>
-              </span>
-            ) : null}
-            <button type="button" className="ai-inspector-trigger" aria-label="数据范围与发送预览" aria-pressed={!wsCollapsed && workspaceView === 'scope'}
-              data-active={localOnly || preparedContext?.chatId === activeId || undefined}
-              title={localOnly ? '仅本机模型 · 查看数据范围' : preparedContext?.chatId === activeId ? '已限制为预览范围' : '设置数据范围与发送预览'}
-              onClick={() => { setWsCollapsed(false); setWorkspaceView('scope') }}>
-              <Eye size={13} /><span>{localOnly ? '仅本机' : preparedContext?.chatId === activeId ? '预览范围' : '数据范围'}</span>
-            </button>
             {/* 压缩上下文的显式入口。自动压缩只在用户回合边界且超过 0.8 窗口时
                 触发，长任务中途想主动腾空间没有别的办法。 */}
             <button
@@ -1198,6 +1249,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
             </button>
           </div>
         </div>
+        {codingError && <div className="ai-coding-error" role="alert">{codingError}</div>}
 
         {notice && (
           <div className="ai-notice" role="status">
@@ -1261,7 +1313,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
                                 <pre>{chunk}</pre>
                               </details>
                             )}
-                            <ToolChip call={c} />
+                            {c.history ? <ChatHistoryCard history={c.history} /> : <ToolChip call={c} />}
                           </div>
                         )
                       })}
@@ -1453,7 +1505,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
             ref={inputRef}
             className="ai-input"
             value={input}
-            placeholder={running ? '正在执行…' : '分析你的聊天记录…'}
+            placeholder={running ? '正在执行…' : codingDirectory ? '输入要完成的代码或文件任务…' : '分析你的聊天记录…'}
             rows={1}
             onChange={(e) => {
               handleInputChange(e.target.value)
@@ -1495,20 +1547,8 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
         </div>
       </main>
 
-      {/* 右栏折叠把手：贴在中栏与右栏的边界上，不占独立列 */}
-      <button
-        type="button"
-        className="ai-ws-toggle"
-        title={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
-        aria-label={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
-        aria-expanded={!wsCollapsed}
-        onClick={() => setWsCollapsed((v) => !v)}
-      >
-        <ChevronRight size={15} />
-      </button>
-
       {/* 右栏：记忆与笔记 */}
-      <aside className={`ai-workspace${wsCollapsed ? ' collapsed' : ''}`}>
+      <aside id="ai-conversation-inspector" className={`ai-workspace${wsCollapsed ? ' collapsed' : ''}`}>
         <div className="ai-ws-body">
           <div className="ai-ws-head">
             <span>对话资料</span>
@@ -1521,10 +1561,10 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
               </button>
             </div>
           </div>
-          <div className="ai-inspector-nav" role="group" aria-label="对话资料分类">
+          <div className="ui-segmented ai-inspector-nav" role="group" aria-label="对话资料分类">
             <button type="button" aria-pressed={workspaceView === 'notes'} onClick={() => setWorkspaceView('notes')}><FileText size={13} />笔记</button>
             <button type="button" aria-pressed={workspaceView === 'coverage'} onClick={() => setWorkspaceView('coverage')}><BookOpen size={13} />调查</button>
-            <button type="button" aria-pressed={workspaceView === 'scope'} onClick={() => setWorkspaceView('scope')}><Eye size={13} />范围</button>
+            <button type="button" aria-label="数据范围与发送预览" aria-pressed={workspaceView === 'scope'} onClick={() => setWorkspaceView('scope')}><Eye size={13} />{localOnly ? '仅本机' : preparedContext?.chatId === activeId ? '预览范围' : '范围'}</button>
           </div>
           <div className="ai-inspector-panel" hidden={workspaceView !== 'coverage'}>
             <InvestigationCoverage messages={messages} />

@@ -362,16 +362,17 @@ export class MessagePushService {
 
     this.startFallbackPolling()
 
-    await this.bootstrapBaseline()
+    await this.bootstrapBaseline(reason === 'startup' || reason === 'config:antiRevokeAutoApplyNewGroups' || !this.baselineReady)
   }
 
-  private async bootstrapBaseline(): Promise<void> {
+  private async bootstrapBaseline(scanGroups: boolean): Promise<void> {
+    const generation = this.antiRevokeQueueGeneration
     const sessionsResult = await chatService.getSessions()
-    if (!sessionsResult.success || !sessionsResult.sessions) {
-      return
-    }
+    if (!this.started || generation !== this.antiRevokeQueueGeneration || !sessionsResult.success || !sessionsResult.sessions) return
     const sessions = sessionsResult.sessions as ChatSession[]
-    await this.refreshSessionStatuses(sessions, true)
+    if (this.isPushEnabled()) await this.refreshSessionStatuses(sessions, true)
+    if (!this.started || generation !== this.antiRevokeQueueGeneration) return
+    if (scanGroups) this.enqueueNewObservedAntiRevokeGroups(sessions, new Map())
     this.setBaseline(sessions)
     this.baselineReady = true
   }
@@ -438,17 +439,18 @@ export class MessagePushService {
       }
 
       const sessions = sessionsResult.sessions as ChatSession[]
-      await this.refreshSessionStatuses(sessions)
+      if (this.isPushEnabled()) await this.refreshSessionStatuses(sessions)
       // 状态未知的会话必须补查，不能按「未免打扰」放行 —— getSessions() 只在缓存
       // 命中时才带 isMuted，未命中的会话根本没有这个字段，而过滤条件写的是
       // `isMuted === true`。实测 262 个会话里有 70 个处于「未知」，只要其中任何
       // 一个在微信里是免打扰的，它的通知就会漏出来。
-      const unknownStatuses = chatService.applyKnownSessionStatuses(sessions)
+      const unknownStatuses = this.isPushEnabled() ? chatService.applyKnownSessionStatuses(sessions) : []
       if (unknownStatuses.length > 0) {
         await chatService.getSessionStatuses(unknownStatuses)
         chatService.applyKnownSessionStatuses(sessions)
       }
       if (!this.baselineReady) {
+        this.enqueueNewObservedAntiRevokeGroups(sessions, new Map())
         this.setBaseline(sessions)
         this.baselineReady = true
         return
@@ -635,8 +637,8 @@ export class MessagePushService {
       return
     }
 
-    const sessionIds = Array.from(this.pendingAntiRevokeNewGroupsSessionIds)
-    this.pendingAntiRevokeNewGroupsSessionIds.clear()
+    const sessionIds = Array.from(this.pendingAntiRevokeNewGroupsSessionIds).slice(0, 64)
+    for (const sessionId of sessionIds) this.pendingAntiRevokeNewGroupsSessionIds.delete(sessionId)
     for (const sessionId of sessionIds) {
       this.antiRevokeNewGroupsAttempts.set(sessionId, (this.antiRevokeNewGroupsAttempts.get(sessionId) || 0) + 1)
     }

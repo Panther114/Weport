@@ -332,14 +332,12 @@ export function NotificationGlassPanel() {
                         </span>
                     </div>
                     <div className="ng-preview-tools">
-                        <div className="ng-seg" role="radiogroup" aria-label="预览样本">
+                        <div className="ui-segmented ng-seg" role="group" aria-label="预览样本">
                             {SAMPLE_SETS.map((item) => (
                                 <button
                                     key={item.id}
                                     type="button"
-                                    role="radio"
-                                    aria-checked={sampleId === item.id}
-                                    className="ng-seg-item"
+                                    aria-pressed={sampleId === item.id}
                                     data-active={sampleId === item.id}
                                     onClick={() => setSampleId(item.id)}
                                 >
@@ -347,14 +345,12 @@ export function NotificationGlassPanel() {
                                 </button>
                             ))}
                         </div>
-                        <div className="ng-seg" role="radiogroup" aria-label="预览桌面">
+                        <div className="ui-segmented ng-seg" role="group" aria-label="预览桌面">
                             {([['dark', '深色桌面'], ['light', '浅色桌面']] as Array<['dark' | 'light', string]>).map(([id, label]) => (
                                 <button
                                     key={id}
                                     type="button"
-                                    role="radio"
-                                    aria-checked={wallpaper === id}
-                                    className="ng-seg-item"
+                                    aria-pressed={wallpaper === id}
                                     data-active={wallpaper === id}
                                     onClick={() => setWallpaper(id)}
                                 >
@@ -406,14 +402,12 @@ export function NotificationGlassPanel() {
                     </Row>
 
                     <Row label="形态">
-                        <div className="ng-seg" role="radiogroup" aria-label="填充形态">
+                        <div className="ui-segmented ng-seg" role="group" aria-label="填充形态">
                             {([['solid', '纯色'], ['gradient', '渐变']] as Array<[FillMode, string]>).map(([id, label]) => (
                                 <button
                                     key={id}
                                     type="button"
-                                    role="radio"
-                                    aria-checked={glass.fillMode === id}
-                                    className="ng-seg-item"
+                                    aria-pressed={glass.fillMode === id}
                                     data-active={glass.fillMode === id}
                                     disabled={!glass.fill}
                                     onClick={() => update({ fillMode: id })}

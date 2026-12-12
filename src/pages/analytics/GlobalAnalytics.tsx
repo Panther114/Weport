@@ -178,12 +178,12 @@ export const GlobalAnalytics: React.FC = () => {
       }
       void Promise.all([
         detail('发送趋势', async () => {
-          const result = await window.electronAPI.analytics.getSelfSentDailyDistribution(undefined, undefined, force)
+          const result = await window.electronAPI.analytics.getSelfSentDailyDistribution()
           if (!result.success) throw new Error(result.error || '加载失败')
           if (request === loadRevision.current) setSelfSent(result.data)
         }),
         detail('活跃日历', async () => {
-          const result = await window.electronAPI.analytics.getDailyActivity(force)
+          const result = await window.electronAPI.analytics.getDailyActivity()
           if (!result.success) throw new Error(result.error || '加载失败')
           if (request === loadRevision.current && result.data) setDailyActivity(result.data)
         }),

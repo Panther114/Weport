@@ -248,6 +248,8 @@ function buildOptions(input: number | TokenizeOptions | undefined): Required<Pic
   return { maxTokensPerMessage, minTokenLength, excludedTokens, excludedPhrases, chineseStopwords, englishStopwords }
 }
 
+const DEFAULT_OPTIONS = buildOptions(undefined)
+
 function candidateTokens(raw: string): string[] {
   const normalized = normalizeToken(raw)
   if (!normalized) return []
@@ -274,7 +276,7 @@ export function tokenizeText(text: string, maxTokensPerMessage?: number): string
 export function tokenizeText(text: string, options?: TokenizeOptions): string[]
 export function tokenizeText(text: string, input?: number | TokenizeOptions): string[] {
   if (!text) return []
-  const options = buildOptions(input)
+  const options = input === undefined ? DEFAULT_OPTIONS : buildOptions(input)
   if (options.maxTokensPerMessage === 0) return []
 
   const tokens: string[] = []

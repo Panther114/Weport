@@ -1,10 +1,10 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useLiveTask } from '../../hooks/useLiveTask'
 import { LIVE_TASK } from '../../utils/liveTask'
 import { isExportCompletionAuthoritative, normalizeExportProgressPhase } from '../../utils/exportProgress'
 /**
- * 导出进度条（吸顶块里的第二行）。
+ * 导出进度和空闲摘要占用同一个固定高度的工具栏位置。
  *
  * ## 为什么单独成一个组件
  *
@@ -20,7 +20,7 @@ import { isExportCompletionAuthoritative, normalizeExportProgressPhase } from '.
  * ## 尺寸必须恒定
  *
  * `.exp-progress-session` 用固定 flex-basis + 单行省略，文字更新不会改变轨道宽度。
- * 外层行高固定为 34px，取消按钮固定为 22px；progress event 更新文本时不会改变
+ * 工具栏高度固定；进度事件更新文本时不会改变
  * 吸顶块或下面页面的几何尺寸。
  *
  * 依赖注入（api / busy / taskId）而不是直接在组件里读全局：这个组件在测试里
@@ -33,6 +33,7 @@ export interface ExportProgressApi {
 
 export interface ExportProgressBarProps {
   api: ExportProgressApi
+  idleContent: ReactNode
   /** 导出进行中（App 的 busy）。完成态由进度负载里的 phase 决定。 */
   busy: boolean
 }
@@ -66,7 +67,7 @@ function normalizeProgressPayload(payload: ProgressPayload): ProgressPayload {
 }
 
 const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarProps>(function ExportProgressBar(
-  { api, busy }: ExportProgressBarProps,
+  { api, busy, idleContent }: ExportProgressBarProps,
   ref,
 ): JSX.Element | null {
   const [progress, setProgress] = useState<ProgressPayload | null>(null)
@@ -177,18 +178,6 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
     void api.cancelTask(taskId)
   }, [api, taskId])
 
-  /**
-   * 没有进度时**仍然占位**，只是把内容藏起来。
-   *
-   * 这是"偶尔抖一下"的真正来源：进度条原来在无进度时 `return null`，于是导出
-   * 一开始，吸顶块从"只有页头"变成"页头 + 进度行"，高度多了 30px —— 它下面的
-   * 整个 `.export-layout` 被整体推下去一次。浏览器把这个判定为布局偏移，实测
-   * CLS 0.0158（`PerformanceObserver` 抓到的唯一一条真实偏移）。
-   *
-   * 保留一个固定高度的空行就没有这次位移。空行本身用 visibility 隐藏（不是
-   * display: none —— 那会让高度归零，等于没占位）。
-   */
-  const idle = progress === null
   const total = Number(progress?.total || 0)
   const current = Number(progress?.current || 0)
   const phase = progress?.phase || 'running'
@@ -203,8 +192,9 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
   const failed = live.status === 'failed'
   const aborted = live.status === 'aborted'
   const terminal = complete || failed || aborted
-  const pct = total > 0 ? Math.max(0, Math.min(100, (current / total) * 100)) : complete ? 100 : 0
-  const indeterminate = phase === 'preparing' || (!total && !complete)
+  const shownCurrent = complete ? total : Math.min(current, total)
+  const pct = complete ? 100 : total > 0 ? (shownCurrent / total) * 100 : 0
+  const indeterminate = !terminal && (phase === 'preparing' || !total)
   // 完成态不显示会话名：那一步已经没有"正在导出的会话"了，留着只会显示上一条
   // 会话名或占位文案。失败/取消走 phase 分支，同样不留旧文案。
   const sessionLabel = complete
@@ -222,21 +212,18 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
    * 用户只能干等。
    */
   const active = busy || live.status === 'running'
+  if (!progress && live.status !== 'running') return <>{idleContent}</>
 
   return (
     <div
       className={`exp-progress-bar phase-${complete ? 'complete' : failed ? 'failed' : aborted ? 'cancelled' : phase}`}
-      // idle：占位但不可见。`visibility` 而不是 `display` —— 后者高度归零，
-      // 吸顶块照样会变高，等于没占位。
-      data-idle={idle ? 'true' : undefined}
-      aria-hidden={idle || undefined}
     >
       {/* 只播报阶段变化的读屏专用区域（见上面的注释） */}
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}
       </span>
-      <div className="progress-track">
-        <div className={`progress-fill${indeterminate ? ' indeterminate' : ''}`} style={total ? { width: `${pct}%` } : undefined} />
+      <div className="progress-track" role="progressbar" aria-label="导出进度" aria-valuenow={!indeterminate ? Math.round(pct) : undefined}>
+        <div className={`progress-fill${indeterminate ? ' indeterminate' : ''}`} style={!indeterminate ? { width: `${pct}%` } : undefined} />
       </div>
       {/* 会话名**不带 title**。
           它每 400ms 换一次，而 `title` 一变，Chromium 的原生提示框就会重新弹出
@@ -247,7 +234,7 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
         {sessionLabel}
       </span>
       {/* 计数始终占位：total 未知时留空而不是消失，否则右侧「取消导出」会左右横跳 */}
-      <span className="exp-progress-count">{total > 0 ? `${Math.min(current, total).toFixed(0)} / ${total}` : ''}</span>
+      <span className="exp-progress-count">{total > 0 ? `${shownCurrent.toFixed(0)} / ${total}` : ''}</span>
       <button
         className="ghost-btn exp-progress-cancel"
         type="button"

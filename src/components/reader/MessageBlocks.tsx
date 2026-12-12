@@ -87,26 +87,25 @@ export const QuoteBlock = memo(function QuoteBlock({ sender, text }: { sender: s
   const [expanded, setExpanded] = useState(false)
   const long = text.length > COLLAPSE_LENGTH
   const shown = long && !expanded ? `${text.slice(0, COLLAPSE_LENGTH)}…` : text
+  const attribution = sender === '引用' ? '' : sender
   return (
-    <div className="reader-quote">
-      <div className="reader-quote-head">
-        <span className="reader-quote-sender">{sender}</span>
-        {long && (
-          <button
-            type="button"
-            className="reader-quote-toggle"
-            onClick={(event) => {
-              // 多选态下整行可点；展开引用不该顺手把这条消息选中
-              event.stopPropagation()
-              setExpanded((value) => !value)
-            }}
-          >
-            {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-            {expanded ? '收起' : '展开'}
-          </button>
-        )}
-      </div>
-      <div className="reader-quote-text">{shown}</div>
+    <div className="reader-quote" title={attribution && text ? attribution : undefined}>
+      <div className="reader-quote-text">{shown ? `"${shown}"` : attribution || '原消息不可用'}</div>
+      {long && (
+        <button
+          type="button"
+          className="reader-quote-toggle"
+          aria-expanded={expanded}
+          onClick={(event) => {
+            // 多选态下整行可点；展开引用不该顺手把这条消息选中
+            event.stopPropagation()
+            setExpanded((value) => !value)
+          }}
+        >
+          {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {expanded ? '收起' : '展开'}
+        </button>
+      )}
     </div>
   )
 })

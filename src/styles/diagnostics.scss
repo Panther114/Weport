@@ -27,9 +27,11 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--ui-inset);
   flex-wrap: wrap;
 }
+
+.dx-head h2 { font-size: var(--fs-page-title); }
 
 .dx-head-main {
   display: flex;
@@ -49,7 +51,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  min-height: var(--ui-control);
+  padding-inline: var(--ui-gap);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg-raised);
@@ -79,10 +82,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
+  padding: var(--space-1) var(--ui-gap);
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg-raised);
+  border-radius: var(--radius-sm);
   color: var(--text-dim);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

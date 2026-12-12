@@ -31,37 +31,29 @@
     --poster-privacy-color: var(--ok);
 }
 
-.poster-root .annual-head h2 > svg {
-    color: var(--icon-color, var(--accent));
-}
-
-.poster-root .annual-actions > .ghost-btn:first-of-type svg {
-    color: var(--icon-color, var(--accent));
-}
-
-.poster-root .annual-actions > .ghost-btn:last-of-type svg {
-    color: var(--icon-color, var(--accent));
-}
-
 .poster-workflow {
     flex: 0 0 auto;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
 }
 
 .poster-workflow-step {
     --poster-flow-color: var(--poster-content-color);
     position: relative;
     min-width: 0;
-    min-height: 64px;
+    min-height: 44px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
+    gap: var(--ui-gap);
+    padding: var(--space-1) var(--ui-gap);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
     color: var(--text);
     font: inherit;
     text-align: left;
@@ -87,13 +79,12 @@
 }
 
 .poster-workflow-step:active {
-    transform: scale(0.96);
+    transform: scale(0.985);
 }
 
 .poster-workflow-step[data-active='true'] {
     border-color: color-mix(in srgb, var(--poster-flow-color) 58%, var(--line));
     background: color-mix(in srgb, var(--poster-flow-color) 9%, var(--panel));
-    box-shadow: 0 5px 18px color-mix(in srgb, var(--poster-flow-color) 10%, transparent);
 }
 
 .poster-workflow-step:focus-visible,
@@ -104,18 +95,14 @@
 }
 
 .poster-flow-icon {
-    width: 36px;
-    height: 36px;
+    width: var(--ui-control-compact);
+    height: var(--ui-control-compact);
     flex: 0 0 auto;
     display: grid;
     place-items: center;
-    border-radius: 11px;
+    border-radius: var(--radius-sm);
     color: var(--poster-flow-color);
     background: color-mix(in srgb, var(--poster-flow-color) 15%, transparent);
-}
-
-.poster-workflow-step[data-active='true'] .poster-flow-icon {
-    animation: poster-icon-bounce 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .poster-flow-copy {
@@ -130,8 +117,7 @@
     line-height: 1.25;
 }
 
-.poster-flow-copy small,
-.poster-flow-kicker {
+.poster-flow-copy small {
     overflow: hidden;
     color: var(--text-faint);
     font-size: 10px;
@@ -140,30 +126,10 @@
     white-space: nowrap;
 }
 
-.poster-flow-kicker {
-    color: var(--poster-flow-color);
-    font-size: 9px;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-}
-
-.poster-flow-ready {
-    margin-left: auto;
-    flex: 0 0 auto;
-    color: var(--poster-flow-color);
-}
-
-@keyframes poster-icon-bounce {
-    0% { opacity: 0.65; transform: scale(0.72); }
-    64% { opacity: 1; transform: scale(1.14); }
-    82% { transform: scale(0.96); }
-    100% { transform: scale(1); }
-}
-
 .poster-grid {
     display: grid;
     grid-template-columns: minmax(300px, 0.36fr) minmax(0, 1fr);
-    gap: 14px;
+    gap: var(--ui-inset);
     flex: 1;
     min-height: 0;
 }
@@ -352,9 +318,9 @@
 }
 
 .poster-step-next {
-    border-color: transparent;
-    background: var(--pp-accent, #5b8eff);
-    color: var(--pp-accent-ink, #fff);
+    border-color: var(--accent-fill-border);
+    background: var(--accent-fill-color);
+    color: var(--accent-fill-text);
 }
 
 .poster-step-next:hover:not(:disabled) {
@@ -1544,14 +1510,8 @@
 }
 
 @media (max-width: 700px) {
-    .poster-workflow {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 6px;
-    }
-
-    .poster-workflow-step {
-        min-height: 54px;
-    }
+    .poster-flow-copy small { display: none; }
+    .poster-workflow-step { min-height: var(--ui-control); }
 
     .poster-grid {
         grid-template-rows: minmax(400px, auto) minmax(400px, 1fr);

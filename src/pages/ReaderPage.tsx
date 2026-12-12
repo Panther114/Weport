@@ -631,7 +631,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
           onResetWindow={handleResetWindow}
           loadingWindow={loadingWindow}
           exporting={exportState}
-          onExport={() => setExportOptionsOpen(value => !value)}
+          onExport={() => setExportOptionsOpen(true)}
           onCreatePoster={createPoster}
           posterEnabled={Boolean(onCreatePoster && picked.length > 0)}
           pickMode={pickMode}
@@ -659,7 +659,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
             <Search size={22} />
             <div className="reader-empty-title">选一个会话开始读</div>
             <div className="reader-empty-hint">
-              左列是全部会话（可搜索、可按群聊/私聊/公众号筛选）。阅读器只读本地数据，不会修改微信里的任何东西。
+              在左侧按名称搜索或按会话类型筛选。
             </div>
             {gapText && <div className="reader-empty-gap">{gapText}</div>}
           </div>

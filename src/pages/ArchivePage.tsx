@@ -1,6 +1,8 @@
 import { exportDateRange } from '../utils/exportDateRange'
 import '../components/v13Controls.css'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Virtuoso } from 'react-virtuoso'
+import { ExportDateFields } from '../components/export/ExportDateFields'
 import type { ArchiveAnnotations, ArchiveEntry, ArchiveManifest, ArchiveMessage, ArchiveRequest, ArchiveJob, ArchiveSchedule } from '../../electron/services/archive/types'
 import { useLiveTask } from '../hooks/useLiveTask'
 import './archive.css'
@@ -17,13 +19,20 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
   const [jobs, setJobs] = useState<ArchiveJob[]>([])
   const [schedules, setSchedules] = useState<ArchiveSchedule[]>([])
   const [sessions, setSessions] = useState<Array<{ username: string; displayName?: string }>>([])
+  const [sessionSearch, setSessionSearch] = useState('')
+  const [sessionsLoading, setSessionsLoading] = useState(true)
   const [selected, setSelected] = useState<string[]>([])
   const [destination, setDestination] = useState('')
   const [includeMedia, setIncludeMedia] = useState(false)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [mediaPolicy, setMediaPolicy] = useState<ArchiveRequest['mediaPolicy']>('best-available')
+  const archiveReaderRef = useRef<HTMLElement>(null)
   const [opened, setOpened] = useState<{ entry: ArchiveEntry; manifest: ArchiveManifest; annotations: ArchiveAnnotations } | null>(null)
+  const openedArchiveId = opened?.entry.archiveId
+  useEffect(() => {
+    if (openedArchiveId) archiveReaderRef.current?.focus()
+  }, [openedArchiveId])
   const [targetIdentity, setTargetIdentity] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [messages, setMessages] = useState<ArchiveMessage[]>([])
@@ -44,7 +53,15 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
   useEffect(() => {
     let disposed = false
     setSelected([])
-    void window.electronAPI.chat.getSessions().then(result => { if (!disposed) setSessions(result.sessions || []) }).catch(() => { if (!disposed) setSessions([]) })
+    setSessions([])
+    setSessionsLoading(Boolean(accountId))
+    if (accountId) {
+      void window.electronAPI.chat.getSessions().then(result => {
+        if (!disposed) setSessions(result.sessions || [])
+      }).catch(() => {}).finally(() => {
+        if (!disposed) setSessionsLoading(false)
+      })
+    }
     return () => { disposed = true }
   }, [accountId])
   useEffect(() => {
@@ -73,47 +90,24 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
   const openArchive = async (id: string) => {
     const data = unwrap(await api().open(id)); setOpened(data); setTargetIdentity(''); setSessionId(data.manifest.sessions[0]?.id || '')
   }
+  const sessionKeyword = useDeferredValue(sessionSearch.trim().toLowerCase())
+  const visibleSessions = useMemo(() => sessions.filter(session =>
+    !sessionKeyword || session.username.toLowerCase().includes(sessionKeyword)
+      || session.displayName?.toLowerCase().includes(sessionKeyword)), [sessions, sessionKeyword])
+  const selectedSessions = useMemo(() => new Set(selected), [selected])
+  const creating = busy || task.status === 'running'
+
   return <div className="archive-page v13-controls">
-    <header><h1>归档库</h1><p>归档可在断开微信后独立打开；文件完整性、媒体画质与缺失状态均保留在清单中。</p></header>
+
     {error ? <p role="alert" className="archive-error">{error}</p> : null}
     {notice ? <p role="status">{notice}</p> : null}
     {task.status === 'running' ? <section className="panel"><p role="status">{task.message} · {Math.round(task.progress)}%</p><progress max={100} value={task.progress} /><button className="secondary-btn" onClick={() => void action(async () => { unwrap(await api().cancel()) })}>取消归档</button></section> : null}
-    <section className="panel archive-controls">
-      <h2>新建归档</h2>
-      <div className="archive-create-grid">
-      <label className="archive-session-picker">会话<select multiple size={5} value={selected} onChange={event => setSelected(Array.from(event.target.selectedOptions, option => option.value))}>{sessions.map(row => <option value={row.username} key={row.username}>{row.displayName || row.username}</option>)}</select></label>
-      <div className="archive-destination"><span className="archive-field-label">保存位置</span><div className="archive-inline-actions"><span className="archive-path" title={destination}>{destination || '尚未选择目录'}</span><button className="secondary-btn" disabled={busy} onClick={() => void action(async () => { const folder = unwrap(await api().chooseDirectory()); if (folder) setDestination(folder) })}>{destination ? '更改目录' : '选择目录'}</button></div></div>
-      <div className="archive-date-fields">
-      <label>开始时间（可选）<input type="datetime-local" step="1" value={startDate} onChange={event => setStartDate(event.target.value)} /></label>
-      <label>结束时间（可选）<input type="datetime-local" step="1" value={endDate} onChange={event => setEndDate(event.target.value)} /></label>
-      </div>
-      <p className="archive-field-note">使用本地时间，精确到秒，包含起止时刻；留空表示不限。</p>
-      <div className="archive-media-fields">
-      <label className="archive-checkbox"><input type="checkbox" checked={includeMedia} onChange={event => setIncludeMedia(event.target.checked)} />保存本地媒体</label>
-      <label>图片画质<select disabled={!includeMedia} value={mediaPolicy} onChange={event => setMediaPolicy(event.target.value as ArchiveRequest['mediaPolicy'])}><option value="best-available">本地最佳画质（明确标注缩略图）</option><option value="original-only">仅原图（无法证明为原图时标记缺失）</option></select></label>
-      </div>
-      </div>
-      <div className="archive-create-actions">
-      <button className="primary-btn" disabled={busy || task.status === 'running' || !accountId || !selected.length || !destination} onClick={() => void action(async () => {
-        const preflight = unwrap(await api().preflight(request()))
-        if (!preflight.ok) throw Error(preflight.errors.join('；'))
-        setNotice(preflight.warnings.join('；'))
-        const entry = unwrap(await api().create(request())); await openArchive(entry.archiveId)
-      })}>检查并创建归档</button>
-      <span className="archive-field-note">已选 {selected.length} 个会话</span>
-      </div>
-      <details><summary>定期归档与保留</summary><p>仅在本应用运行且计划账号已连接时执行。保留最新指定份数；超额归档仅在新归档完整覆盖原消息、媒体和标注且文件未被修改时回收空间，其余归档会保留并显示保护原因。旧版归档不会自动删除。</p>
-        <label>间隔（分钟）<input type="number" min={15} max={43200} value={everyMinutes} onChange={event => setEveryMinutes(Number(event.target.value))} /></label>
-        <label>保留最新归档数<input type="number" min={1} max={100} value={keep} onChange={event => setKeep(Number(event.target.value))} /></label>
-        <button className="secondary-btn" disabled={busy || !selected.length || !destination} onClick={() => void action(async () => { unwrap(await api().saveSchedule({ request: request(), enabled: true, everyMinutes, keep })); setNotice('定期归档已启用') })}>启用定期归档</button>
-        {schedules.map(schedule => <p key={schedule.id}>每 {schedule.everyMinutes} 分钟 · 保留最新 {schedule.keep} 份及受保护归档 · {schedule.lastError || new Date(schedule.nextRunAt).toLocaleString()} <button className="secondary-btn" onClick={() => void action(async () => { unwrap(await api().removeSchedule(schedule.id)) })}>移除计划</button></p>)}
-      </details>
-    </section>
     <section className="panel archive-library"><div className="archive-section-heading"><h2>已保存归档</h2><button className="secondary-btn" disabled={busy} onClick={() => void action(async () => { const folder = unwrap(await api().chooseDirectory()); if (folder) { const imported = unwrap(await api().import(folder)); await openArchive(imported.entry.archiveId) } })}>打开已有归档目录</button></div>
+      {!entries.length && <p className="ui-help">还没有保存的归档。可以在这里打开已有目录，离线阅读聊天记录。</p>}
       {entries.map(entry => <article key={entry.archiveId} className="archive-entry"><div className="archive-entry-info"><strong>{new Date(entry.createdAt).toLocaleString()}</strong> · {entry.sessions} 个会话 · {entry.messages} 条消息 {entry.retentionReason ? <p>{entry.retentionState === 'cleaning' ? '清理待续跑：' : '受保护：'}{entry.retentionReason}</p> : null}</div><div className="archive-inline-actions"><button className="secondary-btn" disabled={busy || entry.retentionState === 'cleaning'} onClick={() => void action(() => openArchive(entry.archiveId))}>离线打开</button><button className="secondary-btn" disabled={busy || entry.retentionState === 'cleaning'} onClick={() => void action(async () => { const folder = unwrap(await api().chooseDirectory()); if (folder) { const result = unwrap(await api().restore(entry.archiveId, folder)); setNotice('已复制并验证：' + result.path) } })}>复制并验证</button></div></article>)}
       {jobs.filter(job => ['failed', 'aborted', 'interrupted'].includes(job.state)).map(job => <p key={job.id}>{job.error || job.stage} <button className="secondary-btn" disabled={busy || task.status === 'running'} onClick={() => void action(async () => { unwrap(await api().create(job.request, job.id)) })}>校验后续跑</button></p>)}
     </section>
-    {opened ? <section className="panel archive-reader"><h2>离线阅读</h2><p>{opened.entry.path}</p><p>媒体状态：{Object.entries(opened.manifest.mediaOutcomes).map(([key, count]) => `${mediaStatusLabel[key] || key} ${count}`).join(' · ') || '未请求媒体'}</p>
+    {opened ? <section ref={archiveReaderRef} tabIndex={-1} className="panel archive-reader" aria-label="离线阅读"><h2>离线阅读</h2><p>{opened.entry.path}</p><p>媒体状态：{Object.entries(opened.manifest.mediaOutcomes).map(([key, count]) => `${mediaStatusLabel[key] || key} ${count}`).join(' · ') || '未请求媒体'}</p>
       <details><summary>归档书签 · {opened.annotations.bookmarks.length}</summary>
         {opened.annotations.bookmarks.map((bookmark, index) => <p key={`${bookmark.sessionId}:${bookmark.sourceIdentityHash || index}`}>
           {opened.manifest.sessions.find(session => session.id === bookmark.sessionId)?.name || bookmark.sessionId} · {bookmark.note || '已保存的消息'}
@@ -135,5 +129,53 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
       </article>)}
       {hasMore ? <button className="secondary-btn" disabled={busy} onClick={() => void action(async () => { const page = unwrap(await api().page(opened.entry.archiveId, sessionId, offset, 80, query)); setMessages(previous => [...previous, ...page.messages]); setOffset(page.nextOffset); setHasMore(page.hasMore) })}>读取下一页</button> : null}
     </section> : null}
+    <section className="panel archive-controls">
+      <h2>新建归档</h2>
+      <div className="archive-create-grid">
+      <div className="archive-session-picker" role="group" aria-label="会话">
+        <label className="ui-field">会话
+          <input className="ui-input" type="search" value={sessionSearch} placeholder="搜索会话名或微信号"
+            disabled={creating || !accountId} onChange={event => setSessionSearch(event.target.value)} />
+        </label>
+        {visibleSessions.length ? <div className="archive-session-list"><Virtuoso
+          style={{ height: '100%' }}
+          data={visibleSessions}
+          computeItemKey={(_, session) => session.username}
+          itemContent={(_, session) => <label className="archive-session-option">
+            <input type="checkbox" checked={selectedSessions.has(session.username)} disabled={creating}
+              onChange={event => {
+                const checked = event.target.checked
+                setSelected(current => checked ? [...current, session.username] : current.filter(id => id !== session.username))
+              }} />
+            <span>{session.displayName || session.username}</span>
+          </label>}
+        /></div> : <p className="ui-help" role="status">
+          {sessionsLoading ? '正在读取会话…' : accountId ? '没有匹配的会话' : '连接微信后可选择会话创建归档'}
+        </p>}
+      </div>
+      <div className="archive-destination ui-field"><span>保存位置</span><div className="archive-inline-actions"><span className="archive-path" title={destination}>{destination || '尚未选择目录'}</span><button type="button" className="ghost-btn" disabled={creating} onClick={() => void action(async () => { const folder = unwrap(await api().chooseDirectory()); if (folder) setDestination(folder) })}>{destination ? '更改目录' : '选择目录'}</button></div></div>
+      <ExportDateFields start={startDate} end={endDate} onStart={setStartDate} onEnd={setEndDate} disabled={creating} />
+      <p className="ui-help">使用本地时间，包含起止时刻。留空表示不限。</p>
+      <div className="archive-media-fields">
+      <label className="archive-checkbox"><input type="checkbox" disabled={creating} checked={includeMedia} onChange={event => setIncludeMedia(event.target.checked)} />保存本地媒体</label>
+      <label className="ui-field">图片画质<select className="ui-input" disabled={creating || !includeMedia} value={mediaPolicy} onChange={event => setMediaPolicy(event.target.value as ArchiveRequest['mediaPolicy'])}><option value="best-available">本地最佳画质（明确标注缩略图）</option><option value="original-only">仅原图（无法证明为原图时标记缺失）</option></select></label>
+      </div>
+      </div>
+      <div className="archive-create-actions">
+      <button className="primary-btn" disabled={busy || task.status === 'running' || !accountId || !selected.length || !destination} onClick={() => void action(async () => {
+        const preflight = unwrap(await api().preflight(request()))
+        if (!preflight.ok) throw Error(preflight.errors.join('；'))
+        setNotice(preflight.warnings.join('；'))
+        const entry = unwrap(await api().create(request())); await openArchive(entry.archiveId)
+      })}>检查并创建归档</button>
+      <span className="archive-field-note">已选 {selected.length} 个会话</span>
+      </div>
+      <details><summary>定期归档与保留</summary><p>仅在本应用运行且计划账号已连接时执行。保留最新指定份数；超额归档仅在新归档完整覆盖原消息、媒体和标注且文件未被修改时回收空间，其余归档会保留并显示保护原因。旧版归档不会自动删除。</p>
+        <label>间隔（分钟）<input type="number" min={15} max={43200} value={everyMinutes} onChange={event => setEveryMinutes(Number(event.target.value))} /></label>
+        <label>保留最新归档数<input type="number" min={1} max={100} value={keep} onChange={event => setKeep(Number(event.target.value))} /></label>
+        <button className="secondary-btn" disabled={busy || !selected.length || !destination} onClick={() => void action(async () => { unwrap(await api().saveSchedule({ request: request(), enabled: true, everyMinutes, keep })); setNotice('定期归档已启用') })}>启用定期归档</button>
+        {schedules.map(schedule => <p key={schedule.id}>每 {schedule.everyMinutes} 分钟 · 保留最新 {schedule.keep} 份及受保护归档 · {schedule.lastError || new Date(schedule.nextRunAt).toLocaleString()} <button className="secondary-btn" onClick={() => void action(async () => { unwrap(await api().removeSchedule(schedule.id)) })}>移除计划</button></p>)}
+      </details>
+    </section>
   </div>
 }

@@ -157,7 +157,7 @@ input[type='range'] {
   --fs-nav: 13px;
   --fs-nav-label: 10.5px;
 
-  --rail-w: 212px;
+  --rail-w: 176px;
 
   // 分层阴影（用透明阴影表达高度，而不是用边框假装）
   --elev-1: 0 1px 2px rgba(0, 0, 0, 0.32);
@@ -417,7 +417,7 @@ input[type='range'] {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  height: 56px;
+  height: 48px;
   padding: 0 var(--space-5);
   border-bottom: 1px solid var(--line);
   background: var(--bg-raised);
@@ -493,7 +493,7 @@ input[type='range'] {
 // dense work surfaces on laptop-sized windows.
 @media (min-width: 901px) and (max-width: 1180px) {
   :root {
-    --rail-w: 196px;
+    --rail-w: 168px;
   }
 }
 
@@ -607,7 +607,7 @@ textarea,
 // 按下反馈。
 //
 // 只给"点一下会立刻发生什么"的小控件：0.96 是能感觉到的最小值，再小就夸张。
-// 大块卡片（.format-chip / .theme-card / .layout-chip）不加 —— 它们的面积大，
+// 大块卡片（如 .theme-card）不加 —— 它们的面积大，
 // 同比例缩放看起来是"整页在动"而不是"按钮被按下"。
 :is(
   .primary-btn,
@@ -615,7 +615,7 @@ textarea,
   .ghost-btn,
   .danger-btn,
   .icon-btn-sm,
-  .chip:not(.format-chip):not(.layout-chip),
+  .chip,
   .segmented-item,
   .rail-item
 ):active:not(:disabled) {
@@ -1132,7 +1132,7 @@ textarea,
   border-radius: 999px;
   border: 1px solid var(--line);
   font-size: 10.5px;
-  color: var(--text-faint);
+  color: var(--text-dim);
 
   &[data-kind='group'] {
     border-color: var(--accent-soft);
@@ -1420,264 +1420,8 @@ textarea,
 }
 
 // =============================================================================
-// 17. 导出页：主操作常驻可见
+// 17. 导出选项
 // =============================================================================
-//
-// 「导出」是这一页存在的唯一理由，但它原本位于约 400 行内容的最底部。
-//
-// 第一版用底部悬浮条解决，结果它**盖住**了内容：sticky 元素在到达自身正常位置
-// 之前会一直浮在视口底部，而它上方仍有内容在滚动 —— 无论加渐变还是加 padding，
-// 用户看到的都是「按钮压住了勾选框」。
-//
-// 改成吸顶页头：主按钮放在页头右端，页头吸顶。动作**始终可见**，而且它在正常
-// 流里的位置就在顶部，永远不会和下方内容争位置。
-
-// 页头与进度合成一个 sticky 块：块整体滚到顶部就停住，页头和进度永远是紧邻的
-// 两行，不需要硬编码页头高度去算偏移。块内的页头必须去掉自己的 sticky ——
-// sticky 在 sticky 里只会贴着父盒粘，不会贴着滚动容器。
-.panel.export-page > .exp-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-}
-
-.panel.export-page > .exp-sticky > .panel-head {
-  position: static;
-  background: var(--panel);
-  margin-inline: calc(var(--space-4) * -1);
-  padding-inline: var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-// 进度条并入吸顶块后没有自己的背景，滚上去会露出下面的内容，所以给底色。
-//
-// 这一行**尺寸必须恒定**：它是吸顶块的一行，高度一变就把下面整页内容顶上去、
-// 再放下来 —— 导出期间每秒多次进度更新，观感就是"所有东西在互相推挤"。
-// 因此高度固定、会话名占固定基准宽度（只负责溢出省略），计数列始终占位。
-// 进度条组件本身也做了隔离重渲染，见 src/components/export/ExportProgressBar.tsx。
-.exp-progress-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-inline: calc(var(--space-4) * -1);
-  padding: 5px var(--space-4);
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-  // 外框几何固定：会话名、计数和取消按钮变化都不能推动吸顶块或下方页面。
-  height: 34px;
-  min-height: 34px;
-  max-height: 34px;
-  box-sizing: border-box;
-
-  // 无进度时：占位但看不见。
-  //
-  // 这一行如果**不存在**，导出一开始吸顶块就从"只有页头"变成"页头 + 进度行"，
-  // 下面的 .export-layout 被整体推下去一次 —— 浏览器判定为布局偏移（实测 CLS
-  // 0.0158，正是用户看到的"偶尔抖一下"）。所以永远保留这一行的高度，
-  // 用 visibility 隐藏而不是 display（后者高度归零，等于没占位）。
-  &[data-idle='true'] {
-    visibility: hidden;
-    pointer-events: none;
-  }
-}
-
-.exp-progress-bar .progress-track {
-  flex: 1 1 0%;
-  min-width: 0;
-  flex-shrink: 1;
-}
-
-// 会话名占固定基准宽度，再靠 flex-shrink 让出空间。
-// 不用 `flex: 0 1 auto`：那样宽度跟着文字走，右侧轨道与「取消导出」会随每条
-// 进度事件左右横跳 —— 这正是用户报的抖动之一。
-.exp-progress-session {
-  flex: 0 0 260px;
-  width: 260px;
-  min-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
-// 计数列固定宽度 + 等宽数字：`9 / 189` → `189 / 189` 不会改变自己的宽度
-.exp-progress-count {
-  flex: 0 0 72px;
-  width: 72px;
-  min-width: 66px;
-  text-align: right;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
-}
-
-.exp-progress-bar .exp-progress-cancel {
-  flex: 0 0 86px;
-  width: 86px;
-  min-width: 86px;
-  height: 22px;
-  min-height: 22px;
-  max-height: 22px;
-  padding: 2px 8px;
-  font-size: 11px;
-  line-height: 16px;
-  box-sizing: border-box;
-  white-space: nowrap;
-  text-align: center;
-}
-
-.exp-progress-cancel[data-hidden='true'] {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.exp-progress-bar .progress-fill {
-  // Progress width updates are already frequent; easing a layout property
-  // makes the indicator trail behind the exported count.
-  transition: none;
-}
-
-// 页头里的操作排成一行，主操作在最右
-.panel-head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-// 导出过程中的取消按钮：只在有进度时出现，空的时候不占位。
-.export-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.export-actions:empty {
-  display: none;
-}
-
-// -----------------------------------------------------------------------------
-// 导出页两栏
-// -----------------------------------------------------------------------------
-//
-// 五段纵向堆叠时整页约三屏高：会话列表要看，配置要回去翻，进度和取消按钮在
-// 最底部。宽窗口下改成「左边配置 + 会话，右边常驻动作与状态」。
-//
-// 断点用 min-width 而不是 max-width：应用默认窗口只有约 1060 CSS px（Windows
-// 150% 缩放下 1599 物理 px），此时两栏会把正文压到 400px 宽 —— 单栏才是对的。
-// 只有真正拉宽（>=1280）才并排。
-
-.export-layout {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  align-items: start;
-}
-
-.export-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  width: 100%;
-}
-
-.export-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-}
-
-@media (min-width: 1280px) {
-  .export-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: var(--space-5);
-  }
-
-  .export-side {
-    position: sticky;
-    top: var(--space-3);
-
-    .opt-row {
-      grid-template-columns: minmax(0, 1fr);
-      align-items: stretch;
-      gap: 6px;
-    }
-
-    .opt-row .seg {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
-      width: 100%;
-    }
-
-    .opt-row .seg button {
-      min-width: 0;
-      padding-inline: 5px;
-      white-space: normal;
-    }
-  }
-}
-
-.exp-side-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--stroke-l1);
-  border-radius: var(--radius);
-  background: var(--layer-2);
-}
-
-// Export history is a single-line value. Long filenames or counts ellipsize
-// inside the row instead of increasing the sidebar and pushing later cards.
-.export-meta .row {
-  min-width: 0;
-}
-
-.export-meta .row > strong {
-  display: block;
-  flex: 0 1 60%;
-  min-width: 0;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.exp-side-card .exp-sec-head {
-  padding: 0;
-  border: 0;
-}
-
-// 页头左侧的三枚状态徽标（格式 / 目录结构 / 范围）。
-.exp-head-state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.exp-head-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--accent-softer);
-  color: var(--text-dim);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-.exp-head-chip svg {
-  color: var(--accent);
-}
 
 // 高级选项：标签与控件贴在一起。原来是 space-between，标签在左、单选组被推到
 // 最右边，中间空出 700px —— 窄窗口下读一行要在屏幕上横跳一次。
@@ -1695,17 +1439,6 @@ textarea,
 
 .opt-panel {
   padding: var(--space-3);
-}
-
-// 路径输入不再横跨整栏：默认窗口只有约 1060 CSS px，整宽输入框会把「浏览」
-// 甩到屏幕另一头，而路径本身通常二十来个字符就够读。
-.export-main .path-row {
-  max-width: 560px;
-}
-
-// 格式卡在窄窗口里仍要排 3-4 列，不能再靠固定宽度。
-.export-main .format-grid {
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
 }
 
 // 数字序号在配置段里代表"第几步"，字号要比正文大一点才读得出次序。
@@ -1945,35 +1678,6 @@ textarea,
   transform-origin: right center;
 }
 
-// 导出页：目录结构与格式选项原本是大盒子（A/B/C 每格 ≈120px 高，只放两行字，
-// 十个格式选项再占两行），因此「配置怎么导」这一件事就吃掉一整屏。收紧到内容
-// 真正需要的尺寸，让「配置 → 选范围 → 导出」能在一屏里读完。
-.layout-row,
-.format-grid {
-  gap: var(--space-2);
-}
-
-.layout-chip,
-.format-chip {
-  padding: 9px var(--space-3);
-  min-height: 0;
-  gap: 2px;
-
-  strong {
-    font-size: 12.5px;
-  }
-
-  .layout-tree,
-  span {
-    font-size: 11px;
-    line-height: 1.45;
-  }
-}
-
-.layout-tree {
-  margin-top: 2px;
-}
-
 // 引用 chip：显示名是人类可读的，id 只作为数据随请求发出。
 .ref-chips {
   display: flex;
@@ -2029,7 +1733,7 @@ textarea,
 
 .settings-page {
   display: grid;
-  grid-template-columns: 186px minmax(0, 1fr);
+  grid-template-columns: 144px minmax(0, 1fr);
   align-items: start;
   gap: var(--space-5);
   width: 100%;
@@ -2143,7 +1847,7 @@ textarea,
 
 @media (min-width: 901px) and (max-width: 1180px) {
   .settings-page {
-    grid-template-columns: 172px minmax(0, 1fr);
+    grid-template-columns: 132px minmax(0, 1fr);
     gap: var(--space-3);
   }
 
@@ -2789,7 +2493,6 @@ textarea,
     padding: 10px 12px;
   }
 
-  .ai-topbar h1 { flex: none; }
   .ai-topbar-meta { gap: 4px; }
 }
 

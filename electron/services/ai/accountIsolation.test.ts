@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 const state = vi.hoisted(() => ({ account: 'A', root: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => state.root } }))
 vi.mock('../config', () => ({ ConfigService: class { static getInstance() { return { getMyWxidCleaned: () => state.account, get: (key: string) => key === 'myWxid' ? state.account : key === 'weportAiDisabledTools' ? [] : '' } } } }))
-vi.mock('../chatService', () => ({ chatService: { getSessions: vi.fn(async () => ({ success: true, sessions: [] })), getMessages: vi.fn(), getMessageByIdentity: vi.fn() } }))
+vi.mock('../chatService', () => ({ chatService: { getSessions: vi.fn(async () => ({ success: true, sessions: ['allowed', 'room', 'private'].map(username => ({ username })) })), getMessages: vi.fn(), getMessageByIdentity: vi.fn() } }))
 vi.mock('../wcdbService', () => ({ wcdbService: {} }))
 vi.mock('../searchRetrieval', () => ({ retrieveIndexedMessages: vi.fn(async () => ({ hits: [], total: 0, cursor: null, truncated: false })) }))
 vi.mock('../connectors/connectorsService', () => ({ connectorsService: { listConnectedIds: () => [], agentWriteAllowed: () => false } }))
@@ -23,6 +23,156 @@ function setup() {
   return { service, call }
 }
 describe('actual AI account and task boundaries', () => {
+  it('revokes stale file calls on a mid-run directory change and on disable', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Coding session')
+    const a = mkdirSync(join(state.root, 'a'), { recursive: true })!
+    const b = mkdirSync(join(state.root, 'b'), { recursive: true })!
+    const step = (id: string, name: string, args: unknown) => ({ ok: true, content: '', toolCalls: [{ id, name, args }] })
+    expect(service.getChat(chat.id)?.codingDirectory).toBeUndefined()
+    service.setCodingDirectory(chat.id, 'A', a)
+    call.mockImplementationOnce(async () => {
+      service.setCodingDirectory(chat.id, 'A', b)
+      return step('stale', 'workspace_create_file', { path: 'stale.txt', content: 'Wrong directory' })
+    }).mockResolvedValueOnce(step('list', 'workspace_list', {}))
+      .mockResolvedValueOnce(step('create', 'workspace_create_file', { path: 'valid.txt', content: 'New directory' }))
+      .mockImplementationOnce(async () => {
+        service.setCodingDirectory(chat.id, 'A', null)
+        return step('revoked', 'workspace_create_file', { path: 'revoked.txt', content: 'Disabled' })
+      }).mockResolvedValueOnce(step('absent', 'workspace_create_file', { path: 'missing.txt', content: 'Disabled' }))
+    expect(await service.runChat(chat.id, 'Create a test file', undefined, true)).toMatchObject({ success: true })
+    expect(existsSync(join(a, 'stale.txt')) || existsSync(join(b, 'stale.txt'))).toBe(false)
+    expect(readFileSync(join(b, 'valid.txt'), 'utf8')).toBe('New directory')
+    expect(existsSync(join(b, 'revoked.txt')) || existsSync(join(b, 'missing.txt'))).toBe(false)
+    expect(service.getChat(chat.id)?.messages.filter(m => m.role === 'tool').map(m => m.content)).toEqual([
+      expect.stringContaining('permissions changed'), expect.stringContaining('directory'),
+      expect.stringContaining('Created'), expect.stringContaining('permissions changed'), expect.stringContaining('未知工具'),
+    ])
+  })
+
+  it('keeps workspace grants in the interactive chat and clears them on account change', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Interactive')
+    const other = service.createChat('Other')
+    const automation = service.createChat('Automation', { kind: 'automation', taskId: 'fixture' })
+    service.setCodingDirectory(chat.id, 'A', state.root)
+    expect(service.getChat(other.id)?.codingDirectory).toBeUndefined()
+    expect(() => service.setCodingDirectory(automation.id, 'A', state.root)).toThrow()
+    await service.runChat(chat.id, 'Call from the CLI')
+    const request = call.mock.calls[0][4] as { tools: Array<{ function: { name: string } }> }
+    expect(request.tools.map(tool => tool.function.name)).not.toContain('workspace_list')
+    state.account = 'B'
+    expect(service.getChat(chat.id)).toBeNull()
+    state.account = 'A'
+    expect(service.getChat(chat.id)?.codingDirectory).toBeUndefined()
+  })
+
+  it('persists a chronological display from source records without sending card text to the model', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Copyable history')
+    vi.mocked(chatService.getMessages).mockResolvedValueOnce({ success: true, hasMore: true, nextOffset: 7, messages: [
+      { createTime: 1700000000, sortSeq: 4, isSend: 1, parsedContent: 'second\noriginal line' },
+      { createTime: 1700000000, sortSeq: 3, senderDisplayName: '联系人', parsedContent: '<first>' },
+    ] } as any)
+    call.mockResolvedValueOnce({ ok: true, content: '', toolCalls: [{ id: 'history', name: 'display_chat_history', args: { sessionId: 'allowed', offset: 5, limit: 2 } }] })
+    expect(await service.runChat(chat.id, 'Give me the chat history', undefined, true)).toMatchObject({ success: true })
+    const transcript = new WeportAiService().getChat(chat.id)!.messages
+    expect(transcript.find(m => m.toolCalls?.length)?.toolCalls?.[0].history).toMatchObject({ hasMore: true, rows: [
+      { sender: '联系人', text: '<first>' }, { sender: '我', text: 'second\noriginal line' },
+    ] })
+    expect(transcript.find(m => m.role === 'tool')?.content).toContain('nextOffset=7')
+    expect(transcript.find(m => m.role === 'tool')?.content).not.toContain('<first>')
+    const wire = (service as any).buildApiMessages(transcript, '', 'system', {})
+    expect(JSON.stringify(wire)).not.toContain('original line')
+  })
+
+  it.each([undefined, 1500])('displays a full 1000-row page with requested limit %s', async (limit) => {
+    const { service, call } = setup()
+    const chat = service.createChat('Full history page')
+    const messages = Array.from({ length: 1000 }, (_, index) => ({
+      createTime: 1700000000 + index, parsedContent: `Message ${index}: ${'x'.repeat(100)}`,
+    }))
+    vi.mocked(chatService.getMessages).mockResolvedValueOnce({
+      success: true, hasMore: true, nextOffset: 1000, messages,
+    } as Awaited<ReturnType<typeof chatService.getMessages>>)
+    call.mockResolvedValueOnce({
+      ok: true, content: '', toolCalls: [{
+        id: 'history', name: 'display_chat_history', args: { sessionId: 'allowed', limit },
+      }],
+    })
+    expect(await service.runChat(chat.id, 'Give me the chat history', undefined, true)).toMatchObject({ success: true })
+    expect(chatService.getMessages).toHaveBeenCalledWith('allowed', 0, 1000, 0, 0, false)
+    const transcript = service.getChat(chat.id)!.messages
+    const history = transcript.find(message => message.toolCalls?.length)?.toolCalls?.[0].history
+    expect(history?.rows.map(row => row.text)).toEqual(messages.map(message => message.parsedContent))
+    expect(transcript.find(message => message.role === 'tool')?.content).toContain('nextOffset=1000')
+  })
+
+  it('uses links from a read to display only the selected original messages, in chronological order', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Selected messages')
+    const messages = ['First match', 'Unrelated', 'Last match'].map((parsedContent, index) => ({
+      localId: index + 1, createTime: 1700000000 + index, sortSeq: index,
+      parsedContent, localType: 1, _db_path: 'message.db', _table_name: 'Msg_room',
+    })) as NonNullable<Awaited<ReturnType<typeof chatService.getMessages>>['messages']>
+    vi.mocked(chatService.getMessages).mockResolvedValueOnce({ success: true, messages })
+    vi.mocked(chatService.getMessageByIdentity).mockResolvedValueOnce({ success: true, message: messages[2] })
+      .mockResolvedValueOnce({ success: true, message: messages[0] })
+    call.mockResolvedValueOnce({ ok: true, content: '', toolCalls: [{
+      id: 'read', name: 'read_session_messages', args: { sessionId: 'allowed' },
+    }] }).mockImplementationOnce(async () => {
+      const read = service.getChat(chat.id)!.messages.find(message => message.role === 'tool')!.content
+      const links = read.match(/weport-evidence:[a-f0-9]{64}/g)!
+      return { ok: true, content: '', toolCalls: [{
+        id: 'select', name: 'display_chat_history', args: { sessionId: 'allowed', evidenceUrls: [links[2], links[0], links[2]] },
+      }] }
+    })
+    expect(await service.runChat(chat.id, 'Show only the matching messages', undefined, true)).toMatchObject({ success: true })
+    const transcript = new WeportAiService().getChat(chat.id)!.messages
+    const result = transcript.flatMap(message => message.toolCalls ?? []).find(tool => tool.id === 'select')!
+    expect(result.history).toMatchObject({ hasMore: false, rows: [{ text: 'First match' }, { text: 'Last match' }] })
+    expect(result.result).toBe('Displayed 2 selected messages from "allowed".')
+    expect(vi.mocked(chatService.getMessageByIdentity).mock.calls.map(([reference]) => reference.localId)).toEqual(['3', '1'])
+    expect(chatService.getMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects selected links outside the conversation or exact authorized dates before reading any messages', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Scoped selection')
+    const message = { localId: 1, createTime: 1700000000, localType: 1, _db_path: 'message.db', _table_name: 'Msg_room' } as Parameters<WeportAiService['registerEvidence']>[2][number]
+    const [before, inside] = service.registerEvidence('A', 'allowed', [message, { ...message, localId: 2, createTime: 1700000001 }])
+    const [otherChat] = service.registerEvidence('A', 'private', [message])
+    call.mockResolvedValueOnce({ ok: true, content: '', toolCalls: [before, otherChat].map((url, index) => ({
+      id: `outside-${index}`, name: 'display_chat_history', args: { sessionId: 'allowed', evidenceUrls: [inside, url] },
+    })) })
+    expect(await service.runChat(chat.id, 'Display my selected messages', {
+      scope: { ...scope(), from: 1700000000001 },
+    }, true)).toMatchObject({ success: true })
+    const tools = service.getChat(chat.id)!.messages.flatMap(message => message.toolCalls ?? [])
+    expect(tools.map(tool => [tool.ok, tool.history])).toEqual([[false, undefined], [false, undefined]])
+    expect(chatService.getMessageByIdentity).not.toHaveBeenCalled()
+    expect(chatService.getMessages).not.toHaveBeenCalled()
+  })
+
+  it('rejects a display outside the allowed conversation and keeps the authorized timestamp bounds', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Scoped display')
+    vi.mocked(chatService.getMessages).mockResolvedValueOnce({ success: true, messages: [
+      { createTime: 1699999999, parsedContent: 'outside scope' },
+      { createTime: 1700000000, parsedContent: 'inside scope' },
+    ] } as any)
+    call.mockResolvedValueOnce({ ok: true, content: '', toolCalls: [
+      { id: 'outside', name: 'display_chat_history', args: { sessionId: 'private' } },
+      { id: 'inside', name: 'display_chat_history', args: { sessionId: 'allowed' } },
+    ] })
+    expect(await service.runChat(chat.id, 'Show my allowed history', { scope: scope() }, true)).toMatchObject({ success: true })
+    const calls = service.getChat(chat.id)?.messages.find(m => m.toolCalls?.length)?.toolCalls
+    expect(calls?.[0]).toMatchObject({ ok: false })
+    expect(calls?.[0].history).toBeUndefined()
+    expect(calls?.[1].history?.rows.map(row => row.text)).toEqual(['inside scope'])
+    expect(chatService.getMessages).toHaveBeenCalledTimes(1)
+  })
+
   it('preserves fractional millisecond task bounds for reads and shared search', async () => {
     const { service, call } = setup(), chat = service.createChat('Precise date boundary')
     const from = 1700000000001, to = 1700000001999
@@ -283,6 +433,24 @@ describe('per-chat memory and automation ownership', () => {
     expect(() => service.setMemoryEnabled(chat.id, true)).toThrow('任务结束')
     expect(service.compactChat(chat.id)).toMatchObject({ success: false, changed: false })
   })
+  it('opens a single WeBot transcript in the AI list and continues it after restart', async () => {
+    const { service } = setup()
+    const run = service.createChat('Report', { kind: 'automation', taskId: 'reports', runId: 'run-1' })
+    const hidden = service.createChat('Hidden report', { kind: 'automation', taskId: 'reports', runId: 'run-2' })
+    expect(await service.runChat(run.id, 'Summarize the report', { consumer: 'webot' })).toMatchObject({ success: true })
+    expect(service.listChats()).toEqual([])
+    expect(service.openAutomationChat(run.id).openedInAi).toBe(true)
+    const { service: reopened, call } = setup()
+    expect(reopened.listChats().map(chat => chat.id)).toEqual([run.id])
+    expect(reopened.getAutomationChat(hidden.id)).toBeTruthy()
+    expect(await reopened.runChat(run.id, 'Continue the report', undefined, true)).toMatchObject({ success: true })
+    expect(call.mock.calls[0][1]).toEqual(expect.arrayContaining([expect.objectContaining({ content: 'Summarize the report' })]))
+    expect(reopened.getAutomationChat(run.id)?.messages.filter(message => message.role === 'user').map(message => message.content))
+      .toEqual(['Summarize the report', 'Continue the report'])
+    state.account = 'B'
+    expect(() => reopened.openAutomationChat(run.id)).toThrow()
+  })
+
   it('keeps full automation history out of interactive lists and reloads it after restart', () => {
     const { service } = setup()
     const interactive = service.createChat('Interactive')

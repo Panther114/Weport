@@ -13,7 +13,7 @@ vi.mock('./config', () => ({
   ConfigService: {
     getInstance: () => ({
       getCacheBasePath: () => '.',
-      get: (key: string) => key === 'antiRevokeAutoApplyNewGroups' ? state.autoEnabled : false,
+      get: (key: string) => key === 'antiRevokeAutoApplyNewGroups' ? state.autoEnabled : key === 'decryptKey' ? 'a'.repeat(64) : false,
     }),
   },
 }))
@@ -41,6 +41,9 @@ vi.mock('./chatService', () => ({
     isReadOnlySnapshot: () => false,
     close: vi.fn(),
     connect: vi.fn(async () => ({ success: true })),
+    getSessions: vi.fn(async () => ({ success: true, sessions: [
+      { username: 'new@chatroom' }, { username: 'protected@chatroom' }, { username: 'private' },
+    ] })),
   },
 }))
 
@@ -76,6 +79,25 @@ describe('automatic anti-revoke queue guards', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('checks existing groups on startup and installs only missing triggers', async () => {
+    vi.useFakeTimers()
+    state.checkGate = async () => ({ success: true, rows: [
+      { sessionId: 'new@chatroom', success: true, installed: false },
+      { sessionId: 'protected@chatroom', success: true, installed: true },
+    ] })
+    const service = new MessagePushService()
+    try {
+      service.start()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(chatService.checkAntiRevokeTriggers).toHaveBeenCalledWith(
+        ['new@chatroom', 'protected@chatroom'], expect.anything()
+      )
+      expect(state.nativeWrites).toEqual([{ account: 'account-a', sessionId: 'new@chatroom' }])
+    } finally {
+      service.stop()
+    }
   })
 
   it('does not install when the opt-in is disabled while a status check is pending', async () => {

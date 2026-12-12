@@ -128,7 +128,7 @@ export default function SearchBar({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="搜索消息、会话；或用 标签: / 会话: / 从: 到: / 类型: 加条件"
+          placeholder="搜索消息或会话"
           aria-label="搜索"
           role="combobox"
           aria-expanded={open}

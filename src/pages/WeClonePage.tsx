@@ -366,7 +366,7 @@ export default function WeClonePage() {
                 : '查看已生成的 WeClone · 档案预览、行为设置与本机对话'}
             </div>
             <div className="analytics-big-arrow">
-              进入管理
+              <span>进入管理</span>
               <ArrowRight size={15} />
             </div>
           </button>
@@ -377,7 +377,7 @@ export default function WeClonePage() {
             <div className="analytics-big-title">新建 WeClone</div>
             <div className="analytics-big-desc">逐段提炼全部聊天记录 · 可选脱敏 · 可随时取消</div>
             <div className="analytics-big-arrow">
-              开始生成
+              <span>开始生成</span>
               <ArrowRight size={15} />
             </div>
           </button>

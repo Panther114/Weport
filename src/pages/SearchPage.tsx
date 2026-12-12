@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, FolderPlus, Save } from 'lucide-react'
+import { AlertTriangle, FolderPlus, ListFilter, Save } from 'lucide-react'
 import SearchBar from '../components/search/SearchBar'
 import FilterChips from '../components/search/FilterChips'
 import ScopePanel from '../components/search/ScopePanel'
@@ -18,6 +18,7 @@ import {
   queryFromParams,
   type QueryParams,
   type ScopeParams,
+  activeScopeCount,
 } from '../components/search/searchQuery'
 import { loadRecentSessions, loadSessionCandidates, rememberRecentSession, type SessionCandidate } from '../components/search/searchData'
 import { useAnnotations, useAnnotationsExport } from '../hooks/useAnnotations'
@@ -466,6 +467,7 @@ export default function SearchPage({ accountId = '', onOpen, onCreatePoster, ini
     [moveResult, openResult],
   )
 
+  const filterCount = activeScopeCount(params.scope)
   const meta =
     searchState.loadingFirst ? null : searchState.error ? null : searchState.searched ? (
       <>
@@ -489,16 +491,20 @@ export default function SearchPage({ accountId = '', onOpen, onCreatePoster, ini
             meta={meta}
           />
           <div className="sp-head-actions">
-            <div className="seg sp-sort" role="group" aria-label="结果排序">
+            <button ref={panelAnchor} type="button" className={filterCount ? 'sp-filter-btn is-on' : 'sp-filter-btn'}
+              aria-expanded={panelOpen} aria-haspopup="dialog" onClick={() => setPanelOpen(open => !open)}>
+              <ListFilter size={14} aria-hidden />筛选{filterCount > 0 ? '（' + filterCount + '）' : ''}
+            </button>
+            <div className="ui-segmented sp-sort" role="group" aria-label="结果排序">
               <button
                 type="button"
-                data-active={sort === 'relevance'}
+                aria-pressed={sort === 'relevance'}
                 onClick={() => setSort('relevance')}
                 title="按引擎给出的相关度排序"
               >
                 相关度
               </button>
-              <button type="button" data-active={sort === 'newest'} onClick={() => setSort('newest')} title="按时间倒序">
+              <button type="button" aria-pressed={sort === 'newest'} onClick={() => setSort('newest')} title="按时间倒序">
                 最新
               </button>
             </div>
@@ -520,9 +526,6 @@ export default function SearchPage({ accountId = '', onOpen, onCreatePoster, ini
           sessionNames={sessionNames}
           onRemove={patchScope}
           onClearAll={clearAll}
-          onOpenPanel={() => setPanelOpen((open) => !open)}
-          panelOpen={panelOpen}
-          anchorRef={panelAnchor}
           trailing={
             searchState.truncated ? (
               <span className="sp-truncated" title="引擎只返回了前若干条，请细化关键词或条件">

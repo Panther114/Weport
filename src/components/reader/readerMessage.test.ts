@@ -218,6 +218,15 @@ describe('normalizeMessage', () => {
     expect(message.quote).toEqual({ sender: '张三', text: '被引用' })
   })
 
+  it('extracts the outer title of quoted WeChat XML and preserves literal text', () => {
+    const quotedContent = '<msg><appmsg appid=""><title>Research &amp; results</title><type>57</type><refermsg><content>Nested quote</content></refermsg></appmsg></msg>'
+    const reply = normalizeMessage({ localType: 244813135921, quotedContent, parsedContent: 'Use <title> literally' }, 's1')
+    expect(reply.quote?.text).toBe('Research & results')
+    expect(reply.text).toBe('Use <title> literally')
+    expect(normalizeMessage({ quotedContent: '&lt;msg&gt;&lt;img aeskey="fixture" /&gt;&lt;/msg&gt;' }, 's1').quote?.text).toBe('[图片]')
+    expect(normalizeMessage({ quotedContent: '<msg><appmsg><title><![CDATA[Example <tag>]]></title>' }, 's1').quote?.text).toBe('Example <tag>')
+  })
+
   it('只有 quotedSender 也给引用块（不丢信息）', () => {
     const message = normalizeMessage({ localId: 1, localType: 244813135921, quotedSender: '张三' }, 's1')
     expect(message.quote?.sender).toBe('张三')
