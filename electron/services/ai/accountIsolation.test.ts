@@ -5,7 +5,7 @@ import { join } from 'path'
 const state = vi.hoisted(() => ({ account: 'A', root: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => state.root } }))
 vi.mock('../config', () => ({ ConfigService: class { static getInstance() { return { getMyWxidCleaned: () => state.account, get: (key: string) => key === 'myWxid' ? state.account : key === 'weportAiDisabledTools' ? [] : '' } } } }))
-vi.mock('../chatService', () => ({ chatService: { getSessions: vi.fn(async () => ({ success: true, sessions: [] })), getMessages: vi.fn(), getMessageByIdentity: vi.fn() } }))
+vi.mock('../chatService', () => ({ chatService: { getSessions: vi.fn(async () => ({ success: true, sessions: ['allowed', 'room', 'private'].map(username => ({ username })) })), getMessages: vi.fn(), getMessageByIdentity: vi.fn() } }))
 vi.mock('../wcdbService', () => ({ wcdbService: {} }))
 vi.mock('../searchRetrieval', () => ({ retrieveIndexedMessages: vi.fn(async () => ({ hits: [], total: 0, cursor: null, truncated: false })) }))
 vi.mock('../connectors/connectorsService', () => ({ connectorsService: { listConnectedIds: () => [], agentWriteAllowed: () => false } }))
@@ -106,6 +106,52 @@ describe('actual AI account and task boundaries', () => {
     const history = transcript.find(message => message.toolCalls?.length)?.toolCalls?.[0].history
     expect(history?.rows.map(row => row.text)).toEqual(messages.map(message => message.parsedContent))
     expect(transcript.find(message => message.role === 'tool')?.content).toContain('nextOffset=1000')
+  })
+
+  it('uses links from a read to display only the selected original messages, in chronological order', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Selected messages')
+    const messages = ['First match', 'Unrelated', 'Last match'].map((parsedContent, index) => ({
+      localId: index + 1, createTime: 1700000000 + index, sortSeq: index,
+      parsedContent, localType: 1, _db_path: 'message.db', _table_name: 'Msg_room',
+    })) as NonNullable<Awaited<ReturnType<typeof chatService.getMessages>>['messages']>
+    vi.mocked(chatService.getMessages).mockResolvedValueOnce({ success: true, messages })
+    vi.mocked(chatService.getMessageByIdentity).mockResolvedValueOnce({ success: true, message: messages[2] })
+      .mockResolvedValueOnce({ success: true, message: messages[0] })
+    call.mockResolvedValueOnce({ ok: true, content: '', toolCalls: [{
+      id: 'read', name: 'read_session_messages', args: { sessionId: 'allowed' },
+    }] }).mockImplementationOnce(async () => {
+      const read = service.getChat(chat.id)!.messages.find(message => message.role === 'tool')!.content
+      const links = read.match(/weport-evidence:[a-f0-9]{64}/g)!
+      return { ok: true, content: '', toolCalls: [{
+        id: 'select', name: 'display_chat_history', args: { sessionId: 'allowed', evidenceUrls: [links[2], links[0], links[2]] },
+      }] }
+    })
+    expect(await service.runChat(chat.id, 'Show only the matching messages', undefined, true)).toMatchObject({ success: true })
+    const transcript = new WeportAiService().getChat(chat.id)!.messages
+    const result = transcript.flatMap(message => message.toolCalls ?? []).find(tool => tool.id === 'select')!
+    expect(result.history).toMatchObject({ hasMore: false, rows: [{ text: 'First match' }, { text: 'Last match' }] })
+    expect(result.result).toBe('Displayed 2 selected messages from "allowed".')
+    expect(vi.mocked(chatService.getMessageByIdentity).mock.calls.map(([reference]) => reference.localId)).toEqual(['3', '1'])
+    expect(chatService.getMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects selected links outside the conversation or exact authorized dates before reading any messages', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Scoped selection')
+    const message = { localId: 1, createTime: 1700000000, localType: 1, _db_path: 'message.db', _table_name: 'Msg_room' } as Parameters<WeportAiService['registerEvidence']>[2][number]
+    const [before, inside] = service.registerEvidence('A', 'allowed', [message, { ...message, localId: 2, createTime: 1700000001 }])
+    const [otherChat] = service.registerEvidence('A', 'private', [message])
+    call.mockResolvedValueOnce({ ok: true, content: '', toolCalls: [before, otherChat].map((url, index) => ({
+      id: `outside-${index}`, name: 'display_chat_history', args: { sessionId: 'allowed', evidenceUrls: [inside, url] },
+    })) })
+    expect(await service.runChat(chat.id, 'Display my selected messages', {
+      scope: { ...scope(), from: 1700000000001 },
+    }, true)).toMatchObject({ success: true })
+    const tools = service.getChat(chat.id)!.messages.flatMap(message => message.toolCalls ?? [])
+    expect(tools.map(tool => [tool.ok, tool.history])).toEqual([[false, undefined], [false, undefined]])
+    expect(chatService.getMessageByIdentity).not.toHaveBeenCalled()
+    expect(chatService.getMessages).not.toHaveBeenCalled()
   })
 
   it('rejects a display outside the allowed conversation and keeps the authorized timestamp bounds', async () => {
@@ -387,6 +433,24 @@ describe('per-chat memory and automation ownership', () => {
     expect(() => service.setMemoryEnabled(chat.id, true)).toThrow('任务结束')
     expect(service.compactChat(chat.id)).toMatchObject({ success: false, changed: false })
   })
+  it('opens a single WeBot transcript in the AI list and continues it after restart', async () => {
+    const { service } = setup()
+    const run = service.createChat('Report', { kind: 'automation', taskId: 'reports', runId: 'run-1' })
+    const hidden = service.createChat('Hidden report', { kind: 'automation', taskId: 'reports', runId: 'run-2' })
+    expect(await service.runChat(run.id, 'Summarize the report', { consumer: 'webot' })).toMatchObject({ success: true })
+    expect(service.listChats()).toEqual([])
+    expect(service.openAutomationChat(run.id).openedInAi).toBe(true)
+    const { service: reopened, call } = setup()
+    expect(reopened.listChats().map(chat => chat.id)).toEqual([run.id])
+    expect(reopened.getAutomationChat(hidden.id)).toBeTruthy()
+    expect(await reopened.runChat(run.id, 'Continue the report', undefined, true)).toMatchObject({ success: true })
+    expect(call.mock.calls[0][1]).toEqual(expect.arrayContaining([expect.objectContaining({ content: 'Summarize the report' })]))
+    expect(reopened.getAutomationChat(run.id)?.messages.filter(message => message.role === 'user').map(message => message.content))
+      .toEqual(['Summarize the report', 'Continue the report'])
+    state.account = 'B'
+    expect(() => reopened.openAutomationChat(run.id)).toThrow()
+  })
+
   it('keeps full automation history out of interactive lists and reloads it after restart', () => {
     const { service } = setup()
     const interactive = service.createChat('Interactive')

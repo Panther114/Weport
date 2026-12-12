@@ -3895,8 +3895,9 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
   })
   ipcMain.handle('webot:runNow', (_e, id: string) => ensureWeBotService().runNow(String(id || '')))
   ipcMain.handle('webot:listTranscripts', (_e, taskId?: string) => weportAiService.listAutomationChats(taskId))
+  ipcMain.handle('webot:openTranscriptInAi', (_e, id: string) => weportAiService.openAutomationChat(String(id || '')).id)
   ipcMain.handle('webot:getTranscript', (_e, id: string) => weportAiService.getAutomationChat(String(id || '')))
-  ipcMain.handle('webot:listRuns', (_e, taskId?: string) => ensureWeBotService().listRuns(taskId ? String(taskId) : undefined))
+  ipcMain.handle('webot:listRuns', (_e, taskId?: string) => ensureWeBotService().listRuns(taskId ? String(taskId) : undefined, 500))
   ipcMain.handle('webot:listNotes', (_e, options?: any) => ensureWeBotService().listNotes(options || {}))
   ipcMain.handle('webot:getNote', (_e, id: string) => ensureWeBotService().getNote(String(id || '')))
   ipcMain.handle('webot:updateNote', (_e, id: string, patch: any) => ensureWeBotService().updateNote(String(id || ''), patch || {}))
@@ -6279,30 +6280,13 @@ async function runScreenshotMode() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     try {
       await clickTab('导出数据')
-      if (await waitForDom('.format-grid')) {
+      if (await waitForDom('.export-session-picker')) {
         await sleep(500)
-        const scopePopupOpened = await mainWindow.webContents
-          .executeJavaScript(
-            `(() => { const trigger = document.querySelector('.export-scope-trigger'); if (!trigger) return false; trigger.click(); return true })()`,
-            true,
-          )
-          .catch(() => false)
-        const scopePopupReady = scopePopupOpened && await waitForDom('.export-session-popover', isRealScreenshotMode ? 120 : 40)
-        if (scopePopupReady) {
-          await dumpRects('export-scope-rects.json', ['.export-scope-trigger', '.export-session-popover'])
-          await mainWindow.webContents
-            .executeJavaScript(
-              `(() => { const close = document.querySelector('[aria-label="关闭导出范围菜单"]'); close?.click(); return !!close })()`,
-              true,
-            )
-            .catch(() => false)
-        } else {
-          log('FAIL [screenshot] 导出范围弹出菜单未打开')
-        }
+        await dumpRects('export-scope-rects.json', ['.export-session-picker', '.export-session-list', '.export-session-status'])
         await saveStable(mainWindow, 'export.png')
         await dumpRects('export-rects.json', [
-          '.format-chip.layout-chip', '.format-grid .format-chip', '.media-check',
-          '.opt-panel .seg', '.export-meta .row', '.progress', '.primary-btn.block',
+          '.export-main', '.export-side', '.export-output-fields', '.media-check',
+          '.opt-panel .seg', '.export-meta .row', '.exp-sticky', '.exp-head .primary-btn',
         ])
         // 滚动到底部，捕获导出按钮 + 进度条区域（export-bottom.png + 滚动值）
         const scrollTop = await mainWindow.webContents
@@ -6316,7 +6300,7 @@ async function runScreenshotMode() {
         try {
           writeFileSync(join(outDir, 'export-scroll.json'), JSON.stringify({ scrollTop }), 'utf8')
         } catch { /* noop */ }
-        await dumpRects('export-bottom-rects.json', ['.primary-btn.block', '.progress', '.export-meta .row'])
+        await dumpRects('export-bottom-rects.json', ['.exp-head .primary-btn', '.exp-progress-bar', '.export-meta .row'])
       } else {
         log('WARN [screenshot] export tab did not render')
       }
@@ -7375,7 +7359,7 @@ async function runScreenshotMode() {
       mainWindow.setSize(1440, 900)
       await sleep(600)
       const scrollWorkspace = (where: 'top' | 'bottom') => mainWindow!.webContents.executeJavaScript(
-        `(() => { const ws = document.querySelector('.workspace'); if (!ws) return -1; ws.scrollTop = ${where === 'top' ? 0 : 'ws.scrollHeight'}; return Math.round(ws.scrollTop) })()`,
+        `(() => { const ws = document.querySelector('.settings-pane') || document.querySelector('.workspace'); if (!ws) return -1; ws.scrollTop = ${where === 'top' ? 0 : 'ws.scrollHeight'}; return Math.round(ws.scrollTop) })()`,
         true,
       ).catch(() => -1)
 

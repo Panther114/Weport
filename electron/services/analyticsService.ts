@@ -68,6 +68,7 @@ class AnalyticsService {
   private selfSentDailyCache: { key: string; data: SelfSentDailyDistribution; updatedAt: number } | null = null
   private dailyActivityCache: { key: string; data: DailyActivity; updatedAt: number } | null = null
   private wordFrequencyCache: { key: string; data: WordFrequencyResult; updatedAt: number } | null = null
+  private cursorAggregate: { key: string; promise: ReturnType<AnalyticsService['computeAggregateByCursor']>; completedAt: number } | null = null
   private aggregatePromise: { key: string; promise: Promise<{ success: boolean; data?: any; source?: string; error?: string }> } | null = null
 
   constructor() {
@@ -252,6 +253,7 @@ class AnalyticsService {
     beginTimestamp = 0,
     endTimestamp = 0,
     shouldStop: () => boolean = () => false,
+    projection: 'activity' | 'words' = 'activity',
   ): Promise<void> {
     const account = this.accountScope()
     const cursorResult = await wcdbService.openMessageCursor(sessionId, 500, true, beginTimestamp, endTimestamp)
@@ -277,7 +279,7 @@ class AnalyticsService {
       let batchCount = 0
       while (hasMore && !shouldStop()) {
         if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
-        const batch = await wcdbService.fetchMessageBatch(cursorResult.cursor)
+        const batch = await wcdbService.fetchMessageBatch(cursorResult.cursor, projection)
         if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
         if (!batch.success || !Array.isArray(batch.rows)) throw new Error(batch.error || '分析消息分页读取失败')
         for (const row of batch.rows) {
@@ -324,14 +326,6 @@ class AnalyticsService {
     }
 
     return isSend
-  }
-
-  private formatDayKey(timestamp: number): string {
-    const date = new Date(timestamp * 1000)
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
   }
 
   private sortDailyDistribution(daily: Record<string, number>): Record<string, number> {
@@ -391,7 +385,26 @@ class AnalyticsService {
     return `${this.accountScope()}-${beginTimestamp}-${endTimestamp}-${normalized.length}-${hash}-${revision}`
   }
 
-  private async computeAggregateByCursor(sessionIds: string[], beginTimestamp = 0, endTimestamp = 0): Promise<any> {
+  private getCursorAggregate(sessionIds: string[], beginTimestamp = 0, endTimestamp = 0, revision = '') {
+    const key = this.buildAggregateCacheKey(sessionIds, beginTimestamp, endTimestamp, revision)
+    const cached = this.cursorAggregate
+    if (cached?.key === key && (!cached.completedAt || Date.now() - cached.completedAt < 5 * 60 * 1000)) return cached.promise
+    const entry = {
+      key, completedAt: 0,
+      promise: this.computeAggregateByCursor(sessionIds, beginTimestamp, endTimestamp).then(data => {
+        entry.completedAt = Date.now()
+        return data
+      }).catch(error => {
+        if (this.cursorAggregate === entry) this.cursorAggregate = null
+        throw error
+      }),
+    }
+    this.cursorAggregate = entry
+    return entry.promise
+  }
+
+  private async computeAggregateByCursor(sessionIds: string[], beginTimestamp = 0, endTimestamp = 0) {
+    const account = this.accountScope()
     const cleanedWxid = this.configService.getMyWxidCleaned() || ''
 
     const aggregate = {
@@ -405,12 +418,15 @@ class AnalyticsService {
       weekday: {} as Record<number, number>,
       daily: {} as Record<string, number>,
       sentDaily: {} as Record<string, number>,
+      firstSentTime: 0,
+      lastSentTime: 0,
       monthly: {} as Record<string, number>,
       sessions: {} as Record<string, { total: number; sent: number; received: number; lastTime: number }>,
       idMap: {}
     }
 
     for (const sessionId of sessionIds) {
+      if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
       const sessionStat = { total: 0, sent: 0, received: 0, lastTime: 0 }
       await this.iterateSessionMessages(sessionId, (row) => {
         const createTime = this.getRowCreateTime(row)
@@ -429,6 +445,8 @@ class AnalyticsService {
         if (isSend) {
           aggregate.sent += 1
           sessionStat.sent += 1
+          if (!aggregate.firstSentTime || createTime < aggregate.firstSentTime) aggregate.firstSentTime = createTime
+          if (createTime > aggregate.lastSentTime) aggregate.lastSentTime = createTime
         } else {
           aggregate.received += 1
           sessionStat.received += 1
@@ -464,50 +482,8 @@ class AnalyticsService {
       }
     }
 
+    if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
     return aggregate
-  }
-
-  private async computeSelfSentDailyDistribution(
-    sessionIds: string[],
-    cleanedWxid: string,
-    beginTimestamp = 0,
-    endTimestamp = 0
-  ): Promise<SelfSentDailyDistribution> {
-    const dailyDistribution: Record<string, number> = {}
-    let totalMessages = 0
-    let firstMessageTime = 0
-    let lastMessageTime = 0
-
-    for (const sessionId of sessionIds) {
-      await this.iterateSessionMessages(sessionId, (row) => {
-        const createTime = this.getRowCreateTime(row)
-        if (!createTime) return
-        if (beginTimestamp > 0 && createTime < beginTimestamp) return
-        if (endTimestamp > 0 && createTime > endTimestamp) return
-        if (!this.isRowSentByMe(row, cleanedWxid)) return
-
-        const dayKey = this.formatDayKey(createTime)
-        dailyDistribution[dayKey] = (dailyDistribution[dayKey] || 0) + 1
-        totalMessages += 1
-
-        if (firstMessageTime === 0 || createTime < firstMessageTime) {
-          firstMessageTime = createTime
-        }
-        if (createTime > lastMessageTime) {
-          lastMessageTime = createTime
-        }
-      }, beginTimestamp, endTimestamp)
-    }
-
-    return {
-      unit: 'day',
-      dailyDistribution: this.completeDailyDistribution(dailyDistribution, firstMessageTime, lastMessageTime),
-      totalMessages,
-      firstMessageTime: firstMessageTime || null,
-      lastMessageTime: lastMessageTime || null,
-      beginTimestamp,
-      endTimestamp
-    }
   }
 
   private async getAggregateWithFallback(
@@ -552,7 +528,7 @@ class AnalyticsService {
         this.setProgress(window, '原生聚合为0，使用游标统计...', 45)
       }
 
-      const data = await this.computeAggregateByCursor(sessionIds, beginTimestamp, endTimestamp)
+      const data = await this.getCursorAggregate(sessionIds, beginTimestamp, endTimestamp, cacheScope)
       this.fallbackAggregateCache = { key: cacheKey, data, updatedAt: Date.now() }
       this.aggregateCache = { key: cacheKey, data, updatedAt: Date.now() }
       return { success: true, data, source: 'cursor' }
@@ -673,6 +649,11 @@ class AnalyticsService {
       const win = BrowserWindow.getAllWindows()[0]
       this.setProgress(win, '正在执行原生数据聚合...', 30)
 
+      if (force) {
+        this.cursorAggregate = null
+        this.selfSentDailyCache = null
+        this.dailyActivityCache = null
+      }
       const result = await this.getAggregateWithFallback(sessionInfo.usernames, 0, 0, win, force, `global:${sessionInfo.revision}`)
 
       if (!result.success || !result.data) {
@@ -698,7 +679,7 @@ class AnalyticsService {
       // this metric from the cursor rather than displaying a fabricated estimate.
       const activeDays = d.daily && typeof d.daily === 'object'
         ? Object.keys(d.daily).length
-        : Object.keys((await this.computeAggregateByCursor(sessionInfo.usernames)).daily).length
+        : Object.keys((await this.getCursorAggregate(sessionInfo.usernames, 0, 0, `global:${sessionInfo.revision}`)).daily).length
 
       return {
         success: true,
@@ -850,16 +831,18 @@ class AnalyticsService {
     force = false
   ): Promise<{ success: boolean; data?: SelfSentDailyDistribution; error?: string }> {
     try {
+      const account = this.accountScope()
       const conn = await this.ensureConnected()
       if (!conn.success || !conn.cleanedWxid) return { success: false, error: conn.error }
 
       const sessionInfo = await this.getPrivateSessions(conn.cleanedWxid, undefined, true)
+      if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
       if (sessionInfo.usernames.length === 0) {
         return { success: false, error: '未找到消息会话' }
       }
 
       const cacheKey = `self-sent-daily-${this.buildAggregateCacheKey(sessionInfo.usernames, beginTimestamp, endTimestamp, sessionInfo.revision)}`
-      if (force) this.selfSentDailyCache = null
+      if (force) { this.selfSentDailyCache = null; this.cursorAggregate = null }
 
       if (!force && this.selfSentDailyCache && this.selfSentDailyCache.key === cacheKey) {
         if (Date.now() - this.selfSentDailyCache.updatedAt < 5 * 60 * 1000) {
@@ -867,17 +850,18 @@ class AnalyticsService {
         }
       }
 
-      const data = await this.computeSelfSentDailyDistribution(
-        sessionInfo.usernames,
-        conn.cleanedWxid,
+      const activity = await this.getCursorAggregate(sessionInfo.usernames, beginTimestamp, endTimestamp, `global:${sessionInfo.revision}`)
+      const data: SelfSentDailyDistribution = {
+        unit: 'day',
+        dailyDistribution: this.completeDailyDistribution(activity.sentDaily, activity.firstSentTime, activity.lastSentTime),
+        totalMessages: activity.sent,
+        firstMessageTime: activity.firstSentTime || null,
+        lastMessageTime: activity.lastSentTime || null,
         beginTimestamp,
-        endTimestamp
-      )
-      const verifiedData = data
-
-      this.selfSentDailyCache = { key: cacheKey, data: verifiedData, updatedAt: Date.now() }
-
-      return { success: true, data: verifiedData }
+        endTimestamp,
+      }
+      this.selfSentDailyCache = { key: cacheKey, data, updatedAt: Date.now() }
+      return { success: true, data }
     } catch (e) {
       return { success: false, error: String(e) }
     }
@@ -889,16 +873,18 @@ class AnalyticsService {
    */
   async getDailyActivity(force = false): Promise<{ success: boolean; data?: DailyActivity; error?: string }> {
     try {
+      const account = this.accountScope()
       const conn = await this.ensureConnected()
       if (!conn.success || !conn.cleanedWxid) return { success: false, error: conn.error }
 
       const sessionInfo = await this.getPrivateSessions(conn.cleanedWxid, undefined, true)
+      if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
       if (sessionInfo.usernames.length === 0) {
         return { success: false, error: '未找到消息会话' }
       }
 
       const cacheKey = `daily-activity-${this.buildAggregateCacheKey(sessionInfo.usernames, 0, 0, sessionInfo.revision)}`
-      if (force) this.dailyActivityCache = null
+      if (force) { this.dailyActivityCache = null; this.cursorAggregate = null }
 
       if (!force && this.dailyActivityCache && this.dailyActivityCache.key === cacheKey) {
         if (Date.now() - this.dailyActivityCache.updatedAt < 5 * 60 * 1000) {
@@ -924,7 +910,7 @@ class AnalyticsService {
       }
 
       // 原生聚合不提供每日明细 → 游标扫描（复用 computeAggregateByCursor 的口径）
-      const computed = await this.computeAggregateByCursor(sessionInfo.usernames)
+      const computed = await this.getCursorAggregate(sessionInfo.usernames, 0, 0, `global:${sessionInfo.revision}`)
       const data: DailyActivity = {
         daily: this.sortDailyDistribution(computed.daily),
         sentDaily: this.sortDailyDistribution(computed.sentDaily),
@@ -942,11 +928,13 @@ class AnalyticsService {
    */
   async getWordFrequency(limit = 60, force = false): Promise<{ success: boolean; data?: WordFrequencyResult; error?: string }> {
     try {
+      const account = this.accountScope()
       const conn = await this.ensureConnected()
       if (!conn.success || !conn.cleanedWxid) return { success: false, error: conn.error }
 
       // 覆盖私聊+群聊，且不应用统计排除名单（no filtering），满足产品需求：统计用户输入的所有文本
       const sessionInfo = await this.getPrivateSessions(conn.cleanedWxid, new Set(), true)
+      if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
       if (sessionInfo.usernames.length === 0) {
         return { success: false, error: '未找到消息会话' }
       }
@@ -968,6 +956,7 @@ class AnalyticsService {
 
       for (const sessionId of sessionInfo.usernames) {
         if (scannedMessages >= MAX_SCANNED) break
+        if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
         await this.iterateSessionMessages(sessionId, (row) => {
           if (scannedMessages >= MAX_SCANNED) return
           // 仅统计用户本人发送的文本（“用户输入的所有消息”）
@@ -982,9 +971,10 @@ class AnalyticsService {
           for (const token of tokenizeText(content)) {
             counts.set(token, (counts.get(token) || 0) + 1)
           }
-        }, 0, 0, () => scannedMessages >= MAX_SCANNED)
+        }, 0, 0, () => scannedMessages >= MAX_SCANNED, 'words')
       }
 
+      if (account !== this.accountScope()) throw new Error('分析期间账号已切换')
       const data: WordFrequencyResult = {
         items: topWordFrequency(counts, limit),
         scannedMessages,
@@ -998,6 +988,7 @@ class AnalyticsService {
   }
 
   async clearCache(): Promise<{ success: boolean; error?: string }> {
+    this.cursorAggregate = null
     this.aggregateCache = null
     this.fallbackAggregateCache = null
     this.selfSentDailyCache = null

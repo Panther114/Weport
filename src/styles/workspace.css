@@ -1,0 +1,212 @@
+:root {
+  --workspace-gutter: var(--space-4);
+  --ui-gap: var(--space-2);
+  --ui-inset: var(--space-3);
+  --ui-control: 32px;
+  --ui-control-compact: 28px;
+  --ui-caption: 12px;
+}
+
+.workspace {
+  padding: var(--workspace-gutter);
+  scroll-padding-top: var(--workspace-gutter);
+}
+
+.topbar {
+  padding-inline: var(--workspace-gutter);
+}
+
+/* Panels are static surfaces. Hover and press feedback belong to their controls. */
+.workspace .panel:hover {
+  transform: none;
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.workspace:has(> .settings-page) { overflow: hidden; }
+
+.workspace > .settings-page {
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.settings-page .settings-nav,
+.settings-page .settings-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-height: 0;
+  padding: var(--space-1);
+}
+
+.settings-page .settings-pane > * { flex-shrink: 0; }
+
+:root[data-mode='dark'] .anti-revoke-list .danger-btn {
+  color: color-mix(in srgb, var(--danger) 84%, var(--text));
+}
+
+.ui-field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--ui-caption);
+  color: var(--text-dim);
+}
+
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ui-control);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.ui-input:is(select, input[type='datetime-local'], input[type='date']) {
+  color-scheme: dark;
+}
+
+:root[data-mode='light'] .ui-input {
+  color-scheme: light;
+}
+
+.ui-input:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.ui-help {
+  color: var(--text-faint);
+  font-size: var(--ui-caption);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ui-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.ui-segmented > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: var(--ui-caption);
+  white-space: nowrap;
+}
+
+.ui-segmented > button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ui-segmented > button:hover:not(:disabled, [aria-pressed='true']) {
+  background: var(--elevated);
+  color: var(--text);
+}
+
+.ui-segmented > button:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+.ui-segmented > button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.ui-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100% - var(--space-6), 520px);
+  max-height: calc(100dvh - var(--space-6));
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+}
+
+.ui-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-dialog::backdrop {
+  background: rgb(0 0 0 / .54);
+}
+
+.ui-dialog-head, .ui-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap);
+  flex-shrink: 0;
+  padding: var(--ui-gap) var(--space-4);
+}
+
+.ui-dialog-head {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-dialog-head h2 {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap);
+  color: var(--accent);
+  font-size: var(--fs-page-title);
+  overflow-wrap: anywhere;
+}
+
+.ui-dialog-head svg {
+  flex-shrink: 0;
+}
+
+.ui-dialog-body {
+  display: grid;
+  gap: var(--ui-inset);
+  padding: var(--space-4);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-dialog-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-height: 560px) {
+  :root[data-density] .rail-nav {
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 760px) {
+  :root { --workspace-gutter: var(--space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-segmented > button:active:not(:disabled) { transform: none; }
+}

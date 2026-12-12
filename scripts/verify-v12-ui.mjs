@@ -74,7 +74,7 @@ try {
   const tab = async text => {
     if (text === '诊断') {
       await page.locator('.rail-item[data-tab="settings"]').click()
-      await page.getByRole('button', { name: '诊断 连接 · 数据健康 · 运行自检' }).click()
+      await page.getByRole('button', { name: '诊断', exact: true }).click()
       await page.locator('.dx-page').waitFor()
       await page.waitForTimeout(400)
       return
@@ -87,6 +87,8 @@ try {
   for (const height of [600, 720, 900]) {
     await app.evaluate(({ BrowserWindow }, height) => BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes('index.html')).setBounds({ x: -4000, y: 0, width: 1080, height }), height)
     await tab('导出数据')
+    const advanced = page.getByRole('button', { name: '高级选项', exact: true })
+    if (await advanced.getAttribute('aria-expanded') !== 'true') await advanced.click()
     await page.evaluate(() => { document.querySelector('.workspace').scrollTop = 0 })
     await page.waitForFunction(() => document.querySelector('.workspace').scrollTop === 0,
       null, { timeout: 30000, polling: 100 })
@@ -163,14 +165,12 @@ try {
   await page.getByTitle('收藏这个会话', { exact: true }).click()
   await page.getByTitle('取消收藏这个会话', { exact: true }).waitFor()
   await tab('导出数据')
-  if (!(await page.locator('.export-scope-trigger').innerText()).includes('仅选中 0')) throw new Error('Fresh export must default to selected-only')
-  await page.locator('.export-scope-trigger').click()
+  if (await page.getByRole('button', { name: '仅选中', exact: true }).getAttribute('aria-pressed') !== 'true') throw new Error('Fresh export must default to selected-only')
   await page.locator('.export-session-favorite[aria-pressed="true"]').first().waitFor()
-  await page.getByRole('dialog', { name: '选择导出会话' }).getByRole('radio', { name: '收藏', exact: true }).click()
+  await page.getByRole('group', { name: '会话类型', exact: true }).getByRole('button', { name: '收藏', exact: true }).click()
   if (!(await page.locator('.export-session-favorite[aria-pressed="true"]').count())) throw new Error('Reader favorites did not reach the export picker')
   await capture('export-shared-favorites')
   await page.locator('.export-session-row').first().click()
-  await page.keyboard.press('Escape')
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('export:exportSessions')
     ipcMain.handle('export:exportSessions', () => ({ success: true, successCount: 1, formatFolder: 'TXT' }))
@@ -181,7 +181,7 @@ try {
       throw new Error('Normal exports must not request deep diagnostics')
     })
   })
-  await page.getByRole('button', { name: /^导出已选（1）$/ }).click()
+  await page.getByRole('button', { name: '开始导出', exact: true }).click()
   await page.getByRole('heading', { name: '导出完成', exact: true }).waitFor()
   if (await app.evaluate(() => globalThis.__weportNormalExportDiagnosticCalls)) throw new Error('Normal export unexpectedly requested diagnostics')
   if (await page.getByText(/导出数据自检(未)?通过/).count()) throw new Error('Normal export displayed a diagnostic card')
@@ -306,7 +306,7 @@ try {
   if (!(await page.locator('.dx-head-main h2').isVisible())) throw new Error('Settings diagnostics heading hidden')
   const diagnosticsLayout = await page.evaluate(() => {
     const page = document.querySelector('.dx-page'), groups = Array.from(page.querySelectorAll('.dx-group'))
-    const scroller = document.querySelector('.workspace')
+    const scroller = page.closest('.settings-pane')
     return { scrollable: scroller.scrollHeight > scroller.clientHeight + 100,
       groupHeights: groups.map(group => group.getBoundingClientRect().height),
       clippedRows: Array.from(page.querySelectorAll('.dx-check')).filter(row => row.getBoundingClientRect().height < 48).length }
@@ -330,15 +330,17 @@ try {
         const rect = selector => document.querySelector(selector)?.getBoundingClientRect()
         const readerRail = rect('.reader-rail'), readerMain = rect('.reader-main')
         const aiMain = rect('.ai-main'), aiMeta = rect('.ai-topbar-meta')
+        const exportPicker = rect('.export-main'), exportSettings = rect('.export-side')
         return {
           readerGap: readerRail && readerMain && innerWidth <= 980 ? readerMain.top - readerRail.bottom : 0,
           aiOverflow: aiMain && aiMeta ? aiMeta.right - aiMain.right : 0,
           clippedSearchCards: [...document.querySelectorAll('.sp-rail-sec')].filter(card => card.scrollHeight > card.clientHeight + 2).length,
-          stackedExportGroups: innerWidth >= 1280 ? [...document.querySelectorAll('.export-side .opt-row .seg')].filter(group => new Set([...group.children].map(button => Math.round(button.getBoundingClientRect().top))).size > 1).length : 0,
-          narrowExportGroups: innerWidth >= 1280 ? [...document.querySelectorAll('.export-side .opt-row')].filter(row => row.querySelector('.seg')?.getBoundingClientRect().width < row.getBoundingClientRect().width - 2).length : 0,
+          exportColumnsOverlap: Boolean(exportPicker && exportSettings && innerWidth > 760 && exportPicker.right > exportSettings.left + 1),
+          clippedExportControls: [...document.querySelectorAll('.export-side .ui-field, .export-side .opt-row, .export-main .export-session-picker-toolbar')]
+            .filter(control => control.scrollWidth > control.clientWidth + 2).length,
         }
       })
-      if (structure.readerGap > 20 || structure.aiOverflow > 2 || structure.clippedSearchCards || structure.stackedExportGroups || structure.narrowExportGroups) throw new Error(`Clipped page structure: ${label.trim()} at ${width}px ${JSON.stringify(structure)}`)
+      if (structure.readerGap > 20 || structure.aiOverflow > 2 || structure.clippedSearchCards || structure.exportColumnsOverlap || structure.clippedExportControls) throw new Error(`Clipped page structure: ${label.trim()} at ${width}px ${JSON.stringify(structure)}`)
       await capture(`${width}-${label.trim().replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-')}`)
     }
 

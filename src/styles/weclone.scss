@@ -10,38 +10,6 @@
    字体沿用 styles.css 的 var(--font)，不重复 @font-face。
    ============================================================ */
 
-/* ---------- Hub：复用 analytics-hub 骨架，双卡布局 ---------- */
-.weclone-hub .analytics-hub-cards {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 720px;
-}
-
-@media (max-width: 640px) {
-  .weclone-hub .analytics-hub-cards {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* 卡片一：管理分身 → 浅蓝 */
-.weclone-hub .analytics-big-card:nth-child(1) .analytics-big-icon {
-  background: var(--accent-grad);
-  border-color: var(--accent-3);
-  color: var(--accent-3);
-}
-.weclone-hub .analytics-big-card:nth-child(1) .analytics-big-arrow {
-  color: var(--accent-3);
-}
-
-/* 卡片二：新建分身 → 深蓝 */
-.weclone-hub .analytics-big-card:nth-child(2) .analytics-big-icon {
-  background: var(--accent-grad-strong);
-  border-color: var(--accent-deep);
-  color: var(--accent-4);
-}
-.weclone-hub .analytics-big-card:nth-child(2) .analytics-big-arrow {
-  color: var(--accent-4);
-}
-
 /* ---------- 列表网格 ---------- */
 .weclone-grid {
   display: grid;

@@ -1,5 +1,5 @@
-import { ListFilter, X } from 'lucide-react'
-import { activeScopeCount, kindLabel, type ScopeParams } from './searchQuery'
+import { X } from 'lucide-react'
+import { kindLabel, type ScopeParams } from './searchQuery'
 
 /**
  * 已生效条件的可见清单（v1.2 §6）。
@@ -14,11 +14,6 @@ export interface FilterChipsProps {
   sessionNames: Map<string, string>
   onRemove: (patch: Partial<ScopeParams>) => void
   onClearAll: () => void
-  /** 打开筛选面板 */
-  onOpenPanel: () => void
-  panelOpen: boolean
-  /** 面板按钮的锚点（浮层定位用） */
-  anchorRef: React.RefObject<HTMLElement | null>
   /** 结果数/耗时等只读信息 */
   trailing?: React.ReactNode
 }
@@ -32,8 +27,7 @@ interface Chip {
 }
 
 export default function FilterChips(props: FilterChipsProps) {
-  const { scope, sessionNames, onRemove, onClearAll, onOpenPanel, panelOpen, anchorRef, trailing } = props
-  const count = activeScopeCount(scope)
+  const { scope, sessionNames, onRemove, onClearAll, trailing } = props
 
   const chips: Chip[] = [
     ...scope.tags.map((tag) => ({
@@ -68,22 +62,10 @@ export default function FilterChips(props: FilterChipsProps) {
     })),
   ]
 
+  if (!chips.length && !trailing) return null
+
   return (
     <div className="sp-filters">
-      <div className="sp-filters-right">
-        <button
-          ref={anchorRef as React.RefObject<HTMLButtonElement>}
-          type="button"
-          className={`sp-filter-btn${count > 0 ? ' is-on' : ''}`}
-          aria-expanded={panelOpen}
-          aria-haspopup="dialog"
-          onClick={onOpenPanel}
-        >
-          <ListFilter size={13} aria-hidden />
-          筛选{count > 0 ? `（${count}）` : ''}
-        </button>
-      </div>
-
       {chips.length > 0 ? (
         <>
           <div className="sp-chip-list">
@@ -100,9 +82,7 @@ export default function FilterChips(props: FilterChipsProps) {
             清空全部
           </button>
         </>
-      ) : (
-        <span className="sp-filters-hint">未加筛选条件 · 输入框支持 标签: 会话: 发送者: 从: 到: 类型:</span>
-      )}
+      ) : null}
 
       {trailing && <span className="sp-filters-trailing">{trailing}</span>}
     </div>

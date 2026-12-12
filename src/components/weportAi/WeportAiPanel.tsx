@@ -10,6 +10,8 @@ import {
   Settings2,
   Trash2,
   MessageSquareText,
+  Timer,
+  PanelRight,
   FileText,
   Brain,
   Send,
@@ -23,7 +25,6 @@ import {
   FolderOpen,
   KeyRound,
   ChevronDown,
-  ChevronRight,
   ChevronLeft,
   Zap,
   Eye,
@@ -312,7 +313,7 @@ function ToolChip({ call, live }: { call: AiToolCall; live?: boolean }) {
   )
 }
 
-export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () => void }) {
+export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitialChatOpened }: { onOpenSettings?: () => void; initialChatId?: string; onInitialChatOpened?: () => void }) {
   const api = window.electronAPI
   const [setup, setSetup] = useState<SetupInfo | null>(null)
   const [chats, setChats] = useState<AiChatMeta[]>([])
@@ -517,7 +518,10 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
     void api.ai.getSetup().then((value) => setSetup(value as unknown as SetupInfo)).catch(() => undefined)
     if (!activeId && !initializing.current) {
       initializing.current = true
-      void ensureChat().catch(failure => setError(String(failure))).finally(() => { initializing.current = false })
+      const pending = initialChatId
+        ? Promise.all([refreshChats(), openChat(initialChatId)]).then(() => onInitialChatOpened?.())
+        : ensureChat()
+      void pending.catch(failure => setError(String(failure))).finally(() => { initializing.current = false })
     }
     void refreshActions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1112,7 +1116,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
                     onClick={() => void openChat(c.id)}
                     title={c.title}
                   >
-                    <MessageSquareText size={13} strokeWidth={1.8} />
+                    {c.invocation?.kind === 'automation' ? <Timer size={13} aria-label="WeBot" /> : <MessageSquareText size={13} strokeWidth={1.8} />}
                     <span>{c.title}</span>
                   </button>
                   <button
@@ -1172,7 +1176,16 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
         {/* 顶栏：会话标题 + 模型 + 上下文/缓存读数。原来主栏没有头，模型名塞在
             左栏底部，用户回答不出"我现在用的是哪个模型、上下文用了多少"。 */}
         <div className="ai-topbar">
-          <h1>{chats.find((c) => c.id === activeId)?.title || 'WeportAI'}</h1>
+          <div className="ai-topbar-title-row">
+            <h1>{chats.find((c) => c.id === activeId)?.title || 'WeportAI'}</h1>
+            <button type="button" className="ghost-btn icon-only ai-ws-toggle"
+              title={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
+              aria-label={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
+              aria-expanded={!wsCollapsed} aria-controls="ai-conversation-inspector"
+              onClick={() => setWsCollapsed(value => !value)}>
+              <PanelRight size={15} />
+            </button>
+          </div>
           <div className="ai-topbar-meta">
             <button type="button" className="ai-memory-toggle" role="switch"
               aria-label="当前对话记忆" aria-checked={activeMemoryEnabled}
@@ -1534,20 +1547,8 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
         </div>
       </main>
 
-      {/* 右栏折叠把手：贴在中栏与右栏的边界上，不占独立列 */}
-      <button
-        type="button"
-        className="ai-ws-toggle"
-        title={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
-        aria-label={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
-        aria-expanded={!wsCollapsed}
-        onClick={() => setWsCollapsed((v) => !v)}
-      >
-        <ChevronRight size={15} />
-      </button>
-
       {/* 右栏：记忆与笔记 */}
-      <aside className={`ai-workspace${wsCollapsed ? ' collapsed' : ''}`}>
+      <aside id="ai-conversation-inspector" className={`ai-workspace${wsCollapsed ? ' collapsed' : ''}`}>
         <div className="ai-ws-body">
           <div className="ai-ws-head">
             <span>对话资料</span>
@@ -1560,7 +1561,7 @@ export default function WeportAiPanel({ onOpenSettings }: { onOpenSettings?: () 
               </button>
             </div>
           </div>
-          <div className="ai-inspector-nav" role="group" aria-label="对话资料分类">
+          <div className="ui-segmented ai-inspector-nav" role="group" aria-label="对话资料分类">
             <button type="button" aria-pressed={workspaceView === 'notes'} onClick={() => setWorkspaceView('notes')}><FileText size={13} />笔记</button>
             <button type="button" aria-pressed={workspaceView === 'coverage'} onClick={() => setWorkspaceView('coverage')}><BookOpen size={13} />调查</button>
             <button type="button" aria-label="数据范围与发送预览" aria-pressed={workspaceView === 'scope'} onClick={() => setWorkspaceView('scope')}><Eye size={13} />{localOnly ? '仅本机' : preparedContext?.chatId === activeId ? '预览范围' : '范围'}</button>

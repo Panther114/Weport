@@ -625,8 +625,8 @@ export class WcdbService {
   /**
    * 获取下一批消息
    */
-  async fetchMessageBatch(cursor: number): Promise<{ success: boolean; rows?: any[]; hasMore?: boolean; error?: string }> {
-    return this.callWorker('fetchMessageBatch', { cursor })
+  async fetchMessageBatch(cursor: number, analyticsProjection?: 'activity' | 'words'): Promise<{ success: boolean; rows?: any[]; hasMore?: boolean; error?: string }> {
+    return this.callWorker('fetchMessageBatch', { cursor, analyticsProjection })
   }
 
   /**

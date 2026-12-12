@@ -384,6 +384,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     deleteTask: (id: string) => ipcRenderer.invoke('webot:deleteTask', id),
     runNow: (id: string) => ipcRenderer.invoke('webot:runNow', id),
     listTranscripts: (taskId?: string) => ipcRenderer.invoke('webot:listTranscripts', taskId),
+    openTranscriptInAi: (id: string) => ipcRenderer.invoke('webot:openTranscriptInAi', id),
     getTranscript: (id: string) => ipcRenderer.invoke('webot:getTranscript', id),
     listRuns: (taskId?: string) => ipcRenderer.invoke('webot:listRuns', taskId),
     listNotes: (options?: { taskId?: string; limit?: number }) => ipcRenderer.invoke('webot:listNotes', options),

@@ -27,7 +27,7 @@ export default function AnalyticsModule({ section, onSectionChange }: AnalyticsM
             <div className="analytics-big-title">全局分析</div>
             <div className="analytics-big-desc">全部聊天 · 总体统计、时段分布与联系人排行榜</div>
             <div className="analytics-big-arrow">
-              进入分析
+              <span>进入分析</span>
               <ArrowRight size={15} />
             </div>
           </button>
@@ -38,7 +38,7 @@ export default function AnalyticsModule({ section, onSectionChange }: AnalyticsM
             <div className="analytics-big-title">群聊分析</div>
             <div className="analytics-big-desc">单个群聊 · 成员排行榜、活跃热力图与媒体构成</div>
             <div className="analytics-big-arrow">
-              进入分析
+              <span>进入分析</span>
               <ArrowRight size={15} />
             </div>
           </button>
@@ -49,7 +49,7 @@ export default function AnalyticsModule({ section, onSectionChange }: AnalyticsM
             <div className="analytics-big-title">年度报告</div>
             <div className="analytics-big-desc">按年份回顾消息趋势、核心好友、活跃时段与年度片段</div>
             <div className="analytics-big-arrow">
-              选择年份
+              <span>选择年份</span>
               <ArrowRight size={15} />
             </div>
           </button>
@@ -60,7 +60,7 @@ export default function AnalyticsModule({ section, onSectionChange }: AnalyticsM
             <div className="analytics-big-title">双人报告</div>
             <div className="analytics-big-desc">选择一位好友，生成你们的专属聊天趋势与关系回顾</div>
             <div className="analytics-big-arrow">
-              选择好友
+              <span>选择好友</span>
               <ArrowRight size={15} />
             </div>
           </button>

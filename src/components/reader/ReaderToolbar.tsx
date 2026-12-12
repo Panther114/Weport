@@ -127,13 +127,7 @@ export function ReaderToolbar({
   useDismiss(tagOpen, closeTags, tagAnchor)
   useDismiss(hitsOpen, closeHits, searchAnchor)
 
-  if (!session) {
-    return (
-      <header className="reader-toolbar reader-toolbar-empty">
-        <span className="reader-hint">从左侧选择一个会话开始阅读</span>
-      </header>
-    )
-  }
+  if (!session) return null
 
   return (
     <header className="reader-toolbar">
@@ -183,6 +177,7 @@ export function ReaderToolbar({
             type="button"
             className="reader-tool"
             disabled={exporting.busy}
+            aria-haspopup="dialog"
             title="把这个会话交给导出流程（格式与目录沿用导出页的设置）"
             onClick={onExport}
           >

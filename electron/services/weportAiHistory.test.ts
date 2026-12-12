@@ -3,13 +3,15 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ app: { getPath: () => '' } }))
 vi.mock('./config', () => ({ ConfigService: class { static getInstance() { return { get: () => '' } } } }))
 vi.mock('./chatService', () => ({ chatService: { getSessionMessageCounts: vi.fn(), getMessages: vi.fn(), getImageDataByIdentity: vi.fn(), getExportSessionStats: vi.fn(), getSessions: vi.fn() } }))
-vi.mock('./wcdbService', () => ({ wcdbService: { getSessionMessageDateCountsBatch: vi.fn() } }))
+vi.mock('./searchRetrieval', () => ({ retrieveIndexedMessages: vi.fn() }))
+vi.mock('./wcdbService', () => ({ wcdbService: { getSessionMessageDateCountsBatch: vi.fn(), getMessagesByType: vi.fn() } }))
 vi.mock('./connectors/connectorsService', () => ({ connectorsService: { listConnectedIds: () => [], agentWriteAllowed: () => false } }))
 vi.mock('./ai/providerProfiles', () => ({ ProviderProfileService: class {} }))
 
 import { weportAiService } from './weportAiService'
 import { chatService } from './chatService'
 import { wcdbService } from './wcdbService'
+import { retrieveIndexedMessages } from './searchRetrieval'
 
 describe('AI history investigation', () => {
   it('reads a substantial contiguous default page and preserves continuation evidence', async () => {
@@ -29,6 +31,80 @@ describe('AI history investigation', () => {
       expect(tool.friendly({ sessionId: 'room', offset: 400 }, { getSessionName: () => 'Room' })).toContain('起点 400')
     } finally { cite.mockRestore() }
   })
+  it('resolves unique display names and rejects ambiguous or missing sessions before reading', async () => {
+    const service = weportAiService as any
+    const tool = service.buildTools().find((item: any) => item.name === 'read_session_messages')
+    const ctx = { getSessionName: (s: string) => s, sessionsByName: new Map([
+      ['a', { username: 'a', displayName: 'French' }],
+      ['b', { username: 'b', displayName: 'Chemistry' }],
+      ['c', { username: 'c', displayName: 'Chemistry' }],
+    ]) }
+    vi.mocked(chatService.getMessages).mockClear().mockResolvedValue({ success: true, messages: [] })
+    await expect(tool.handler({ sessionId: 'french' }, ctx)).resolves.toContain('Coverage')
+    await expect(tool.handler({ sessionId: 'Chemistry' }, ctx)).rejects.toThrow('ambiguous_session')
+    await expect(tool.handler({ sessionId: 'Unknown' }, ctx)).rejects.toThrow('unknown_session')
+    expect(chatService.getMessages).toHaveBeenCalledExactlyOnceWith('a', 0, 400, 0, 0, false)
+  })
+
+  it('uses date-bounded live reads without an index and continues within a parsed page', async () => {
+    const tool = (weportAiService as any).buildTools().find((item: any) => item.name === 'search_messages')
+    vi.mocked(chatService.getMessages).mockClear().mockResolvedValue({ success: true, messages: [
+      { createTime: 1796256000, parsedContent: 'First match' },
+      { createTime: 1796256001, parsedContent: 'Next match' },
+    ] as any })
+    const args = { keyword: 'match', mode: 'live', startTime: '2026-12-03', endTime: '2026-12-03', limit: 1 }
+    const ctx = { getSessionName: (id: string) => id, sessionsByName: new Map([['quiet', {}]]) }
+    const result = await tool.handler(args, ctx)
+    const start = new Date('2026-12-03T00:00:00').getTime()
+    const end = new Date('2026-12-03T23:59:59').getTime()
+    expect(chatService.getMessages).toHaveBeenCalledExactlyOnceWith('quiet', 0, 200, start, end, false)
+    expect(result).toContain('First match')
+    expect(result).not.toContain('Next match')
+    const coverage = JSON.parse(result.split('\nCoverage: ')[1])
+    expect(coverage).toMatchObject({ mode: 'live', continuation: { sessionOffset: 0, offset: 0, rowIndex: 1, endTime: String(end / 1000) }, complete: false })
+    const next = await tool.handler({ ...args, ...coverage.continuation }, ctx)
+    expect(next).toContain('Next match')
+    expect(JSON.parse(next.split('\nCoverage: ')[1]).continuation).toBeNull()
+  })
+
+  it('puts the stale-index warning first and accepts the index continuation unchanged', async () => {
+    const tool = (weportAiService as any).buildTools().find((item: any) => item.name === 'search_messages')
+    const indexedAt = Date.now() - 35 * 86400000
+    vi.mocked(retrieveIndexedMessages).mockResolvedValue({ hits: [], total: 0, cursor: 'opaque-next', truncated: false,
+      elapsedMs: 1, coverage: { indexedAt, stale: true, complete: false, candidateDocuments: 100 } } as any)
+    const result = await tool.handler({ keyword: 'assignment', cursor: 'opaque-previous' }, {})
+    expect(retrieveIndexedMessages).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'opaque-previous' }))
+    expect(result.split('\n')[0]).toContain('Search index is stale (last built 35 day(s) ago')
+    expect(result).toContain('mode=live')
+    expect(result).toContain('"nextCursor":"opaque-next"')
+    expect(result).not.toContain('candidateDocuments')
+  })
+
+  it('finds a quiet group by native image metadata without a text query', async () => {
+    const tool = (weportAiService as any).buildTools().find((item: any) => item.name === 'find_image_chats')
+    vi.mocked(wcdbService.getMessagesByType).mockResolvedValue({ success: true, rows: [{ create_time: 1796256000 }] })
+    const result = await tool.handler({ startTime: '2026-11-30', include: 'group' }, { sessionsByName: new Map([
+      ['quiet@chatroom', { username: 'quiet@chatroom', displayName: 'French' }],
+      ['private', { username: 'private' }],
+    ]) })
+    expect(wcdbService.getMessagesByType).toHaveBeenCalledExactlyOnceWith('quiet@chatroom', 3, false, 128, 0)
+    expect(JSON.parse(result)).toMatchObject({ matches: [{ name: 'French', id: 'quiet@chatroom' }], complete: true })
+  })
+
+  it('announces the actual image payload in the current model request and on replay', () => {
+    const service = weportAiService as any
+    const assistant = { role: 'assistant', toolCalls: [{ id: 'image', name: 'read_chat_images' }] }
+    const tool = { role: 'tool', toolName: 'read_chat_images', toolCallId: 'image',
+      content: 'Coverage: {"visionPayload":"present","imagesAvailableToModel":true}', imageCount: 1 }
+    const present = service.buildApiMessages([assistant, { ...tool, images: [{ mimeType: 'image/png', data: 'fixture' }] }], '', 'system').at(-1)
+    expect(present.content).toContain('imagesAvailableToModel=true')
+    expect(present.images).toHaveLength(1)
+    const replay = service.buildApiMessages([assistant, tool], '', 'system').at(-1)
+    expect(replay.content).toContain('imagesAvailableToModel=false')
+    expect(replay.content).toContain('"visionPayload":"absent"')
+    expect(replay.images).toBeUndefined()
+  })
+
   it('reads image sources by exact physical identity, picks newest within the scan and discloses omitted history', async () => {
     const service = weportAiService as any
     const message = (id: string, time: number, db: string) => ({ localId: 0, localIdRaw: id, createTime: time,
@@ -143,15 +219,17 @@ describe('AI history investigation', () => {
     debugLog.mockRestore()
   })
 
-  it('uses the same minimal capability prompt without imposing automation answer style', () => {
+  it('shares the date, search, vision, and durable memory guidance across consumers', () => {
     const service = weportAiService as any
     const tools = service.buildTools()
     const interactive = service.createModelRequestShape(tools)
     const automatic = service.createModelRequestShape(tools, true)
     expect(automatic.tools).toEqual(interactive.tools)
     expect(automatic.systemContent).toBe(interactive.systemContent)
-    expect(interactive.systemContent.length).toBeLessThan(500)
-    expect(interactive.systemContent).not.toMatch(/language|Markdown|FIRST|MANDATORY|professional/i)
+    expect(interactive.systemContent).toContain('Local date:')
+    expect(interactive.systemContent).toContain('mode=live')
+    expect(interactive.systemContent).toContain('only pixels you can actually see')
+    expect(interactive.systemContent).toContain('Leave transient requests')
     expect(automatic.hash).toBe(interactive.hash)
   })
 })

@@ -28,6 +28,7 @@ const HOUR12_OPTIONS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
 interface Props {
   section: WeBotSection
+  onOpenInAi: (chatId: string) => void
 }
 
 const minimizedNoteIds = new Set<string>()
@@ -64,7 +65,7 @@ type Draft = ReturnType<typeof emptyDraft>
  * 的两面 —— 任务产出笔记，笔记链接回任务。分成两个平级入口只会让用户在
  * 两个页面之间来回跳。
  */
-export default function WeBotModule({ section }: Props) {
+export default function WeBotModule({ section, onOpenInAi }: Props) {
   const api = window.electronAPI
   const [tasks, setTasks] = useState<WeBotTask[]>([])
   const [notes, setNotes] = useState<WeBotNote[]>([])
@@ -106,7 +107,8 @@ export default function WeBotModule({ section }: Props) {
   const twelveHour = useMemo(() => toTwelveHour(draft.hour), [draft.hour])
 
   /** 展开了运行记录的任务 id。 */
-  const [historyOpen, setHistoryOpen] = useState(false)
+  const [selectedRunId, setSelectedRunId] = useState<string>()
+  const selectedRun = runs.find(run => run.id === selectedRunId)
   const [openLogs, setOpenLogs] = useState<Set<string>>(() => new Set())
 
   const refresh = useCallback(async () => {
@@ -413,15 +415,13 @@ export default function WeBotModule({ section }: Props) {
           这里只保留一条紧凑工具栏：左边说明当前视图，右边放该视图的动作。 */}
       <div className="webot-toolbar">
         <div>
-          <h2>{section === 'tasks' ? '自动任务' : '笔记'}</h2>
           <span className="webot-toolbar-sub">
             {section === 'tasks'
-              ? `共 ${tasks.length} 个任务；按时间或匹配消息触发，结果写入笔记`
-              : `共 ${notes.length} 条笔记（只有成功的运行会留下笔记）`}
+              ? `${tasks.length} 个任务`
+              : `${notes.length} 条笔记`}
           </span>
         </div>
         <div className="webot-toolbar-actions">
-          <button type="button" className="ghost-btn" aria-expanded={historyOpen} onClick={() => setHistoryOpen(value => !value)}>运行历史</button>
           {section === 'tasks' ? (
             <button type="button" className="primary-btn" onClick={openCreate}>
               <Plus size={14} /> 新建任务
@@ -444,7 +444,7 @@ export default function WeBotModule({ section }: Props) {
         </div>
       </div>
 
-      {historyOpen ? <WeBotHistory /> : null}
+      {selectedRun ? <WeBotHistory key={selectedRun.id} run={selectedRun} onClose={() => setSelectedRunId(undefined)} onOpenInAi={onOpenInAi} /> : null}
       {message ? (
         <div className="webot-message" role="status">
           {message}
@@ -757,78 +757,34 @@ export default function WeBotModule({ section }: Props) {
               const running = taskRuns.some((run) => run.status === 'running') || busyTaskId === task.id
               return (
                 <div className="webot-card" key={task.id} data-active={editingId === task.id} data-enabled={task.enabled}>
-                  <header>
-                    <h4 className="webot-card-title">{task.title}</h4>
-                    <label className="webot-switch" title={task.enabled ? '已启用，点击停用' : '已停用，点击启用'}>
-                      <input type="checkbox" checked={task.enabled} aria-label={`${task.enabled ? '停用' : '启用'}任务 ${task.title}`} onChange={() => void toggleEnabled(task)} />
-                      <span />
-                    </label>
-                  </header>
+                  <div className="webot-card-overview">
+                    <header>
+                      <h3 className="webot-card-title">{task.title}</h3>
+                      <label className="webot-switch" title={task.enabled ? '已启用，点击停用' : '已停用，点击启用'}>
+                        <input type="checkbox" checked={task.enabled} aria-label={`${task.enabled ? '停用' : '启用'}任务 ${task.title}`} onChange={() => void toggleEnabled(task)} />
+                        <span />
+                      </label>
+                    </header>
 
-                  <div className="webot-card-meta">
-                    <span>
-                      <Clock size={12} /> {task.trigger ? `消息正则：/${task.trigger.pattern}/${task.trigger.flags} · 冷却 ${task.trigger.cooldownSeconds} 秒` : describeSchedule(task.schedule)}
-                    </span>
-                    <span>{task.trigger ? task.enabled ? '等待新消息匹配' : '已停用' : `下次 ${describeNextRun(task.nextRunAt)}`}</span>
+                    <div className="webot-card-meta">
+                      <span>
+                        <Clock size={12} /> {task.trigger ? `消息正则：/${task.trigger.pattern}/${task.trigger.flags} · 冷却 ${task.trigger.cooldownSeconds} 秒` : describeSchedule(task.schedule)}
+                      </span>
+                      <span>{task.trigger ? task.enabled ? '等待新消息匹配' : '已停用' : `下次 ${describeNextRun(task.nextRunAt)}`}</span>
+                    </div>
+
+                    {task.references.length > 0 ? (
+                      <div className="ref-chips">
+                        {task.references.map((reference) => (
+                          <span className="ref-chip" key={reference.id}>
+                            @{reference.label}
+                            <span className="webot-chip-kind">{referenceKindLabel(reference.kind)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
                   </div>
-
-                  {task.references.length > 0 ? (
-                    <div className="ref-chips">
-                      {task.references.map((reference) => (
-                        <span className="ref-chip" key={reference.id}>
-                          @{reference.label}
-                          <span className="webot-chip-kind">{referenceKindLabel(reference.kind)}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {/* 上次失败只说一句话，**完整原因在运行记录里**：一句截断过的
-                      `上次失败：fetch failed` 用户既无从判断是网络还是配置，
-                      也看不到它是什么时候跑的、之前是否成功过。 */}
-                  {task.triggerError ? <div className="webot-card-error" role="alert">消息触发：{task.triggerError}</div> : null}
-                  {lastRun?.status === 'error' ? (
-                    <div className="webot-card-error">
-                      <span>上次失败：{lastRun.error}</span>
-                      <button type="button" className="ghost-btn" onClick={() => toggleLog(task.id)}>
-                        {logOpen ? '收起记录' : '查看运行记录'}
-                      </button>
-                    </div>
-                  ) : null}
-
-                  {logOpen ? (
-                    <div className="webot-runs" aria-label={`${task.title} 的运行记录`}>
-                      {taskRuns.length === 0 ? (
-                        <div className="webot-runs-empty">这个任务还没有运行过。</div>
-                      ) : (
-                        taskRuns.slice(0, 20).map((run) => (
-                          <div className="webot-run" key={run.id} data-status={run.status}>
-                            <div className="webot-run-head">
-                              <span className="webot-run-time">{formatStamp(run.startedAt)}</span>
-                              <span className="webot-run-status" data-status={run.status}>
-                                {runStatusLabel(run.status)}
-                              </span>
-                              <span className="webot-run-duration">{formatDuration(run.durationMs)}</span>
-                            </div>
-                            {run.error ? <p className="webot-run-error">{run.error}</p> : null}
-                            {run.status === 'error' ? (
-                              // 把「失败不写笔记」这条规则写在用户看得见的地方：
-                              // 否则失败之后去笔记板找不到东西，只会以为是坏了。
-                              <p className="webot-run-note">失败不会写入笔记板，原因就是上面这行。</p>
-                            ) : run.noteId ? (
-                              <p className="webot-run-note">
-                                已写入笔记：
-                                {notes.find((note) => note.id === run.noteId)?.title || '（已删除）'}
-                              </p>
-                            ) : null}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  ) : null}
-
-                  {/* 动作单独占一行：卡片宽度只有 340px 上下，把开关和三个按钮塞进
-                      标题那一行会把标题挤成每行一两个字。 */}
                   <div className="webot-card-actions">
                     <button type="button" className="ghost-btn" disabled={busyTaskId === task.id} onClick={() => void runTask(task)} title="立即运行一次">
                       <Play size={13} />
@@ -845,10 +801,10 @@ export default function WeBotModule({ section }: Props) {
                       onClick={() => toggleLog(task.id)}
                       aria-expanded={logOpen}
                       data-busy={running || undefined}
-                      title="运行记录"
+                      title="运行历史"
                       aria-label={`${logOpen ? '收起' : '查看'} ${task.title} 的运行记录`}
                     >
-                      <History size={13} />
+                      <History size={13} /> 运行历史
                       {taskRuns.length > 0 ? taskRuns.length : ''}
                       {logOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                     </button>
@@ -862,6 +818,28 @@ export default function WeBotModule({ section }: Props) {
                       <Trash2 size={13} />
                     </button>
                   </div>
+                  {task.triggerError ? <div className="webot-card-error" role="alert">消息触发：{task.triggerError}</div> : null}
+
+                  {logOpen || lastRun ? (
+                    <div className="webot-runs" aria-label={`${task.title} 的运行记录`}>
+                      {taskRuns.length === 0 ? (
+                        <div className="webot-runs-empty">这个任务还没有运行过。</div>
+                      ) : (
+                        (logOpen ? taskRuns : taskRuns.slice(0, 1)).map((run) => (
+                          <button type="button" className="webot-run" key={run.id} data-status={run.status} onClick={() => setSelectedRunId(run.id)}>
+                            <div className="webot-run-head">
+                              <span className="webot-run-time">{formatStamp(run.startedAt)}</span>
+                              <span className="webot-run-status" data-status={run.status}>
+                                {runStatusLabel(run.status)}
+                              </span>
+                              <span className="webot-run-duration">{formatDuration(run.durationMs)}</span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  ) : null}
+
                 </div>
               )
             })}

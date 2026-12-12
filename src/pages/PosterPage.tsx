@@ -549,17 +549,6 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
 
     return (
         <div className="v09-page poster-root" style={{ '--pp-accent': options.accent, '--pp-accent-ink': contrastTextOn(options.accent) } as CSSProperties}>
-            <div className="annual-head">
-                <div>
-                    <h2>
-                        <Images size={18} />
-                        分享海报工作室
-                    </h2>
-                    <p className="v09-sub">选内容 → 定样式 → 检查隐私 → 导出 PNG。预览与导出保持一致，自动打码默认开启。</p>
-                </div>
-
-            </div>
-
             {status ? (
                 <div
                     className={status.kind === 'ok' ? 'poster-ok' : status.kind === 'warn' ? 'poster-warn' : 'poster-error'}
@@ -570,10 +559,9 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
             ) : null}
 
             <nav className="poster-workflow" aria-label="海报制作步骤">
-                {POSTER_WORKFLOW_STEPS.map((step, index) => {
+                {POSTER_WORKFLOW_STEPS.map(step => {
                     const StepIcon = step.icon
                     const active = workflowStep === step.id
-                    const ready = step.id === 'content' ? items.length > 0 : step.id === 'privacy' ? options.redaction.enabled : true
                     return (
                         <button
                             key={step.id}
@@ -581,17 +569,14 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
                             className="poster-workflow-step"
                             data-step={step.id}
                             data-active={active}
-                            data-ready={ready}
                             aria-current={active ? 'step' : undefined}
                             onClick={() => setWorkflowStep(step.id)}
                         >
                             <span className="poster-flow-icon"><StepIcon size={17} strokeWidth={2} aria-hidden="true" /></span>
                             <span className="poster-flow-copy">
-                                <span className="poster-flow-kicker">第 {index + 1} 步</span>
                                 <strong>{step.label}</strong>
                                 <small>{step.id === 'content' ? stepSummary.content : step.id === 'style' ? stepSummary.style : stepSummary.privacy}</small>
                             </span>
-                            {ready && !active ? <span className="poster-flow-ready" aria-label="已准备"><ShieldCheck size={13} /></span> : null}
                         </button>
                     )
                 })}

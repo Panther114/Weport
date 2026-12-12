@@ -133,7 +133,7 @@
 
 :root[data-accent-strength='vivid'] {
   // 骨架容器：统一的淡色底 + 有色描边
-  :is(.panel, .v09-panel, .exp-side-card, .weclone-card, .stat-cards > *, .sns-post-item, .v09-card) {
+  :is(.panel, .v09-panel, .export-main, .export-side, .weclone-card, .stat-cards > *, .sns-post-item, .v09-card) {
     background-image: var(--accent-grad);
     border-color: var(--accent-line);
   }

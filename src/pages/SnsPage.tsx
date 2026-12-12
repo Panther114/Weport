@@ -962,7 +962,7 @@ export default function SnsPage({ accountId }: { accountId: string }) {
             </b>
             <span>好友</span>
           </div>
-          {overview?.myPosts !== null && (
+          {overview?.myPosts != null && (
             <div className="v09-stat">
               <b>
                 <CountUp value={overview?.myPosts ?? 0} />
@@ -988,7 +988,7 @@ export default function SnsPage({ accountId }: { accountId: string }) {
           </button>
           </div>
           <div className="sns-feed-actions" role="group" aria-label="动态操作">
-          <button type="button" className="chip" onClick={() => setExportOpen(true)}>
+          <button type="button" className="chip" aria-haspopup="dialog" onClick={() => setExportOpen(true)}>
             <Download size={13} />
             导出
           </button>

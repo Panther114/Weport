@@ -36,7 +36,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  padding: 10px var(--space-3);
+  padding: var(--ui-gap) var(--ui-inset);
   border-bottom: 1px solid var(--line);
 }
 
@@ -144,7 +144,7 @@
 
 .ng-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: var(--space-3);
   align-items: start;
 }
@@ -152,7 +152,7 @@
 .ng-group {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 12px 14px 6px;
+  padding: var(--ui-inset) var(--ui-inset) var(--space-1);
   min-width: 0;
 }
 
@@ -210,8 +210,8 @@
   // 再窄就会把标签折成两行、行高参差。
   grid-template-columns: minmax(108px, 128px) minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 7px 0;
+  gap: var(--ui-gap);
+  padding: var(--space-1) 0;
   min-width: 0;
 }
 
@@ -258,43 +258,8 @@
 // 控件
 // ---------------------------------------------------------------------------
 
-// 分段按钮：32px 高、内边距 14px —— 旧版 26px 高的分段在设置行里几乎点不中。
 .ng-seg {
-  display: inline-flex;
-  padding: 2px;
-  gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-}
-
-.ng-seg-item {
-  height: 28px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.12s ease, color 0.12s ease;
-
-  &:hover:not(:disabled):not([data-active='true']) {
-    color: var(--text);
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  &[data-active='true'] {
-    background: var(--accent);
-    color: #ffffff;
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
+  flex-wrap: wrap;
 }
 
 .ng-range {
@@ -806,8 +771,7 @@
 // 动效偏好：只去掉位移，选中态与颜色保留（它们承载信息，不是装饰）
 @media (prefers-reduced-motion: reduce) {
   .ng-preset-chip,
-  .ng-color-swatch,
-  .ng-seg-item {
+  .ng-color-swatch {
     transition: none;
   }
 

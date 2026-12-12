@@ -237,8 +237,38 @@ export function messageKeyOf(raw: EngineMessageLike, sessionId: string, index = 
   return `${sessionId}:${localId}:${ts}:${index}`
 }
 
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+function decodeXml(value: string): string {
+  return value.replace(/&(amp|lt|gt|quot|apos|#x[0-9a-f]+|#[0-9]+);/gi, (entity, name: string) => {
+    if (name[0] !== '#') return XML_ENTITIES[name.toLowerCase()] || entity
+    const hex = name[1]?.toLowerCase() === 'x'
+    const code = Number.parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10)
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : ''
+  })
+}
+
+function readableWechatText(value: string): string {
+  const trimmed = value.trim()
+  const payload = trimmed.startsWith('&lt;') ? decodeXml(trimmed) : trimmed
+  const xml = payload.replace(/^<\?xml[^>]*>\s*/i, '')
+  if (!/^<(?:msg|appmsg|sysmsg|voipmsg|img|videomsg|voicemsg|emoji)(?=[\s/>])/i.test(xml)) return trimmed
+  // Outermost metadata only. A nested refermsg can contain the original's
+  // title and would otherwise turn a missing reply into the quoted message.
+  const fields = xml.split(/<refermsg\b/i, 1)[0]
+  for (const tag of ['title', 'des', 'summary', 'replacemsg']) {
+    const content = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}\\s*>`, 'i').exec(fields)?.[1]?.trim()
+    if (!content) continue
+    const cdata = /^<!\[CDATA\[([\s\S]*)\]\]>$/.exec(content)
+    const text = cdata ? cdata[1].trim() : decodeXml(content.replace(/<[^>]+>/g, '')).trim()
+    if (text) return text
+  }
+  const media = /<(img|videomsg|voicemsg|emoji)\b/i.exec(xml)?.[1]?.toLowerCase()
+  const labels: Record<string, string> = { img: '[图片]', videomsg: '[视频]', voicemsg: '[语音]', emoji: '[表情]' }
+  return media ? labels[media] : '[微信消息]'
+}
+
 function quoteOf(raw: EngineMessageLike): ReaderMessage['quote'] {
-  const text = boolText(str(raw.quotedContent))
+  const text = readableWechatText(str(raw.quotedContent))
   const sender = boolText(str(raw.quotedSender))
   if (!text && !sender) return undefined
   return { sender: sender || '引用', text }
@@ -255,7 +285,7 @@ export function normalizeMessage(raw: EngineMessageLike, sessionId: string, inde
   const voiceTranscript = boolText(str(raw.voiceTranscript)) || undefined
   const text = kind === 'voice' && voiceTranscript
     ? voiceTranscript
-    : boolText(str(raw.parsedContent) || str(raw.content))
+    : readableWechatText(str(raw.parsedContent) || str(raw.content))
   const chatRecordList = Array.isArray(raw.chatRecordList) ? raw.chatRecordList : []
   // WCDB's int64 local_id must cross IPC as a decimal string when Number has
   // already rounded it. Keep the safe numeric field for paging/UI arithmetic,
@@ -302,7 +332,7 @@ export function normalizeMessage(raw: EngineMessageLike, sessionId: string, inde
     fileMd5: str(raw.fileMd5) || undefined,
     db: str(raw.db) || str(raw._db_path) || undefined,
     table: str(raw.table) || str(raw._table_name) || undefined,
-    linkTitle: str(raw.linkTitle) || undefined,
+    linkTitle: readableWechatText(str(raw.linkTitle)) || undefined,
     linkUrl: str(raw.linkUrl) || undefined,
     linkThumb: str(raw.linkThumb) || undefined,
     linkDesc: str(raw.appMsgDesc) || undefined,

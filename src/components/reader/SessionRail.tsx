@@ -139,15 +139,12 @@ export const SessionRail = memo(function SessionRail({
           placeholder="搜索会话名 / wxid"
           aria-label="搜索会话"
         />
-        <div className="reader-rail-filters" role="tablist" aria-label="会话类型">
+        <div className="ui-segmented reader-rail-filters" role="group" aria-label="会话类型">
           {KIND_FILTERS.map((option) => (
             <button
               type="button"
               key={option.id}
-              className="chip"
-              role="tab"
-              aria-selected={kind === option.id}
-              data-active={kind === option.id ? 'true' : undefined}
+              aria-pressed={kind === option.id}
               onClick={() => onKind(option.id)}
             >
               {option.label}

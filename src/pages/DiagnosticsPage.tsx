@@ -184,9 +184,9 @@ export default function DiagnosticsPage() {
         <div className="dx-head-main">
           <div className="v09-toolbar-title">
             <Stethoscope size={18} strokeWidth={1.8} aria-hidden="true" />
-            <h2 style={{ margin: 0, fontSize: 16 }}>诊断</h2>
+            <h2>连接与数据健康</h2>
             <span className="v09-sub">
-              连接与数据健康自检 · 全部在本地完成 · 报告与诊断包都不会自动上传
+              报告与诊断包保存在本机
             </span>
           </div>
           {report ? (
@@ -220,7 +220,7 @@ export default function DiagnosticsPage() {
           </button>
           <button
             type="button"
-            className="ghost-btn compact"
+            className="primary-btn"
             disabled={busy}
             onClick={() => void collect({ full })}
           >
@@ -229,13 +229,13 @@ export default function DiagnosticsPage() {
           </button>
           <button
             type="button"
-            className="primary-btn"
+            className="ghost-btn"
             disabled={exporting}
             onClick={() => void exportBundle()}
             title="生成详细本地 zip；可能包含个人路径、账号及日志，请审阅后分享"
           >
             {exporting ? <Loader2 size={14} className="spin" /> : <FileArchive size={14} />}
-            导出详细本地诊断包
+            导出诊断包
           </button>
         </div>
       </div>

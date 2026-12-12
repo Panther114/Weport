@@ -701,6 +701,7 @@ interface ElectronApi {
     deleteTask: (id: string) => Promise<boolean>
     runNow: (id: string) => Promise<{ success: boolean; error?: string }>
     listTranscripts: (taskId?: string) => Promise<Array<{ id: string; title: string; createdAt: number; updatedAt: number; invocation?: { kind: 'automation'; taskId: string; runId?: string } }>>
+    openTranscriptInAi: (id: string) => Promise<string>
     getTranscript: (id: string) => ReturnType<ElectronApi['ai']['getChat']>
     listRuns: (taskId?: string) => Promise<WeBotRun[]>
     listNotes: (options?: { taskId?: string; limit?: number }) => Promise<WeBotNote[]>

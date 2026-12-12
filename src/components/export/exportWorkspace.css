@@ -1,0 +1,262 @@
+.workspace > .export-page {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  animation: none;
+}
+
+.export-page .exp-sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  margin-bottom: var(--ui-inset);
+}
+
+.export-page .exp-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-inset);
+  min-height: 48px;
+  padding: var(--space-1) var(--ui-inset);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.export-page .exp-head > button { white-space: nowrap; }
+
+.exp-head-state {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap);
+  color: var(--text-dim);
+  font-size: var(--ui-caption);
+  white-space: nowrap;
+}
+
+.exp-head-state > svg,
+.export-page .exp-sec-head > svg {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.exp-summary-format {
+  padding-inline-start: var(--ui-gap);
+  border-inline-start: 1px solid var(--line-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exp-progress-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 64px auto;
+  align-items: center;
+  gap: var(--ui-gap);
+  height: var(--ui-control);
+  min-width: 0;
+}
+
+.exp-progress-session {
+  grid-row: 1;
+  grid-column: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-size: var(--ui-caption);
+}
+
+.exp-progress-count {
+  text-align: right;
+  color: var(--text-dim);
+  font-size: var(--ui-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-progress-bar .exp-progress-cancel {
+  min-height: var(--ui-control-compact);
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}
+
+.exp-progress-cancel[data-hidden='true'] { visibility: hidden; }
+
+.export-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--ui-inset);
+  align-items: start;
+}
+
+.export-main, .export-side {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.export-main > .check-row {
+  margin: 0;
+  padding: var(--ui-inset);
+  border-top: 1px solid var(--line);
+}
+
+.export-main > .hint { padding: 0 var(--ui-inset) var(--ui-inset); }
+
+.export-page .exp-section {
+  display: grid;
+  gap: var(--ui-gap);
+  padding: var(--ui-inset);
+}
+
+.export-page .exp-sec-head { margin: 0; }
+.export-page .exp-collapse { min-height: var(--ui-control-compact); padding: 0; }
+.export-page .exp-collapse:hover { color: var(--accent); }
+
+.export-output-fields {
+  display: grid;
+  gap: var(--ui-gap);
+}
+
+.export-output-fields .path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ui-gap);
+}
+
+.export-output-fields .path-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.export-layout-description code { display: block; }
+.export-path-preview code { overflow-wrap: anywhere; }
+
+.export-section-heading,
+.export-session-picker-head,
+.export-session-status,
+.export-session-picker-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap);
+}
+
+.export-session-picker-head {
+  padding: var(--ui-gap) var(--ui-inset);
+  border-bottom: 1px solid var(--line);
+}
+
+.export-session-picker-controls {
+  display: grid;
+  justify-items: start;
+  gap: var(--ui-gap);
+  padding: var(--ui-inset) var(--ui-inset) var(--ui-gap);
+}
+
+.export-session-picker-toolbar {
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.export-session-search {
+  display: flex;
+  align-items: center;
+  flex: 1 1 180px;
+  gap: var(--ui-gap);
+  min-height: var(--ui-control);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-faint);
+}
+
+.export-session-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.export-session-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--ui-caption);
+}
+
+.export-session-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.export-session-status {
+  width: 100%;
+  min-height: var(--ui-control-compact);
+  color: var(--text-faint);
+  font-size: var(--ui-caption);
+}
+
+.export-session-list {
+  height: min(calc(var(--export-visible-rows) * 47px + 1px), clamp(148px, calc(100dvh - 356px), 472px));
+  padding-inline: var(--ui-gap);
+  border-top: 1px solid var(--line);
+}
+
+.export-session-row:disabled { cursor: default; }
+.export-session-row:disabled:hover { background: transparent; }
+.export-session-row:focus-visible { outline-offset: -2px; }
+.export-session-row-wrap { border-bottom: 1px solid var(--line); }
+.export-session-count { font-variant-numeric: tabular-nums; }
+
+.export-date-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+  gap: var(--ui-gap);
+}
+
+.export-page .media-row { gap: var(--ui-gap); }
+.export-page .media-check {
+  min-height: var(--ui-control-compact);
+  padding-inline: var(--space-1);
+  font-size: var(--ui-caption);
+}
+.export-page .media-check input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+}
+.export-page .opt-panel { padding: var(--ui-inset); }
+.export-page .opt-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+
+.export-meta .row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ui-gap);
+  font-size: var(--ui-caption);
+  color: var(--text-dim);
+}
+.export-meta strong {
+  overflow-wrap: anywhere;
+  font-weight: 400;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.export-meta strong.muted { color: var(--text-faint); }
+.sns-export-result { white-space: pre-line; }
+
+@media (max-width: 760px) {
+  .export-layout { grid-template-columns: minmax(0, 1fr); }
+  .exp-progress-bar { grid-template-columns: minmax(0, 1fr) 52px auto; }
+  .exp-progress-bar .progress-track {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    align-self: end;
+    height: 3px;
+    min-height: 3px;
+  }
+}

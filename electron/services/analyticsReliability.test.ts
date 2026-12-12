@@ -9,7 +9,7 @@ vi.mock('./config', () => ({ ConfigService: class {
 vi.mock('./avatarCacheService', () => ({ avatarCacheService: {}, protocolUrlToPath: vi.fn() }))
 vi.mock('./chatService', () => ({ chatService: {} }))
 vi.mock('./wcdbService', () => ({ wcdbService: {
-  open: vi.fn(async () => true), getGroupStats: vi.fn(), openMessageCursor: vi.fn(),
+  open: vi.fn(async () => true), getGroupStats: vi.fn(), getAggregateStats: vi.fn(), openMessageCursor: vi.fn(),
   fetchMessageBatch: vi.fn(), closeMessageCursor: vi.fn(async () => ({ success: true })),
   listMessageDbs: vi.fn(), getSessionMessageCounts: vi.fn(),
 } }))
@@ -28,6 +28,8 @@ describe('analytics account isolation, cursor errors and bounded scans', () => {
     const analytics = analyticsService as any
     analytics.wordFrequencyCache = null
     analytics.selfSentDailyCache = null
+    analytics.dailyActivityCache = null
+    analytics.cursorAggregate = null
     analytics.getPrivateSessions = vi.fn(async () => ({ usernames: ['shared@chatroom'], revision: 'fixture' }))
     ;(groupAnalyticsService as any).groupStatsCache.clear()
     ;(groupAnalyticsService as any).groupStatsInFlight.clear()
@@ -41,6 +43,21 @@ describe('analytics account isolation, cursor errors and bounded scans', () => {
     expect(second.data?.hourlyDistribution[0]).toBe(99)
     expect(wcdbService.getGroupStats).toHaveBeenCalledTimes(2)
     expect(wcdbService.open).toHaveBeenLastCalledWith('/fixture/B', 'fixture-key')
+  })
+
+  it('shares one compact cursor scan between the daily calendar and sent trend', async () => {
+    vi.mocked(wcdbService.getAggregateStats).mockResolvedValue({ success: true, data: { total: 2 } })
+    vi.mocked(wcdbService.openMessageCursor).mockResolvedValue({ success: true, cursor: 1 })
+    vi.mocked(wcdbService.fetchMessageBatch).mockResolvedValue({ success: true, rows: [
+      { computed_is_send: 1, local_type: 1, create_time: 1700000000 },
+      { computed_is_send: 0, local_type: 3, create_time: 1700000001 },
+    ], hasMore: false })
+    const [calendar, trend] = await Promise.all([analyticsService.getDailyActivity(), analyticsService.getSelfSentDailyDistribution()])
+    expect(Object.values(calendar.data?.daily || {})).toEqual([2])
+    expect(Object.values(calendar.data?.sentDaily || {})).toEqual([1])
+    expect(trend.data).toMatchObject({ totalMessages: 1, firstMessageTime: 1700000000, lastMessageTime: 1700000000 })
+    expect(wcdbService.openMessageCursor).toHaveBeenCalledOnce()
+    expect(wcdbService.fetchMessageBatch).toHaveBeenCalledExactlyOnceWith(1, 'activity')
   })
 
   it('closes the cursor without fetching another page once the word-frequency cap is reached', async () => {
