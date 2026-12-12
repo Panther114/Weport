@@ -1,3 +1,4 @@
+import { pushToast } from '../components/ui/ToastStack'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -26,16 +27,6 @@ import { LIVE_TASK, liveTask } from '../utils/liveTask'
 import type { WeCloneListItem, WeCloneProgressInfo } from '../types/weclone'
 
 type WeCloneSection = 'hub' | 'manage' | 'create'
-
-type ToastKind = 'ok' | 'err' | 'info'
-interface PageToast {
-  id: number
-  kind: ToastKind
-  title: string
-  body?: string
-}
-
-let toastSeq = 1
 
 /**
  * 上次停留的分区 —— **模块级**，活得比这个页面久。
@@ -151,39 +142,6 @@ export default function WeClonePage() {
     },
     [api]
   )
-
-  // ---------------------------------------------------------------- 本地 toast
-  const [toasts, setToasts] = useState<PageToast[]>([])
-  const toastTimers = useRef<Map<number, number>>(new Map())
-
-  const dismissToast = useCallback((id: number) => {
-    const t = toastTimers.current.get(id)
-    if (t) {
-      window.clearTimeout(t)
-      toastTimers.current.delete(id)
-    }
-    setToasts((prev) => prev.filter((x) => x.id !== id))
-  }, [])
-
-  const pushToast = useCallback(
-    (kind: ToastKind, title: string, body?: string, ms = 5200) => {
-      const id = toastSeq++
-      setToasts((prev) => [...prev.slice(-4), { id, kind, title, body }])
-      toastTimers.current.set(
-        id,
-        window.setTimeout(() => dismissToast(id), ms)
-      )
-    },
-    [dismissToast]
-  )
-
-  useEffect(() => {
-    const timers = toastTimers.current
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t))
-      timers.clear()
-    }
-  }, [])
 
   // ---------------------------------------------------------------- 数据加载
   const refreshList = useCallback(async () => {
@@ -516,7 +474,6 @@ export default function WeClonePage() {
           </div>
         )}
 
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </div>
     )
   }
@@ -648,30 +605,7 @@ export default function WeClonePage() {
         </p>
       </div>
 
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
       {chatDrawer}
-    </div>
-  )
-}
-
-/* ---------------------------------------------------------------- 页内 toast 栈（复用全局样式） */
-function ToastStack({ toasts, onDismiss }: { toasts: PageToast[]; onDismiss: (id: number) => void }) {
-  return (
-    <div className="toast-stack" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className="toast" data-kind={t.kind}>
-          <span className="toast-icon">
-            {t.kind === 'ok' ? <CheckCircle2 size={16} /> : t.kind === 'err' ? <XCircle size={16} /> : <Info size={16} />}
-          </span>
-          <div>
-            <h4>{t.title}</h4>
-            {t.body ? <p>{t.body}</p> : null}
-          </div>
-          <button className="toast-close" type="button" aria-label="关闭" onClick={() => onDismiss(t.id)}>
-            ×
-          </button>
-        </div>
-      ))}
     </div>
   )
 }

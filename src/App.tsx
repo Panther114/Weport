@@ -1,3 +1,4 @@
+import ToastStack, { pushToast } from './components/ui/ToastStack'
 import NotificationCaptureSetting from './components/settings/NotificationCaptureSetting'
 import { exportDateRange } from './utils/exportDateRange'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -192,8 +193,6 @@ type WriteLayout = 'A' | 'B' | 'C'
 type NotificationPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'top-center'
 type FilterMode = 'all' | 'whitelist' | 'blacklist' | 'mentions'
 type SessionType = 'all' | 'private' | 'group' | 'official' | 'other'
-type ToastKind = 'ok' | 'err' | 'info'
-type Toast = { id: number; kind: ToastKind; title: string; body?: string; leaving?: boolean }
 
 type Account = {
   wxid: string
@@ -236,7 +235,6 @@ type AntiRevokeSession = {
 type AntiRevokeStatus = 'installed' | 'uninstalled' | 'unknown'
 
 const DEFAULT_DB_HINT = String.raw`C:\Users\<you>\Documents\xwechat_files`
-let toastSeq = 1
 
 const FORMATS: Array<{ value: Format; label: string; desc: string }> = [
   { value: 'txt', label: 'TXT', desc: '纯文本' },
@@ -514,8 +512,6 @@ export default function App() {
   // 自定义强调色的输入框草稿：允许用户先打出半截十六进制。
   const [customAccentDraft, setCustomAccentDraft] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const toastTimers = useRef<Map<number, number>>(new Map())
   const [antiRevokeSessions, setAntiRevokeSessions] = useState<AntiRevokeSession[]>([])
   const [antiRevokeInstalled, setAntiRevokeInstalled] = useState<Record<string, AntiRevokeStatus>>({})
   const [antiRevokeStatusError, setAntiRevokeStatusError] = useState('')
@@ -670,29 +666,6 @@ export default function App() {
     setDurationInput(String(Math.round(notificationDuration / 1000)))
   }, [notificationDuration])
 
-
-  const dismissToast = useCallback((id: number) => {
-    const t = toastTimers.current.get(id)
-    if (t) {
-      window.clearTimeout(t)
-      toastTimers.current.delete(id)
-    }
-    // 先播放退场动画，再移除 DOM
-    setToasts((prev) => prev.map((x) => (x.id === id ? { ...x, leaving: true } : x)))
-    const removeTimer = window.setTimeout(() => {
-      setToasts((prev) => prev.filter((x) => x.id !== id))
-    }, 230)
-    toastTimers.current.set(id, removeTimer)
-  }, [])
-
-  const pushToast = useCallback((kind: ToastKind, title: string, body?: string, ms = 5200) => {
-    const id = toastSeq++
-    setToasts((prev) => [...prev.slice(-4), { id, kind, title, body }])
-    const t = window.setTimeout(() => {
-      dismissToast(id)
-    }, ms)
-    toastTimers.current.set(id, t)
-  }, [dismissToast])
 
   useEffect(() => {
     let active = true
@@ -971,7 +944,9 @@ export default function App() {
     }
   }, [api, dbPath, saveAccountKey, selectedWxid, loadAccountKey])
 
-  const refreshAccounts = useCallback(async (path: string) => {
+  const selectedWxidRef = useRef(selectedWxid)
+  selectedWxidRef.current = selectedWxid
+  const refreshAccounts = useCallback(async (path: string, preferred = selectedWxidRef.current, silent = false) => {
     if (!path.trim()) {
       setAccounts([])
       setSelectedWxid('')
@@ -983,10 +958,10 @@ export default function App() {
       if (list?.length) {
         // 自动切换选中账号时必须同步加载该账号的密钥状态，否则 decryptKey /
         // imageKeysOk 仍停留在旧账号上（导出拦截、密钥展示全部错位）。
-        const chosen = list.some((a) => a.wxid === selectedWxid) ? selectedWxid : list[0].wxid
+        const chosen = list.some((a) => a.wxid === preferred) ? preferred : list[0].wxid
         setSelectedWxid(chosen)
-        if (chosen !== selectedWxid) void loadAccountKey(chosen)
-        pushToast('ok', `找到 ${list.length} 个账号`, path.trim(), 3200)
+        if (chosen !== selectedWxidRef.current || silent) await loadAccountKey(chosen)
+        if (!silent) pushToast('ok', `找到 ${list.length} 个账号`, path.trim(), 3200)
       } else {
         setSelectedWxid('')
         pushToast('info', '未找到账号目录', '请确认选择的是 xwechat_files 根目录')
@@ -996,7 +971,7 @@ export default function App() {
       setSelectedWxid('')
       pushToast('err', '扫描账号失败', String(e))
     }
-  }, [api, pushToast, selectedWxid, loadAccountKey])
+  }, [api, loadAccountKey])
 
   const detectDb = useCallback(async () => {
     setBusy(true)
@@ -1184,8 +1159,7 @@ export default function App() {
           if (Array.isArray(list)) setNotifyFilterList(list.map((x) => String(x || '').trim()).filter(Boolean))
         } catch { /* 保持默认 */ }
         if (db) {
-          await refreshAccounts(String(db))
-          await loadAccountKey(String(wxid || ''))
+          await refreshAccounts(String(db), String(wxid || ''), true)
         } else {
           await detectDb()
         }
@@ -1209,7 +1183,9 @@ export default function App() {
       }),
       api.app.onUpdateAvailable((info) => {
         setUpdateInfo({ ...info, version: info.version, body: info.releaseNotes || undefined })
-        pushToast('info', `发现新版本 v${info.version}`, '可在顶部横幅更新')
+        if (!info.forced) pushToast('info', `发现新版本 v${info.version}`, '也可稍后在设置中安装。', 8000, {
+          key: 'update', action: { label: '查看更新', run: () => void openChangelog() },
+        })
       }),
     ]
 
@@ -1221,7 +1197,6 @@ export default function App() {
 
     return () => {
       unsubs.forEach((u) => u())
-      toastTimers.current.forEach((t) => window.clearTimeout(t))
     }
   }, [api, detectDb, refreshAccounts, refreshExportLog, loadAccountKey, pushToast])
 
@@ -2468,7 +2443,7 @@ export default function App() {
         </div>
       </header>
 
-      {updateInfo && (
+      {updateInfo?.forced && (
         <div className="update-banner">
           <div className="update-banner-body">
             <h2>{updateInfo.forced ? '需要兼容性更新' : `发现新版本 v${updateInfo.version}`}</h2>
@@ -4488,22 +4463,7 @@ export default function App() {
         )}
       </div>
 
-      <div className="toast-stack" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast${t.leaving ? ' leaving' : ''}`} data-kind={t.kind}>
-            <span className="toast-icon">
-              {t.kind === 'ok' ? <CheckCircle2 size={16} /> : t.kind === 'err' ? <XCircle size={16} /> : <Info size={16} />}
-            </span>
-            <div>
-              <h4>{t.title}</h4>
-              {t.body ? <p>{t.body}</p> : null}
-            </div>
-            <button className="toast-close" type="button" aria-label="关闭" onClick={() => dismissToast(t.id)}>
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
+      <ToastStack />
 
       {clearOpen && (
         <div className="modal-backdrop" onClick={() => !busy && setClearOpen(false)}>

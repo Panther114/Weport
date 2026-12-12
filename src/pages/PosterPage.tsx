@@ -1,3 +1,4 @@
+import { pushToast } from '../components/ui/ToastStack'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
     ArrowLeft,
@@ -127,7 +128,9 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
     const [manualSender, setManualSender] = useState('')
     const [snsUsername, setSnsUsername] = useState('')
     const [snsKeyword, setSnsKeyword] = useState('')
-    const [status, setStatus] = useState<{ kind: 'ok' | 'error' | 'warn'; text: string } | null>(null)
+    const setStatus = useCallback((status: { kind: 'ok' | 'error' | 'warn'; text: string } | null) => {
+        if (status) pushToast(status.kind === 'error' ? 'err' : status.kind === 'warn' ? 'info' : 'ok', status.text, undefined, undefined, { key: 'poster' })
+    }, [])
     const [maskedCount, setMaskedCount] = useState(0)
     const [redactionConfirmSeen, setRedactionConfirmSeen] = useState(false)
     const [imageBusyKey, setImageBusyKey] = useState<string | null>(null)
@@ -549,15 +552,6 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: ReaderPo
 
     return (
         <div className="v09-page poster-root" style={{ '--pp-accent': options.accent, '--pp-accent-ink': contrastTextOn(options.accent) } as CSSProperties}>
-            {status ? (
-                <div
-                    className={status.kind === 'ok' ? 'poster-ok' : status.kind === 'warn' ? 'poster-warn' : 'poster-error'}
-                    role={status.kind === 'error' ? 'alert' : 'status'}
-                >
-                    {status.text}
-                </div>
-            ) : null}
-
             <nav className="poster-workflow" aria-label="海报制作步骤">
                 {POSTER_WORKFLOW_STEPS.map(step => {
                     const StepIcon = step.icon

@@ -1,3 +1,5 @@
+import { groupTurns } from './turns'
+import { pushToast } from '../ui/ToastStack'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import ReferencePicker, { type ReferenceCandidate, type ReferencePickerHandle } from '../reference/ReferencePicker'
@@ -75,29 +77,25 @@ import { type AiAction, type ProviderCatalogEntry, type ProviderModelMetadata, t
 type AiNote = { path: string; bytes: number; mtime: number; scope: 'memory' | 'notes' }
 
 type LiveTool = { id: string; name: string; friendly: string; args?: Record<string, unknown>; ok?: boolean; summary?: string; result?: string; running: boolean; imageCount?: number }
-type LiveState = { reasoning: string; text: string; tools: LiveTool[]; firstTokenAt?: number; lastTokenAt?: number }
+type LiveState = { reasoning: string; text: string; tools: LiveTool[] }
 
 /**
  * 每个模型步骤一个全新的 live 气泡：服务端在**每个** assistant 步骤（含工具
  * 轮次）完成后都会发 `assistant_message`，面板收到后把这一轮归档进 transcript
  * 并重置 live。于是：
  * - 工具卡只在当前步骤的气泡里出现，不再整轮堆在一个气泡顶部；
- * - `firstTokenAt`/`lastTokenAt` 每步重来 —— 实时 TPS 的分母是「这一步的解码」，
  *   不再把工具执行耗时和下一步的 TTFT 摊进去。
  */
 function emptyLive(): LiveState {
-  return { reasoning: '', text: '', tools: [], firstTokenAt: undefined, lastTokenAt: undefined }
+  return { reasoning: '', text: '', tools: [] }
 }
 
 function applyDelta(prev: LiveState | null, kind: 'text' | 'reasoning', delta: string): LiveState {
   const base = prev || emptyLive()
-  const now = Date.now()
   return {
     reasoning: kind === 'reasoning' ? base.reasoning + delta : base.reasoning,
     text: kind === 'text' ? base.text + delta : base.text,
     tools: base.tools,
-    firstTokenAt: base.firstTokenAt ?? now,
-    lastTokenAt: now,
   }
 }
 
@@ -114,34 +112,6 @@ function applyDelta(prev: LiveState | null, kind: 'text' | 'reasoning', delta: s
 function formatTokensPerSecond(tps: number): string {
   const clamped = Math.max(0, tps)
   return clamped >= 10 ? String(Math.round(clamped)) : String(Math.round(clamped * 10) / 10)
-}
-
-/**
- * 流式阶段的 token 估算（无 usage 时才用）。按 DeepSeek 官方换算：
- * 1 个中文字符 ≈ 0.6 token，1 个英文字符 ≈ 0.3 token。
- *
- * 旧实现用压缩预算那个 `chars / 2.5`（0.4 tok/char）—— 那是「宁可早压缩」的
- * 保守系数，不是估算器：对中文为主的思考流它把读数**系统性压低约 1/3**，
- * 正是「TPS 看着偏低」的来源之一。
- */
-function estimateTokens(text: string): number {
-  let cjk = 0
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i)
-    if (
-      (code >= 0x3400 && code <= 0x9fff) || // CJK 扩展 A + 区间
-      (code >= 0xf900 && code <= 0xfaff) || // 兼容表意
-      (code >= 0x3000 && code <= 0x303f) || // CJK 标点
-      (code >= 0xff00 && code <= 0xffef) // 全角形式
-    ) cjk += 1
-  }
-  return cjk * 0.6 + (text.length - cjk) * 0.3
-}
-
-/** 一轮结束后的读数：`52.3 tok/s`；没有计时数据（旧记录）时返回 null。 */
-function messageTps(timing: AiMessage['timing']): number | null {
-  if (!timing || timing.decodeMs <= 0 || timing.outputTokens <= 0) return null
-  return timing.outputTokens / (timing.decodeMs / 1000)
 }
 
 const TOOL_ICON: Record<string, React.ComponentType<{ size?: number | string; strokeWidth?: number | string }>> = {
@@ -365,7 +335,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   const [noteDeleteTarget, setNoteDeleteTarget] = useState<AiNote | null>(null)
   const [compacting, setCompacting] = useState(false)
   /** 轻量提示（压缩结果这类不需要打断操作的信息） */
-  const [notice, setNotice] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
@@ -382,8 +351,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   const stickToBottom = useRef(true)
   /** 用户主动上滚后暂停自动跟随；`ai-thread` 右下角给一个「回到底部」的入口 */
   const [followPaused, setFollowPaused] = useState(false)
-  /** 流式读数的重算触发器（每 400ms +1） */
-  const [nowTick, setNowTick] = useState(0)
   const actionsRef = useRef<HTMLDivElement | null>(null)
   // 用于异步回调里的会话一致性判断（openChat 的 getChat 可能晚于后续切换返回）
   const activeIdRef = useRef<string | null>(null)
@@ -577,8 +544,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
           updateLive((prev) => ({
             reasoning: prev?.reasoning || '',
             text: prev?.text || '',
-            firstTokenAt: prev?.firstTokenAt,
-            lastTokenAt: prev?.lastTokenAt,
             tools: [
               ...(prev?.tools || []).filter((t) => t.id !== e.callId),
               { id: e.callId, name: e.name, friendly: e.friendly, args: e.args, running: true },
@@ -589,8 +554,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
           updateLive((prev) => ({
             reasoning: prev?.reasoning || '',
             text: prev?.text || '',
-            firstTokenAt: prev?.firstTokenAt,
-            lastTokenAt: prev?.lastTokenAt,
             tools: (prev?.tools || []).map((t) =>
               t.id === e.callId
                 ? { ...t, ok: e.ok, summary: e.summary, running: false, result: e.detail ?? t.result, imageCount: e.imageCount }
@@ -601,7 +564,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
           break
         case 'assistant_message': {
           // 每个步骤（含工具轮次）归档进 transcript，live 开一个全新的气泡 ——
-          // 工具卡不再跨步骤累积，TPS 时间窗也回到本步（见 emptyLive 注释）。
           updateLive(emptyLive)
           if (!selected) break
           const msg = e as unknown as { message: AiMessage; timing?: AiMessage['timing'] }
@@ -709,26 +671,8 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     if (el) el.scrollTop = el.scrollHeight
   }, [])
 
-  // 流式期间每 400ms 让读数重新计算一次。没有这个 tick，速度只在收到新 delta
-  // 时刷新 —— 模型卡住不动时读数会定格在旧值上，看起来像还在飞速输出。
-  useEffect(() => {
-    if (!live) return
-    const timer = window.setInterval(() => setNowTick((v) => v + 1), 400)
-    return () => window.clearInterval(timer)
-  }, [live])
-
-  // 实时 TPS：与 messageTps 同口径，只是 token 数用 CJK 感知的估算（流式阶段
-  // 拿不到 usage）。解码时间同样从首个 token 起算，且因为每个步骤都重置 live，
-  // 分母**不含**工具执行与下一步 TTFT —— 以前整轮一个气泡时这些全被摊进来。
-  const liveTps = useMemo(() => {
-    if (!live?.firstTokenAt) return null
-    const tokens = estimateTokens((live.text || '') + (live.reasoning || ''))
-    if (tokens === 0) return null
-    // 用「最后一个 delta 的时间」而不是 Date.now()：模型停住时读数应当跟着停住，
-    // 而不是被一个不断变大的分母慢慢稀释成越来越小的数字。
-    const decodeMs = Math.max(1, (live.lastTokenAt || live.firstTokenAt) - live.firstTokenAt)
-    return tokens / (decodeMs / 1000)
-  }, [live, nowTick])
+  const streaming = running || !!live
+  const turns = useMemo(() => groupTurns(messages, streaming), [messages, streaming])
 
   useEffect(() => {
     if (running) inputRef.current?.focus()
@@ -1057,8 +1001,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   }
 
   function pushLocalNotice(text: string) {
-    setNotice(text)
-    window.setTimeout(() => setNotice((current) => (current === text ? '' : current)), 4000)
+    pushToast('info', text)
   }
 
   return (
@@ -1251,12 +1194,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         </div>
         {codingError && <div className="ai-coding-error" role="alert">{codingError}</div>}
 
-        {notice && (
-          <div className="ai-notice" role="status">
-            {notice}
-          </div>
-        )}
-
         {setup && !setup.hasApiKey && (
           <div className="ai-warn-banner warn">
             当前服务尚未配置 API key — 打开左下角「设置」完成提供商配置后才能使用。
@@ -1287,20 +1224,26 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             </div>
           )}
 
-          {messages.map((m) =>
-            m.role === 'tool' ? null : m.role === 'user' ? (
-              <div key={m.id} className="ai-msg user">
-                <div className="ai-msg-bubble">{m.content}</div>
-              </div>
-            ) : (
-              <div key={m.id} className="ai-msg assistant">
-                {m.toolCalls && m.toolCalls.length > 0 ? (
-                  /* 工具轮次：模型先说的计划文字 + 思考片段与工具调用交错展示 */
-                  <>
-                    {m.content ? <AiMarkdown text={m.content} /> : null}
+          {turns.map(({ prompt, steps, stats }) => {
+            const final = steps[steps.length - 1]
+            const activity = final?.toolCalls?.length ? steps : steps.slice(0, -1)
+            const answer = final?.toolCalls?.length ? undefined : final
+            const calls = activity.flatMap(m => m.toolCalls || [])
+            const failures = calls.filter(c => c.ok === false).length
+            return <div className="ai-turn" key={prompt?.id || final?.id}>
+              {prompt && <div className="ai-msg user"><div className="ai-msg-bubble">{prompt.content}</div></div>}
+              {!!steps.length && <div className="ai-msg assistant">
+                {!!activity.length && <details className="ai-turn-activity">
+                  <summary>处理过程 · {calls.length} 次工具调用{failures ? ' · ' + failures + ' 次失败' : ''}
+                    {calls.some(c => c.history) ? ' · 查看聊天记录' : ''}
+                  </summary>
+                  {activity.map(m => {
+                    const chunks = splitReasoning(m.reasoning || '', m.toolCalls?.length || 0)
+                    return <div key={m.id}>
+                      {m.content && <AiMarkdown text={m.content} />}
+                      {!m.toolCalls?.length && m.reasoning && <pre>{m.reasoning}</pre>}
                     <div className="ai-step-stack">
-                      {m.toolCalls.map((c, i) => {
-                        const chunks = splitReasoning(m.reasoning || '', m.toolCalls?.length || 0)
+                      {m.toolCalls?.map((c, i) => {
                         const chunk = chunks[i]
                         return (
                           <div key={c.id} className="ai-step">
@@ -1318,34 +1261,22 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                         )
                       })}
                     </div>
-                  </>
-                ) : (
-                  <>
-                    {m.reasoning && (
-                      <details className="ai-reasoning">
-                        <summary>
-                          <Brain size={12} />
-                          思考过程
-                        </summary>
-                        <pre>{m.reasoning}</pre>
-                      </details>
-                    )}
-                    {m.content ? <AiMarkdown text={m.content} /> : null}
-                  </>
-                )}
-                {/* 本轮解码速度。只在有计时数据时出现（旧记录没有），不占位。 */}
-                {(() => {
-                  const tps = messageTps(m.timing)
-                  if (tps === null) return null
-                  return (
-                    <div className="ai-msg-stats" title={`首 token ${(m.timing!.ttftMs / 1000).toFixed(1)}s · 解码 ${(m.timing!.decodeMs / 1000).toFixed(1)}s · ${m.timing!.outputTokens} tokens`}>
-                      <span className="ai-msg-tps">{formatTokensPerSecond(tps)} tok/s</span>
                     </div>
-                  )
-                })()}
-              </div>
-            ),
-          )}
+                  })}
+                </details>}
+                {answer?.reasoning && <details className="ai-reasoning">
+                  <summary><Brain size={12} />思考过程</summary>
+                  <pre>{answer.reasoning}</pre>
+                </details>}
+                {answer?.content && <AiMarkdown text={answer.content} />}
+                {stats && <div className="ai-msg-stats" title={`解码 ${(stats.decodeMs / 1000).toFixed(1)} 秒，速度不含工具等待时间`}>
+                  <span>{stats.tokens.toLocaleString()} tokens</span>
+                  <span className="ai-msg-tps">{formatTokensPerSecond(stats.tokens * 1000 / stats.decodeMs)} tok/s</span>
+                  {stats.elapsedMs > 0 && <span>共 {(stats.elapsedMs / 1000).toFixed(1)} 秒</span>}
+                </div>}
+              </div>}
+            </div>
+          })}
 
           {live && (
             <div className="ai-msg assistant live">
@@ -1385,14 +1316,6 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                       call={{ id: t.id, name: t.name, args: t.args || {}, friendly: t.friendly, ok: t.ok, result: t.result, imageCount: t.imageCount }}                      live={t.running}
                     />
                   ))}
-                </div>
-              )}
-              {/* 流式期间的实时读数：与 DSH 同一口径（首 token 之后的解码速度）。
-                  token 数用 CJK 感知估算；每个步骤 live 都会重置，所以分母只含
-                  本步解码，不含工具执行与下一次 TTFT。 */}
-              {liveTps !== null && (
-                <div className="ai-msg-stats live">
-                  <span className="ai-msg-tps">{formatTokensPerSecond(liveTps)} tok/s</span>
                 </div>
               )}
             </div>

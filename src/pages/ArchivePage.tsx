@@ -1,3 +1,4 @@
+import { pushToast } from '../components/ui/ToastStack'
 import { exportDateRange } from '../utils/exportDateRange'
 import '../components/v13Controls.css'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -42,7 +43,7 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
   const [hasMore, setHasMore] = useState(false)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const setNotice = (text: string) => pushToast('ok', text)
   const [busy, setBusy] = useState(false)
   const [media, setMedia] = useState<Record<string, string>>({})
   const [everyMinutes, setEveryMinutes] = useState(1440)
@@ -106,7 +107,6 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
   return <div className="archive-page v13-controls">
 
     {error ? <p role="alert" className="archive-error">{error}</p> : null}
-    {notice ? <p role="status">{notice}</p> : null}
     {task.status === 'running' ? <section className="panel"><p role="status">{task.message} · {Math.round(task.progress)}%</p><progress max={100} value={task.progress} /><button className="secondary-btn" onClick={() => void action(async () => { unwrap(await api().cancel()) })}>取消归档</button></section> : null}
     <section className="panel archive-library"><div className="archive-section-heading"><h2>已保存归档</h2><button className="secondary-btn" disabled={busy} onClick={() => void action(async () => { const folder = unwrap(await api().chooseDirectory()); if (folder) { const imported = unwrap(await api().import(folder)); await openArchive(imported.entry.archiveId) } })}>打开已有归档目录</button></div>
       {!entries.length && <p className="ui-help">还没有保存的归档。可以在这里打开已有目录，离线阅读聊天记录。</p>}
@@ -172,7 +172,7 @@ export default function ArchivePage({ accountId }: { accountId: string }) {
       <button className="primary-btn" disabled={busy || task.status === 'running' || !accountId || !selected.length || !destination} onClick={() => void action(async () => {
         const preflight = unwrap(await api().preflight(request()))
         if (!preflight.ok) throw Error(preflight.errors.join('；'))
-        setNotice(preflight.warnings.join('；'))
+        if (preflight.warnings.length) pushToast('info', preflight.warnings.join('；'))
         const entry = unwrap(await api().create(request())); await openArchive(entry.archiveId)
       })}>检查并创建归档</button>
       <span className="archive-field-note">已选 {selected.length} 个会话</span>

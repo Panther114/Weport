@@ -1,3 +1,4 @@
+import { pushToast } from '../components/ui/ToastStack'
 import { readTimelinePage, type TimelineCursor } from '../utils/snsPagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -90,7 +91,9 @@ export default function SnsPage({ accountId }: { accountId: string }) {
   const [antiDelete, setAntiDelete] = useState<'unknown' | 'installed' | 'uninstalled'>('unknown')
   const [protection, setProtection] = useState<Awaited<ReturnType<Window['electronAPI']['sns']['getProtectionState']>>['state']>(null)
   const [antiDeleteBusy, setAntiDeleteBusy] = useState(false)
-  const [antiDeleteFeedback, setAntiDeleteFeedback] = useState<{ error: boolean; message: string } | null>(null)
+  const setAntiDeleteFeedback = useCallback((value: { error: boolean; message: string } | null) => {
+    if (value) pushToast(value.error ? 'err' : 'info', value.message, undefined, undefined, { key: 'sns-protection' })
+  }, [])
   const antiDeleteOperationRef = useRef(false)
   const [migration, setMigration] = useState<CacheMigrationStatus | null>(null)
   const [migrationProgress, setMigrationProgress] = useState<{ current: number; total: number; status: string } | null>(null)
@@ -949,13 +952,6 @@ export default function SnsPage({ accountId }: { accountId: string }) {
           </div>
         </div>
       </div>
-
-      {antiDeleteFeedback && (
-        <div className={`sns-anti-delete-feedback${antiDeleteFeedback.error ? ' is-error' : ''}`}
-          role={antiDeleteFeedback.error ? 'alert' : 'status'}>
-          {antiDeleteFeedback.message}
-        </div>
-      )}
 
       <div className="sns-main">
         {/* 筛选侧栏：搜索 / 日期 / 发布者 三段，每段一条小标题。之前三段连着排，

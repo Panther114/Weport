@@ -1,3 +1,4 @@
+import { pushToast } from '../components/ui/ToastStack'
 import WeBotHistory from '../components/weportAi/WeBotHistory'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -93,7 +94,9 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [message, setMessage] = useState('')
+  const setMessage = (message: string) => {
+    if (message) pushToast('err', message, undefined, 8000, { key: 'webot' })
+  }
   // 编辑器默认收起：任务列表才是这一页的内容，表单只在要建/改任务时出现。
   const [editorOpen, setEditorOpen] = useState(false)
 
@@ -451,15 +454,6 @@ export default function WeBotModule({ section, onOpenInAi }: Props) {
       </div>
 
       {selectedRun ? <WeBotHistory key={selectedRun.id} run={selectedRun} onClose={() => setSelectedRunId(undefined)} onOpenInAi={onOpenInAi} /> : null}
-      {message ? (
-        <div className="webot-message" role="status">
-          {message}
-          <button type="button" onClick={() => setMessage('')} aria-label="关闭提示">
-            <X size={13} />
-          </button>
-        </div>
-      ) : null}
-
       {section === 'tasks' ? (
         <div className="webot-body">
           {editorOpen ? (

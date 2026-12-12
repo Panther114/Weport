@@ -2097,9 +2097,13 @@ button:disabled {
   flex-direction: column;
   gap: 8px;
   z-index: var(--z-toast, 1400);
-  max-width: 340px;
+  max-width: min(360px, calc(100vw - 32px));
   pointer-events: none;
 }
+
+.toast-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; max-height: 18vh; overflow: auto; }
+.toast-copy .chip { margin-top: 6px; }
+.toast-stack .toast-close { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px; flex: none; }
 
 .toast {
   display: flex;
@@ -2920,9 +2924,11 @@ button:disabled {
   letter-spacing: 0.01em;
 }
 
-.ai-msg-stats.live .ai-msg-tps {
-  color: var(--accent-3);
-}
+.ai-turn { display: contents; }
+.ai-turn-activity { min-width: 0; color: var(--text-dim); }
+.ai-turn-activity > summary { width: fit-content; font-size: 12px; cursor: pointer; padding: 5px 0; }
+.ai-turn-activity > summary:hover { color: var(--accent); }
+.ai-turn-activity[open] { border-left: 2px solid var(--accent-soft); padding-left: 10px; }
 
 /* 「回到最新」：用户上滚后浮在输入框上方，明确告诉用户跟随已暂停 */
 .ai-follow-resume {
