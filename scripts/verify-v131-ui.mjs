@@ -116,6 +116,7 @@ try {
     })
   })
   await tab('聊天阅读'); await page.locator('.reader-session').first().click()
+  await page.locator('.reader-row[data-kind="text"] .reader-time').first().click()
   await page.getByRole('button', { name: '查看引用此消息的消息', exact: true }).first().click({ force: true })
   const references = page.getByRole('dialog', { name: '引用此消息的消息' })
   await references.getByText('Exact reverse quote fixture', { exact: true }).waitFor()

@@ -109,6 +109,9 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   const [jumpPopoverDate, setJumpPopoverDate] = useState<Date>(new Date())
   const [jumpDateCounts, setJumpDateCounts] = useState<Record<string, number>>({})
   const [jumpDateCountsLoading, setJumpDateCountsLoading] = useState(false)
+  const [calendarFailed, setCalendarFailed] = useState(false)
+  const calendarRevision = useRef(0)
+  useEffect(() => () => { calendarRevision.current++ }, [accountId])
   const postsRef = useRef(posts)
   postsRef.current = posts
   const feedRef = useRef<HTMLDivElement | null>(null)
@@ -516,9 +519,12 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
 
   // ------------------------------------------------------------------ 时间跳转
   const loadJumpDateCounts = useCallback(async (monthDate: Date) => {
+    const revision = ++calendarRevision.current
+    setCalendarFailed(false)
     const monthKey = `${monthDate.getFullYear()}-${monthDate.getMonth() + 1}`
     const cached = jumpDateCountsCacheRef.current.get(monthKey)
     if (cached) {
+      setJumpDateCountsLoading(false)
       setJumpDateCounts(cached)
       return
     }
@@ -531,14 +537,20 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       const endTs = Math.floor(new Date(year, month + 1, 1).getTime() / 1000) - 1
       const counts: Record<string, number> = {}
       let offset = 0
-      for (let i = 0; i < 50; i += 1) {
+      const seen = new Set<string>()
+      for (;;) {
         const res = await window.electronAPI.sns.getTimeline(200, offset, undefined, '', startTs, endTs)
-        if (!res.success || !res.timeline || res.timeline.length === 0) break
+        if (revision !== calendarRevision.current) return
+        if (!res.success || !res.timeline) throw Error('日历加载失败')
+        const before = seen.size
         for (const p of res.timeline) {
+          if (seen.has(p.id)) continue
+          seen.add(p.id)
           const key = toDayKey(p.createTime)
           counts[key] = (counts[key] || 0) + 1
         }
         if (res.timeline.length < 200) break
+        if (before === seen.size) throw Error('日历分页未前进')
         offset += res.timeline.length
       }
       jumpDateCountsCacheRef.current.set(monthKey, counts)
@@ -547,8 +559,10 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
         if (oldestKey) jumpDateCountsCacheRef.current.delete(oldestKey)
       }
       setJumpDateCounts(counts)
+    } catch {
+      if (revision === calendarRevision.current) setCalendarFailed(true)
     } finally {
-      setJumpDateCountsLoading(false)
+      if (revision === calendarRevision.current) setJumpDateCountsLoading(false)
     }
   }, [])
 
@@ -561,7 +575,8 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
 
   const jumpToDate = useCallback((day: Date) => {
     const start = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() / 1000)
-    setDateJump({ start, end: start + 86399 })
+    const end = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() / 1000) - 1
+    setDateJump({ start, end })
     setShowJumpPopover(false)
   }, [])
 
@@ -671,6 +686,9 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
 
   const handleRefresh = async () => {
     if (refreshSpin) return
+    calendarRevision.current++
+    jumpDateCountsCacheRef.current.clear()
+    if (showJumpPopover) void loadJumpDateCounts(jumpPopoverDate)
     setRefreshSpin(true)
     try {
       await Promise.all([loadTimeline(true), loadOverview(), loadAuthors()])
@@ -718,6 +736,8 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   }, [loadOverview])
 
   const handlePostDelete = useCallback((postId: string, _username: string) => {
+    calendarRevision.current++
+    jumpDateCountsCacheRef.current.clear()
     handleDeletePost(postId)
   }, [handleDeletePost])
 
@@ -1057,7 +1077,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
                     )}
                   </div>
                   <div className="sns-calendar-foot">
-                    {jumpDateCountsLoading ? (
+                    {calendarFailed ? <button className="chip" onClick={() => void loadJumpDateCounts(jumpPopoverDate)}>日期统计失败 · 重试</button> : jumpDateCountsLoading ? (
                       <Loader2 size={12} className="spin" />
                     ) : (
                       <span>点击日期跳转到当天动态</span>

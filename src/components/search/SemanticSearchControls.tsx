@@ -21,7 +21,13 @@ export default function SemanticSearchControls({ settings, onSettings, mode, onM
   const task = useLiveTask(LIVE_TASK.searchIndex)
   useEffect(() => {
     let alive = true
-    void window.electronAPI.search.semanticConfig().then(value => { if (alive) { setConfig(value); setSaved(value) } })
+    void window.electronAPI.search.semanticConfig().then(value => {
+      if (!alive) return
+      setConfig(value)
+      setSaved(value)
+      // On returning from Settings the preserved query may request a disabled model.
+      if (!settings && !value.enabled && mode !== 'lexical') onModeChange('lexical')
+    })
       .catch(() => { if (alive) setError('本地语义配置暂不可用') })
     return () => { alive = false }
   }, [])
