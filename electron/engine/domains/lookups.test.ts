@@ -112,7 +112,7 @@ describe('getMessagesByType', () => {
 
 describe('table metadata', () => {
   const table = 'Msg_6762a7f92300e1619009be7220e65213'
-  const db = () => join(scratch, 'wxid_fixture_owner_f1a2', 'db_storage', 'message', 'message_2.db')
+  const db = () => join(scratch, 'wxid_fixtureowner_f1a2', 'db_storage', 'message', 'message_2.db')
 
   it('reads message meta in ascending order', async () => {
     const rows = (await call('getMessageMeta', db(), table, 2, 1)).rows as Row[]

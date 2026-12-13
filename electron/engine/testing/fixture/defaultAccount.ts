@@ -14,7 +14,9 @@ import { FIXTURE_KEY, type FixtureAccount, type FixtureMessage } from './builder
  * 2025 conversation and shard 2 its continuation.
  */
 
-export const OWNER = 'wxid_fixture_owner'
+// Real wxids have no underscore after the prefix; the legacy engine relies on that
+// when it derives the owner from the account folder name (`wxid_[^_]+`).
+export const OWNER = 'wxid_fixtureowner'
 export const ALICE = 'wxid_fixture_alice'
 export const BOB = 'wxid_fixture_bob'
 export const CAROL = 'wxid_fixture_carol'
