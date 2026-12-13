@@ -189,6 +189,7 @@ const replacements = [
   ...variants(exportRoot).map((v) => [v, '<EXPORT>']),
   ...variants(profile).map((v) => [v, '<PROFILE>']),
   ...variants(scratch).map((v) => [v, '<SCRATCH>']),
+  ...variants(ROOT).map((v) => [v, '<ROOT>']),
 ]
 let text = JSON.stringify(record, (key, value) => (typeof value === 'bigint' ? value.toString() : value))
 for (const [from, to] of replacements.sort((a, b) => b[0].length - a[0].length)) text = text.split(from).join(to)
