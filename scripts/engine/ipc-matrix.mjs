@@ -45,6 +45,15 @@ export function CALL_MATRIX({ chats, group, contacts }) {
   add('analytics.getExcludeCandidates', 'analytics.getExcludeCandidates')
 
   add('annualReport.getAvailableYears', 'annualReport.getAvailableYears')
+  add('annualReport.generateReport:2025', 'annualReport.generateReport', 2025)
+  add('annualReport.generateReport:2023', 'annualReport.generateReport', 2023)
+  add('dualReport.generateReport', 'dualReport.generateReport', chats[0], 2025)
+  add('analytics.getSelfSentDailyDistribution', 'analytics.getSelfSentDailyDistribution')
+  add('groupAnalytics.getGroupMemberAnalytics', 'groupAnalytics.getGroupMemberAnalytics', group, chats[0])
+  add('groupAnalytics.getGroupMemberMessages', 'groupAnalytics.getGroupMemberMessages', group, chats[0], {})
+  for (const chat of chats) {
+    add(`chat.getMessageByIdentity:${chat}`, 'chat.getMessageByIdentity', { sessionId: chat, localId: 2, ts: 0, idKind: 'local' })
+  }
 
   add('sns.getSnsUsernames', 'sns.getSnsUsernames')
   add('sns.getTimeline', 'sns.getTimeline', 20, 0)

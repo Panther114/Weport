@@ -1,4 +1,18 @@
 {
-  "$comment": "Intentional behaviour differences of the v2 engine relative to the pre-mit-baseline golden. Each entry: { \"path\": regular expression over the diff path, \"reason\": why the new behaviour is correct }. scripts/engine/ipc-diff.mjs fails on every difference not matched here.",
-  "differences": []
+  "$comment": "Intentional behaviour differences of the v2 engine relative to the pre-mit-baseline goldens. `differences` applies to the IPC record (scripts/engine/ipc-diff.mjs): { path, reason }, path a regular expression over the diff path. `hostDifferences` applies to host replays (scripts/engine/host-replay.mjs): { type ('*' for any), payload?, expected?, actual?, reason }, each optional field a regular expression. Unlisted differences fail.",
+  "differences": [],
+  "hostDifferences": [
+    {
+      "type": "*",
+      "expected": "\"error\":\"WCDB 未连接\"",
+      "actual": "\"error\":\"数据库未连接\"",
+      "reason": "Error text only. The legacy message named the closed WCDB component; no caller compares the text."
+    },
+    {
+      "type": "execQuery",
+      "expected": "执行查询失败: -3",
+      "actual": "执行查询失败：",
+      "reason": "Error text only. The v2 engine reports the SQLite message instead of the opaque native code -3."
+    }
+  ]
 }

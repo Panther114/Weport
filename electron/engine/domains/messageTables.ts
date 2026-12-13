@@ -1,12 +1,18 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import type { EngineContext } from '../core/EngineCore'
+import { encodeLegacyRow, type SqlValue } from '../core/legacyValues'
 
 /** One per-chat message table inside one message shard. */
 export interface MessageTable {
   dbPath: string
   tableName: string
 }
+
+/** Ordering key of a message row: (create_time, sort_seq, local_id). */
+export type MessageKey = [bigint, bigint, bigint]
+
+export type LegacyRow = Record<string, string>
 
 export const messageTableName = (username: string): string =>
   `Msg_${createHash('md5').update(username).digest('hex')}`
@@ -86,4 +92,50 @@ export class MessageTables {
     for (const row of rows) map.set(BigInt(row.id), String(row.name ?? ''))
     return map
   }
+
+  /**
+   * Reads rows of one message table in the legacy encoding and adds the
+   * derived fields `_db_path`, `table_name` and `sender_username`. `whereSql`
+   * and `orderSql` are complete clauses (may be empty); values go in `params`.
+   * Returns each row's ordering key alongside.
+   */
+  readRows(table: MessageTable, whereSql: string, params: unknown[], orderSql: string, limit: number, offset = 0): { rows: LegacyRow[]; keys: MessageKey[] } {
+    const sql = `SELECT *, create_time AS __t, sort_seq AS __s, local_id AS __l FROM "${table.tableName}" ${whereSql} ${orderSql} LIMIT ? OFFSET ?`
+    const statement = this.ctx.reader(table.dbPath).prepare(sql)
+    const columns = statement.columns().map((column) => column.name)
+    const senderIndex = columns.indexOf('real_sender_id')
+    const values = statement.raw(true).all(...params, limit, offset) as SqlValue[][]
+    const rows: LegacyRow[] = []
+    const keys: MessageKey[] = []
+    const visible = columns.length - 3
+    for (const value of values) {
+      const row: LegacyRow = encodeLegacyRow(columns.slice(0, visible), value.slice(0, visible))
+      row._db_path = table.dbPath
+      row.table_name = table.tableName
+      row.sender_username = this.senderName(table.dbPath, senderIndex >= 0 ? (value[senderIndex] as bigint | null) : null)
+      rows.push(sortKeys(row))
+      keys.push([asBig(value[visible]), asBig(value[visible + 1]), asBig(value[visible + 2])])
+    }
+    return { rows, keys }
+  }
+}
+
+export function asBig(value: SqlValue | undefined): bigint {
+  if (typeof value === 'bigint') return value
+  if (typeof value === 'number') return BigInt(Math.trunc(value))
+  if (typeof value === 'string' && /^-?\d+$/.test(value)) return BigInt(value)
+  return 0n
+}
+
+export function compareKeys(a: MessageKey, b: MessageKey): number {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
+  }
+  return 0
+}
+
+export function sortKeys<T extends Record<string, unknown>>(record: T): T {
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(record).sort()) out[key] = record[key]
+  return out as T
 }

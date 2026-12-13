@@ -1,9 +1,16 @@
 import { MessagesDomain } from '../domains/messages'
 import { EngineCore } from './EngineCore'
 
-/** Creates the engine used by the host process and by the replay harness. */
+/**
+ * Creates the engine used by the host process and by the replay harness.
+ *
+ * Domains are registered here. Domains that read message tables receive the
+ * shared `MessageTables` helper (`messages.tables`) so table lookups and
+ * sender-id caches exist once per account.
+ */
 export function createEngine(): EngineCore {
   const engine = new EngineCore()
-  engine.register(new MessagesDomain(engine.context))
+  const messages = new MessagesDomain(engine.context)
+  engine.register(messages)
   return engine
 }

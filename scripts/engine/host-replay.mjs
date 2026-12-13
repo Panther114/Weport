@@ -105,7 +105,12 @@ for (const [index, entry] of trace.entries()) {
   const same = JSON.stringify(expected) === JSON.stringify(actual)
   const stat = stats.get(entry.type) || { pass: 0, fail: 0, missing: 0 }
   const missing = typeof response.error === 'string' && response.error.startsWith('engine method not implemented')
-  const allowed = !same && allow.find((rule) => rule.type === entry.type && (!rule.payload || new RegExp(rule.payload).test(JSON.stringify(entry.payload))))
+  // A rule names the request type ('*' for any) and optionally regular
+  // expressions over the payload, the expected and the actual response.
+  const allowed = !same && allow.find((rule) => (rule.type === '*' || rule.type === entry.type)
+    && (!rule.payload || new RegExp(rule.payload).test(JSON.stringify(entry.payload)))
+    && (!rule.expected || new RegExp(rule.expected).test(JSON.stringify(expected)))
+    && (!rule.actual || new RegExp(rule.actual).test(JSON.stringify(actual))))
   if (same || allowed) stat.pass += 1
   else if (missing) stat.missing += 1
   else {

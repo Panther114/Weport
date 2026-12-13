@@ -1,0 +1,3295 @@
+[
+ {
+  "payload": {
+   "accountDir": "<FIXTURE>\\wxid_fixture_owner_f1a2",
+   "hexKey": "6669787475726520746573742061636375756e74206b6579202d2d2d2d2d2d2d"
+  },
+  "result": true,
+  "type": "open"
+ },
+ {
+  "payload": {},
+  "result": {
+   "counts": {
+    "blocked": 0,
+    "former_friend": 0,
+    "group": 1,
+    "official": 0,
+    "private": 3
+   },
+   "success": true
+  },
+  "type": "getContactTypeCounts"
+ },
+ {
+  "payload": {
+   "chatroomId": "20000000001@chatroom"
+  },
+  "result": {
+   "count": 4,
+   "success": true
+  },
+  "type": "getGroupMemberCount"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "success": true,
+   "tables": [
+    {
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213"
+    },
+    {
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_1.db",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213"
+    },
+    {
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213"
+    }
+   ]
+  },
+  "type": "getMessageTables"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_unknown"
+  },
+  "result": {
+   "success": true,
+   "tables": []
+  },
+  "type": "getMessageTables"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "count": 18,
+   "success": true
+  },
+  "type": "getMessageCount"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "counts": {
+    "20000000001@chatroom": 8,
+    "gh_fixture_news": 2,
+    "wxid_fixture_alice": 18,
+    "wxid_fixture_bob": 11
+   },
+   "success": true
+  },
+  "type": "getMessageCounts"
+ },
+ {
+  "payload": {
+   "limit": 5,
+   "offset": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "messages": [
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090420",
+     "download_status": "0",
+     "local_id": "18",
+     "local_type": "1",
+     "message_content": "The seed swap is on Saturday [Smile] details at https://example.invalid/seed-swap [ThumbsUp]",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000027000081",
+     "server_seq": "0",
+     "sort_seq": "1765090420018",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090360",
+     "download_status": "0",
+     "local_id": "17",
+     "local_type": "10002",
+     "message_content": "28b52ffd20fbed040082481d1e5085580788d49f3003c7a96d92fd7171a6df7a4acc5c23046c3b32dd83c31c4f1f9d6d526c59513ababfe9720bf69cee755d4c2f90d59296680824092c3f379dae6c096c07828281a18ca770366cfbc9e996ae8d07928a054a28809946fefd4d49f126c5473c6d4603d0f538b4133d2b9e3efa060e004e534066c06535a747788c89422a009fc32c05e0d402416903d7b99405f9491e514c27",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000026000078",
+     "server_seq": "0",
+     "sort_seq": "1765090360017",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090300",
+     "download_status": "0",
+     "local_id": "16",
+     "local_type": "50",
+     "message_content": "28b52ffd20f97505004249212140a5ea018595b4cbaaf5ac74596519adc9922940a729c63092464f445781610f042e2de5e6666ef8de4b9258dd1f98021ecdf8d39a26b752803ed5f94f75236ee891ba1e80d65a516e771c051a08af0d24e90968729a55fe65348c8349201a41b3660c71a7b8c5de7fde3627ed224a10740f0d457db82552d737692935abd50c716969070e000423c0698027433699607fcad4bdd89f17882975f00560ee3fa9f449b8ab69050a878202",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000025000075",
+     "server_seq": "0",
+     "sort_seq": "1765090300016",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090240",
+     "download_status": "0",
+     "local_id": "15",
+     "local_type": "48",
+     "message_content": "28b52ffd20af2d040012c91d1b60a91b2bec8dcd754a1bd1345409287d5d7301963a9860104804380d14b583299a03fefb2155176bc835f3969cd4b78ded435dfca6f8b6715bd7ff521d33b8849c623ba9b51f646486b19088776f832e67673d55a074b1ef13a52ec9a2180a51baa654259020864a7425d27dc77dde1940d140516302030075192f140123439419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000024000072",
+     "server_seq": "0",
+     "sort_seq": "1765090240015",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090180",
+     "download_status": "0",
+     "local_id": "14",
+     "local_type": "42",
+     "message_content": "28b52ffd602600bd0500820c261e504bdb0616d128099934bf58bfbcc9201d4b302ad246339140953233b39f07e61e7044c9475b7aee03c7451b2dbbb71a2b138e8bb6e7ae489877e1a8a737912c752710386aeb61f723cbe5bc735b09c2f8b850ccca7147e852dab207c2d845b19429f75e8543386aca6e38db00cc99d81db53a70b2f218b6b265228db19c89de83b24ab9a831054cb5861c792928ad918aa06538c492410a006b95409ba7531993691d8fc5c719a461f0024f68751de18fd419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000023000069",
+     "server_seq": "0",
+     "sort_seq": "1765090180014",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessages"
+ },
+ {
+  "payload": {
+   "limit": 5,
+   "offset": 5,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "messages": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090120",
+     "download_status": "0",
+     "local_id": "13",
+     "local_type": "47",
+     "message_content": "28b52ffd604700e5050062cc281f5065e801838ce4bb08128528294f666637a2e72d691f2c098c4ccc86ac60024a83694a064a7ad94c97a8155bede4c749405868968f9ae0377f6232ede27c98e3732d6a8514c76a0663465b478128833a14702dc6634cf32322ed5aa4a861f5b705175647dd545bf8fc5c8b13be8e80f3718ad379037516dcb1f4253ca5006cff653be7e61a216ac6235c9e2a96c1da81180eed0a1c81fda129f0504f00064a83691207006072ecde58d58bc587d92f301874b932a107994f",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000022000066",
+     "server_seq": "0",
+     "sort_seq": "1765090120013",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090060",
+     "download_status": "0",
+     "local_id": "12",
+     "local_type": "43",
+     "message_content": "28b52ffd60530095060022ce2c1d5047f4638a8498f429022124c7cc4c175f9a0eadfa2dd064e603ac600205a2b1220685729f53ca18217ccfb9d6185b6d70c77b686395c6446938d633dbaa339ec319a58c131acfddd19ed95587449fc50676928d124b543bdbb726f0e6f19b51922bd16423cb5f9456a29f9fbdf3d3d4e55dc684c66176c0666e56cbdbc6116595eb854521fccdd80b5e29019df74e12bd8db3d88ad294113ed7d81a8eb7d5f0449f1fd0ef08d19879ab1408804181684c0409003f5380a605000ef24ea90bcae40666f2175e2dccaad519649601",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000021000063",
+     "server_seq": "0",
+     "sort_seq": "1765090060012",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765090000",
+     "download_status": "0",
+     "local_id": "11",
+     "local_type": "3",
+     "message_content": "28b52ffd604000b50600428e2d1f4067e801c3bc457c60dfb6e4276c790cc31dbf151436a99b987355e540ac1c8875723a084842ad5afe01760c8eb3a122fea2ae6bc2423dda3efaaac6648943ad607c8ea156ac392e508eb57caec57f9b2b56cbfbd8e515a3152c2ea85ee2be39a3d158b0baa478e68ab6f95a3ecf96192804f8d3b4bc37d326c7ca442cb8f00a93a7c1a724e030cf735b2acd81e6c37d16afa859cbe6114ca2a9cba34ede2b9d4611e1738d2dd532f104ce4f64333e00088875f2110a00f9b8a0871bb7a2e75470387b129ea1956a13af3601a8dac3412619",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000020000060",
+     "server_seq": "0",
+     "sort_seq": "1765090000011",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765086580",
+     "download_status": "0",
+     "local_id": "8",
+     "local_type": "25769803825",
+     "message_content": "28b52ffd603100550600f24b27205087d60106d46cca934e7a5659149799e942613f318412ba34bab69905073701bb4ca81429951d1fcca265e31bd716cc358f6dc851f66c404636a4b4356310f040420071300414086b0f0caada6fba9f6b4a57c2b00a1bfb3d7ee6f51430f89fdd592962db0f9436e649e4e700b199e465fbbd7b3d076d5a4991ed306013494961ce9d91654277d683769950d12ad24a0849898c9bb21dc8838d42031000217a3e6c327c3537a9009f4158c1bb0487802180e1e3a05a3053434c139ab656da122582d2619a01",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_owner",
+     "server_id": "7000000000008000024",
+     "server_seq": "0",
+     "sort_seq": "1765086580008",
+     "source": "",
+     "status": "2",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "compress_content": "",
+     "create_time": "1765086520",
+     "download_status": "0",
+     "local_id": "7",
+     "local_type": "21474836529",
+     "message_content": "28b52ffd601500fd0500e24b251d70377516df844ccaad406ce4a0015dc588cfa92b105f386babf3f20d01aabc6116cc35580c21b6914f5602915682a0db90eb75a4bd4e601a050055bf631937942ce280f3bf4259239802ba9cf09847b39bf7e6fb29dc10a86fc2dcb41065945bef1063c3907b8eb64097fdfa348ca2a7700cbd8b83e4e61c435accc8286fcc288da2ca5b163d9cc211700cee2def5d18d69243060f0021eade15c0ce0c2d0d50877cf98a8666d89563a92c2865272b02500503d438532138312833",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000007000021",
+     "server_seq": "0",
+     "sort_seq": "1765086520007",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessages"
+ },
+ {
+  "payload": {
+   "limit": 50,
+   "offset": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "messages": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004620",
+     "download_status": "0",
+     "local_id": "11",
+     "local_type": "8594229559345",
+     "message_content": "28b52ffd60b7011d0b00a6154120504bab0308dbd4efcaa843663f89a554e554d1898c8a2b0ba4245899f9c033433900360038008fc98d89b72b0a57d1bafe04f526994c867128e48020e29d86d58a2088c5205c65da41b8c93814d32e1d8a0039240108821feb78479b5b10a44d3385cabe41fce27732dec2ec59a828500a381c04d4e123514a9e5dca3093bc0d2abb29e72e4f3bfe92677b8ebe911a1f82ea2f9438030da56c548b339e9925b0bdd138dfa30ac9a2f33d000dbc8dd4d6d6b516a024fb4edce6790c7ce0b02b8f2825665394bfe232eec545fb018a6987d281d215d676e171ca055b16165b28d4dd727c4f948c23a13b4c2ea30457d100eb6ff436c1f06bd0626d1d66c91b74bb3842012620204283309d07919cab4a806f005d0ec902e0a9e804791c68306c0b1847f1364097065d09bcde88ae3f9808ecf6821a203fe26ef7c42966b63890e4c90a4d4c25bc80087f256dc9401e6c7765c0b6ff1bdcaf5621a306d3c0d0cf",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000035000105",
+     "server_seq": "0",
+     "sort_seq": "1765004620011",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004560",
+     "download_status": "0",
+     "local_id": "10",
+     "local_type": "8589934592049",
+     "message_content": "28b52ffd607c01950a0006d33a1f6067f4c52fc92d29b4067f93b01a0c4b387d224d2c950b5bbaf602a2070a0e330030003100117558df8b086e873a5dc338185988e1fb3968332188a1b9942c35f349c9d638b8996f0f3e202b5110038c3ebf9fe43ce8b00111936b44073d6232b150bbd62270cb88aa4dbedbc706facb995a41d3479760745a197f0a23826737b50d56975af74c014fa137cda8fd868bf87827fa99c82cfd9542ee96e6d082fb31f83debf25dc0f1f55b9202211910203831bb753bb50a5367dccca7f678f19d5ae30068eeb0077ad28e7c0c6aa506a6a454c1ced755db5cadb2d65ab8b9da55081050b89fd36f37210b2a20300262a065db420e902241e60b9008496a01d2b8c02a40b18193fa70256099982101a1c8cc04b80b84e5386e0d2080c4b3dd01342e4c0b6406f437673c70d4e0eb0112180b4ec02280d1a8ef8acc052e064c2e6cb97aec82ac381e136917e6838902",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000034000102",
+     "server_seq": "0",
+     "sort_seq": "1765004560010",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004500",
+     "download_status": "0",
+     "local_id": "9",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd609901350a000652381f5067ec88472960bbab2aa04f06b6aa344ec489dacc88288c8082a36a80124230002c002e001c173258fb9e5f19c6b1100531f4428ae68a2086c67332750ee764ca389673a88e754094a48018a264ef85f4c1e8a00233e1934adc457e6dd7b5f7232f741d09992a1e5be8b7745c0b966f4b6afd914edc6da7ebbc3652fb91af2e06fc181439d937218b3625029fffce7afd30f071def725821e28101c97ede7236e96b590c55e7f7a5be426a982c0dacb394cea488a914ce36801653749194741519465598d1fb10946263510b0a2e467fdb466cf2096949b89a417920880d402292050a25196cd034247c3b210592af20c2048839c0ac821d18dc1710f5b26722fda00bc7e991b9f019807501a00975b7d41000ddc039b8093000294f4b72f90cf02a9803ba9a8ba5c02daa0dd815ffc104c15c62227195be226707633bbc634c028",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000033000099",
+     "server_seq": "0",
+     "sort_seq": "1765004500009",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004440",
+     "download_status": "0",
+     "local_id": "8",
+     "local_type": "154618822705",
+     "message_content": "28b52ffd60bd00fd0700c2cf2f1e6067eb8466d4165bc2cb6f08858c603d5d39b6c0a12626f260aa823da0e0697d4b455259d16c13fc18187b91501d1b89dbbac7cfb4e52d0e2475394f101aa3c0d4c8ca75e62705aef35a4f35180ab19114004aba6fbb6ea99a6de33a61e66d236712bc43a824f698d40181c49e0053937fac5c377e0c45fb516ecf72dd58fe243005bae5203dabd4b7ca31db82039f9bb70689196ca8c78124544087c70d43fd41e8a0da7dcffae6be7a20697d5324215021094007b7f43f6e0e6b11a1011800217abe6d1314ac6121b4128b397d6a05a19a2381304bdc5101f41c087e04b4832018646501145c8499af1980e5ce2a034e59fac5a6286bd50ef30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000032000096",
+     "server_seq": "0",
+     "sort_seq": "1765004440008",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004380",
+     "download_status": "0",
+     "local_id": "7",
+     "local_type": "141733920817",
+     "message_content": "28b52ffd60aa00b50700624f2e1d6035760c8324e697e2881d8923a5a54807504a256afc34bca2012f94138ac9a76be82ecd52e8e8fc6c86c26a13a1fa318c2d9dd7444361e832e8c7f21ce675672fd8542ae6d99bb1eb26093211ca01be71aeeedc607bba9ae307b6a39d3f9ead1a20fd9f512e3aba02816a4fbceeb17a4189e5213b470b3262b0c57e46a0c3004701257be9c686901d017de308aaddb7dfa23054429212fb392c895252567367c4e473e72d0cc5e45b430d12722449814d93b11fe4de1c6c17000b3dceb509fcd0b057adf430a14cd9f0b3e094312c714705d07320f891cd1c746550d502090c55cdb02c77541960ca0e30cd83b210dd30cd",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000031000093",
+     "server_seq": "0",
+     "sort_seq": "1765004380007",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004320",
+     "download_status": "0",
+     "local_id": "6",
+     "local_type": "81604378673",
+     "message_content": "28b52ffd60cf010d0b00e6933e225087e801c07f16549646a6ffc3cf0806a8cc281c2882cc41d666a5c32dad99942f84350034003400555270562bfb5157d01a56af9c244a5bcb72685708ef772de7f934b98d3e4e93e34469d147561a622d06663972fad3ae16c6088203ee717b9e3621c9482c12040a0600b7d8d51f9d4f53c6014ceb29a132363cd754aadb52dd3829b4df91fbefb813b268df8ff1d3eefbbe09b42b87fdb6fe9ce27cb6a5861158983d2c8586291c9aa5691dbd32962d29b61f8789d6d1c97e28359fdb6296b3f51dba1a2dfac85861fc980f4753aa461c723c8f40683fc538511a0dc65abadceab6ab8b644f732174c81a2c8d1fec630e30ee481d92f30928202042a49cd90e840bacbf7421162e0bee64e8bb018c36ead6b0a736f13948cc44f06a246563c702ec888a92000f1e42bf300be1281f8073006e20c363330752c33163a07b80af503197d178f16a1dc104eeb96601268719001a50933bc6d62c1ec219",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000030000090",
+     "server_seq": "0",
+     "sort_seq": "1765004320006",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004260",
+     "download_status": "0",
+     "local_id": "5",
+     "local_type": "17179869233",
+     "message_content": "28b52ffd606800dd0600228e2b1d6067eb865fe135ad09976d26a4485801882a7aeeb834e464c410c7f7ac49916ef92c77813775e838bff1e4b0bc49a4766a892da77b31592eceb2020d0cc44df6847dbd9cd9e54d318b1bdda0534def0a48f8cf528b733920353cf86543ae4698325f64af88a612da3f17778497781d48b2d77253d1a1542436d366afc9d3381f41eaf6fe5c1427a1023a6233882515a16339844a15e920545c9ca448c7271950c10040c7f25cc666b4b9c6c001100021eade1580c31a64aba2f895a9561b522d80bf1a987d9a0bac08671521aa60e26a9d290b9c189419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000029000087",
+     "server_seq": "0",
+     "sort_seq": "1765004260005",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765004200",
+     "download_status": "0",
+     "local_id": "4",
+     "local_type": "12884901937",
+     "message_content": "28b52ffd606a02ad0b0016d43f213087ca03406cd665a95b593a8af20ee9c9923b2832be918aefd846380d0cc0cf303700330035008f351abbb1a8bfdb01cee5c76fc781b8644916d727838757922c5eb4b617c4d3da6e07e2209e0d718c64519864416bc4d7a72567c568010c8a384ff6a2ec8946c5a59d5d396300d8fe4b4edecc5ae3dc1e3c6bca73092f48e37fb5cba55fb746ebf6c70cd77bcc020e7b86379f99a5a70f6a8704f57fb356e3ebc6a2aa9471c0f96c6a6db3066d81727daa1061e64736a4155355b2d6d8a9f4f7a3aabc04180ee2c91ac2da531f02bff9ab1811bc5851d7719ef5464ea239304e7a485d2a964484f0c33340ced37441c12416447470c373a0e62934e30230202042c2a4b50344b8c0206f704c6ed4ac798dac0d98b59065a0c4961cc4015068fb8a03883958ce01f9180a57151d907c232dd8d7d031809236a0a38045008a8f24653b8605fd08c918081e0291c638008d280619012ca8bb807e8cd6400a031a5e5f795201f6f1c402165680d6201bd419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000028000084",
+     "server_seq": "0",
+     "sort_seq": "1765004200004",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765003720",
+     "download_status": "0",
+     "local_id": "3",
+     "local_type": "34",
+     "message_content": "28b52ffd2064c502007245131770270f3158d26a5a89a5b2fd7f5fa456a2e26b96fe9b17a8df87414377c5955812b3702d31571cf6b02b28f9098fb2e9125202ba0301297b0ab3213f5dc09e56af31c8daef4c70d16050bf9b02003609c45caa0c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000011000033",
+     "server_seq": "0",
+     "sort_seq": "1765003720003",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765003660",
+     "download_status": "0",
+     "local_id": "2",
+     "local_type": "1",
+     "message_content": "Yes, in the small conference room.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_owner",
+     "server_id": "7000000000010000030",
+     "server_seq": "0",
+     "sort_seq": "1765003660002",
+     "source": "",
+     "status": "2",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "create_time": "1765003600",
+     "download_status": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "message_content": "Is the meeting still at three?",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000009000027",
+     "server_seq": "0",
+     "sort_seq": "1765003600001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessages"
+ },
+ {
+  "payload": {
+   "localId": 5,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "message": {
+    "WCDB_CT_message_content": "0",
+    "WCDB_CT_source": "0",
+    "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+    "compress_content": "",
+    "create_time": "1765086400",
+    "download_status": "0",
+    "local_id": "5",
+    "local_type": "1",
+    "message_content": "Did the delivery arrive on time?",
+    "origin_source": "0",
+    "packed_info_data": "",
+    "real_sender_id": "2",
+    "sender_username": "wxid_fixture_alice",
+    "server_id": "7000000000005000015",
+    "server_seq": "0",
+    "sort_seq": "1765086400005",
+    "source": "",
+    "status": "3",
+    "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+    "upload_status": "0"
+   },
+   "success": true
+  },
+  "type": "getMessageById"
+ },
+ {
+  "payload": {
+   "localId": 9,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "message": {
+    "WCDB_CT_message_content": "0",
+    "WCDB_CT_source": "0",
+    "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+    "compress_content": "",
+    "create_time": "1684056600",
+    "download_status": "0",
+    "local_id": "9",
+    "local_type": "1",
+    "message_content": "The 2023 plot map is pinned inside the shed. The north bed is ready for lavender.",
+    "origin_source": "0",
+    "packed_info_data": "",
+    "real_sender_id": "2",
+    "sender_username": "wxid_fixture_alice",
+    "server_id": "7000000000018000054",
+    "server_seq": "0",
+    "sort_seq": "1684056600009",
+    "source": "",
+    "status": "3",
+    "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+    "upload_status": "0"
+   },
+   "success": true
+  },
+  "type": "getMessageById"
+ },
+ {
+  "payload": {
+   "localId": 999,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "error": "未找到消息",
+   "success": false
+  },
+  "type": "getMessageById"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_fixture_alice",
+   "svrid": "7000000000005000015"
+  },
+  "result": {
+   "row": {
+    "compress_content": "",
+    "local_type": "1",
+    "message_content": "Did the delivery arrive on time?"
+   },
+   "success": true
+  },
+  "type": "getMessageByServerId"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_fixture_alice",
+   "svrid": "1"
+  },
+  "result": {
+   "row": null,
+   "success": true
+  },
+  "type": "getMessageByServerId"
+ },
+ {
+  "payload": {
+   "ascending": false,
+   "limit": 10,
+   "localType": 1,
+   "offset": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "rows": [
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765090420",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "download_status": "0",
+     "local_id": "18",
+     "local_type": "1",
+     "message_content": "The seed swap is on Saturday [Smile] details at https://example.invalid/seed-swap [ThumbsUp]",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "server_id": "7000000000027000081",
+     "server_seq": "0",
+     "sort_seq": "1765090420018",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765086400",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "download_status": "0",
+     "local_id": "5",
+     "local_type": "1",
+     "message_content": "Did the delivery arrive on time?",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "server_id": "7000000000005000015",
+     "server_seq": "0",
+     "sort_seq": "1765086400005",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765000120",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_1.db",
+     "download_status": "0",
+     "local_id": "3",
+     "local_type": "1",
+     "message_content": "28b52ffd203de90100546865207365636f6e642073656374696f6e206c697374732074686520736565646c696e6773207468617420617272697665206e657874207765656b2e",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "server_id": "7000000000003000009",
+     "server_seq": "0",
+     "sort_seq": "1765000120003",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765000060",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_1.db",
+     "download_status": "0",
+     "local_id": "2",
+     "local_type": "1",
+     "message_content": "Thank you. I will read it this afternoon.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "1",
+     "server_id": "7000000000002000006",
+     "server_seq": "0",
+     "sort_seq": "1765000060002",
+     "source": "",
+     "status": "2",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765000000",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_1.db",
+     "download_status": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "message_content": "Good morning. The garden plan is ready for review.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "server_id": "7000000000001000003",
+     "server_seq": "0",
+     "sort_seq": "1765000000001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1726932000",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "download_status": "0",
+     "local_id": "10",
+     "local_type": "1",
+     "message_content": "The 2024 harvest list is complete. Pumpkins go to the shed on Saturday.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "1",
+     "server_id": "7000000000019000057",
+     "server_seq": "0",
+     "sort_seq": "1726932000010",
+     "source": "",
+     "status": "2",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1684056600",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "download_status": "0",
+     "local_id": "9",
+     "local_type": "1",
+     "message_content": "The 2023 plot map is pinned inside the shed. The north bed is ready for lavender.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "server_id": "7000000000018000054",
+     "server_seq": "0",
+     "sort_seq": "1684056600009",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessagesByType"
+ },
+ {
+  "payload": {
+   "ascending": true,
+   "limit": 10,
+   "localType": 3,
+   "offset": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765090000",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+     "download_status": "0",
+     "local_id": "11",
+     "local_type": "3",
+     "message_content": "28b52ffd604000b50600428e2d1f4067e801c3bc457c60dfb6e4276c790cc31dbf151436a99b987355e540ac1c8875723a084842ad5afe01760c8eb3a122fea2ae6bc2423dda3efaaac6648943ad607c8ea156ac392e508eb57caec57f9b2b56cbfbd8e515a3152c2ea85ee2be39a3d158b0baa478e68ab6f95a3ecf96192804f8d3b4bc37d326c7ca442cb8f00a93a7c1a724e030cf735b2acd81e6c37d16afa859cbe6114ca2a9cba34ede2b9d4611e1738d2dd532f104ce4f64333e00088875f2110a00f9b8a0871bb7a2e75470387b129ea1956a13af3601a8dac3412619",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "server_id": "7000000000020000060",
+     "server_seq": "0",
+     "sort_seq": "1765090000011",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessagesByType"
+ },
+ {
+  "payload": {
+   "ascending": true,
+   "limit": 3,
+   "localType": 49,
+   "offset": 2,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "rows": [],
+   "success": true
+  },
+  "type": "getMessagesByType"
+ },
+ {
+  "payload": {
+   "ascending": false,
+   "limit": 10,
+   "localType": 34,
+   "offset": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "compress_content": "",
+     "create_time": "1765003720",
+     "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_0.db",
+     "download_status": "0",
+     "local_id": "3",
+     "local_type": "34",
+     "message_content": "28b52ffd2064c502007245131770270f3158d26a5a89a5b2fd7f5fa456a2e26b96fe9b17a8df87414377c5955812b3702d31571cf6b02b28f9098fb2e9125202ba0301297b0ab3213f5dc09e56af31c8daef4c70d16050bf9b02003609c45caa0c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "server_id": "7000000000011000033",
+     "server_seq": "0",
+     "sort_seq": "1765003720003",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessagesByType"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "data": {
+    "call_messages": 1,
+    "emoji_messages": 1,
+    "file_messages": 1,
+    "first_timestamp": 1684056600,
+    "group_my_messages": 0,
+    "group_sender_count": 0,
+    "image_messages": 1,
+    "last_timestamp": 1765090420,
+    "red_packet_messages": 0,
+    "total_messages": 18,
+    "transfer_messages": 0,
+    "video_messages": 1,
+    "voice_messages": 0
+   },
+   "success": true
+  },
+  "type": "getSessionMessageTypeStats"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1765004000,
+   "endTimestamp": 1765004500,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "data": {
+    "call_messages": 0,
+    "emoji_messages": 0,
+    "file_messages": 0,
+    "first_timestamp": 1765004200,
+    "group_my_messages": 0,
+    "group_sender_count": 0,
+    "image_messages": 0,
+    "last_timestamp": 1765004500,
+    "red_packet_messages": 0,
+    "total_messages": 6,
+    "transfer_messages": 0,
+    "video_messages": 0,
+    "voice_messages": 0
+   },
+   "success": true
+  },
+  "type": "getSessionMessageTypeStats"
+ },
+ {
+  "payload": {
+   "options": {},
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": {
+    "20000000001@chatroom": {
+     "call_messages": 0,
+     "emoji_messages": 0,
+     "file_messages": 0,
+     "first_timestamp": 1765007200,
+     "group_my_messages": 0,
+     "group_sender_count": 4,
+     "image_messages": 0,
+     "last_timestamp": 1765007920,
+     "red_packet_messages": 0,
+     "total_messages": 8,
+     "transfer_messages": 0,
+     "video_messages": 0,
+     "voice_messages": 0
+    },
+    "gh_fixture_news": {
+     "call_messages": 0,
+     "emoji_messages": 0,
+     "file_messages": 0,
+     "first_timestamp": 1765012000,
+     "group_my_messages": 0,
+     "group_sender_count": 0,
+     "image_messages": 0,
+     "last_timestamp": 1765012600,
+     "red_packet_messages": 0,
+     "total_messages": 2,
+     "transfer_messages": 0,
+     "video_messages": 0,
+     "voice_messages": 0
+    },
+    "wxid_fixture_alice": {
+     "call_messages": 1,
+     "emoji_messages": 1,
+     "file_messages": 1,
+     "first_timestamp": 1684056600,
+     "group_my_messages": 0,
+     "group_sender_count": 0,
+     "image_messages": 1,
+     "last_timestamp": 1765090420,
+     "red_packet_messages": 0,
+     "total_messages": 18,
+     "transfer_messages": 0,
+     "video_messages": 1,
+     "voice_messages": 0
+    },
+    "wxid_fixture_bob": {
+     "call_messages": 0,
+     "emoji_messages": 0,
+     "file_messages": 0,
+     "first_timestamp": 1765003600,
+     "group_my_messages": 0,
+     "group_sender_count": 0,
+     "image_messages": 0,
+     "last_timestamp": 1765004620,
+     "red_packet_messages": 1,
+     "total_messages": 11,
+     "transfer_messages": 1,
+     "video_messages": 0,
+     "voice_messages": 1
+    }
+   },
+   "success": true
+  },
+  "type": "getSessionMessageTypeStatsBatch"
+ },
+ {
+  "payload": {
+   "options": {
+    "beginTimestamp": 1735660800,
+    "endTimestamp": 1767196799
+   },
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "20000000001@chatroom"
+   ]
+  },
+  "result": {
+   "data": {
+    "20000000001@chatroom": {
+     "call_messages": 0,
+     "emoji_messages": 0,
+     "file_messages": 0,
+     "first_timestamp": 1765007200,
+     "group_my_messages": 0,
+     "group_sender_count": 4,
+     "image_messages": 0,
+     "last_timestamp": 1765007920,
+     "red_packet_messages": 0,
+     "total_messages": 8,
+     "transfer_messages": 0,
+     "video_messages": 0,
+     "voice_messages": 0
+    },
+    "wxid_fixture_alice": {
+     "call_messages": 1,
+     "emoji_messages": 1,
+     "file_messages": 1,
+     "first_timestamp": 1765000000,
+     "group_my_messages": 0,
+     "group_sender_count": 0,
+     "image_messages": 1,
+     "last_timestamp": 1765090420,
+     "red_packet_messages": 0,
+     "total_messages": 16,
+     "transfer_messages": 0,
+     "video_messages": 1,
+     "voice_messages": 0
+    }
+   },
+   "success": true
+  },
+  "type": "getSessionMessageTypeStatsBatch"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "counts": {
+    "2023-05-14": 1,
+    "2024-09-21": 1,
+    "2025-12-06": 4,
+    "2025-12-07": 12
+   },
+   "success": true
+  },
+  "type": "getSessionMessageDateCounts"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": {
+    "20000000001@chatroom": {
+     "2025-12-06": 8
+    },
+    "gh_fixture_news": {
+     "2025-12-06": 2
+    },
+    "wxid_fixture_alice": {
+     "2023-05-14": 1,
+     "2024-09-21": 1,
+     "2025-12-06": 4,
+     "2025-12-07": 12
+    },
+    "wxid_fixture_bob": {
+     "2025-12-06": 11
+    }
+   },
+   "success": true
+  },
+  "type": "getSessionMessageDateCountsBatch"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+   "limit": 4,
+   "offset": 0,
+   "tableName": "Msg_6762a7f92300e1619009be7220e65213"
+  },
+  "result": {
+   "rows": [
+    {
+     "create_time": "1765086400",
+     "local_type": "1",
+     "real_sender_id": "2"
+    },
+    {
+     "create_time": "1765086460",
+     "local_type": "244813135921",
+     "real_sender_id": "1"
+    },
+    {
+     "create_time": "1765086520",
+     "local_type": "21474836529",
+     "real_sender_id": "2"
+    },
+    {
+     "create_time": "1765086580",
+     "local_type": "25769803825",
+     "real_sender_id": "1"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessageMeta"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+   "limit": 4,
+   "offset": 4,
+   "tableName": "Msg_6762a7f92300e1619009be7220e65213"
+  },
+  "result": {
+   "rows": [
+    {
+     "create_time": "1765090000",
+     "local_type": "3",
+     "real_sender_id": "2"
+    },
+    {
+     "create_time": "1765090060",
+     "local_type": "43",
+     "real_sender_id": "2"
+    },
+    {
+     "create_time": "1765090120",
+     "local_type": "47",
+     "real_sender_id": "2"
+    },
+    {
+     "create_time": "1765090180",
+     "local_type": "42",
+     "real_sender_id": "2"
+    }
+   ],
+   "success": true
+  },
+  "type": "getMessageMeta"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+   "tableName": "Msg_6762a7f92300e1619009be7220e65213"
+  },
+  "result": {
+   "data": {
+    "column": "create_time",
+    "first_ts": 1765086400,
+    "last_ts": 1765090420
+   },
+   "success": true
+  },
+  "type": "getMessageTableTimeRange"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+   "kind": "message",
+   "tableName": "Msg_6762a7f92300e1619009be7220e65213"
+  },
+  "result": {
+   "schema": "CREATE TABLE Msg_6762a7f92300e1619009be7220e65213(local_id INTEGER PRIMARY KEY AUTOINCREMENT, server_id INTEGER, local_type INTEGER, sort_seq INTEGER, real_sender_id INTEGER, create_time INTEGER, status INTEGER, upload_status INTEGER, download_status INTEGER, server_seq INTEGER, origin_source INTEGER, source TEXT, message_content TEXT, compress_content TEXT, packed_info_data BLOB, WCDB_CT_message_content INTEGER DEFAULT NULL, WCDB_CT_source INTEGER DEFAULT NULL)",
+   "success": true
+  },
+  "type": "getTableSchema"
+ },
+ {
+  "payload": {
+   "options": {
+    "limit": 50,
+    "mediaType": "all",
+    "offset": 0,
+    "sessionId": "wxid_fixture_alice"
+   }
+  },
+  "result": {
+   "elapsedMs": "<TIMING>",
+   "hasMore": false,
+   "items": [
+    {
+     "content": "<msg>\n\t<videomsg aeskey=\"abcdef0123456789abcdef0123456789\" cdnvideourl=\"https://example.invalid/garden/plot-tour.mp4\" cdnvideoencrypttype=\"1\" length=\"18\" playlength=\"18\" rawlength=\"18\" status=\"2\" thumbmd5=\"0c1d2e3f4a5b69788796a5b4c3d2e1f0\" md5=\"9b8c7d6e5f40312233445566778899aa\" rawmd5=\"9b8c7d6e5f40312233445566778899aa\" type=\"1\" />\n</msg>",
+     "createTime": 1765090060,
+     "isSend": null,
+     "localId": 12,
+     "localType": 43,
+     "mediaType": "video",
+     "senderUsername": "2",
+     "serverId": "7000000000021000063",
+     "sessionDisplayName": "Alice (Garden)",
+     "sessionId": "wxid_fixture_alice",
+     "videoMd5": "0c1d2e3f4a5b69788796a5b4c3d2e1f0"
+    },
+    {
+     "createTime": 1765090000,
+     "imageMd5": "5a3b0d2e8f4c6197b2d3e4f506172839",
+     "isSend": null,
+     "localId": 11,
+     "localType": 3,
+     "mediaType": "image",
+     "senderUsername": "2",
+     "serverId": "7000000000020000060",
+     "sessionDisplayName": "Alice (Garden)",
+     "sessionId": "wxid_fixture_alice"
+    }
+   ],
+   "nativeLimit": 320,
+   "nativeRows": 2,
+   "nextOffset": 2,
+   "pageCacheHit": false,
+   "streamSource": "native",
+   "success": true
+  },
+  "type": "getMediaStream"
+ },
+ {
+  "payload": {
+   "options": {
+    "limit": 50,
+    "mediaType": "image",
+    "offset": 0,
+    "sessionId": "wxid_fixture_alice"
+   }
+  },
+  "result": {
+   "elapsedMs": "<TIMING>",
+   "hasMore": false,
+   "items": [
+    {
+     "createTime": 1765090000,
+     "imageMd5": "5a3b0d2e8f4c6197b2d3e4f506172839",
+     "isSend": null,
+     "localId": 11,
+     "localType": 3,
+     "mediaType": "image",
+     "senderUsername": "2",
+     "serverId": "7000000000020000060",
+     "sessionDisplayName": "Alice (Garden)",
+     "sessionId": "wxid_fixture_alice"
+    }
+   ],
+   "nativeLimit": 320,
+   "nativeRows": 1,
+   "nextOffset": 1,
+   "pageCacheHit": false,
+   "streamSource": "native",
+   "success": true
+  },
+  "type": "getMediaStream"
+ },
+ {
+  "payload": {
+   "options": {
+    "limit": 50,
+    "mediaType": "video",
+    "offset": 0
+   }
+  },
+  "result": {
+   "elapsedMs": "<TIMING>",
+   "hasMore": false,
+   "items": [
+    {
+     "content": "<msg>\n\t<videomsg aeskey=\"abcdef0123456789abcdef0123456789\" cdnvideourl=\"https://example.invalid/garden/plot-tour.mp4\" cdnvideoencrypttype=\"1\" length=\"18\" playlength=\"18\" rawlength=\"18\" status=\"2\" thumbmd5=\"0c1d2e3f4a5b69788796a5b4c3d2e1f0\" md5=\"9b8c7d6e5f40312233445566778899aa\" rawmd5=\"9b8c7d6e5f40312233445566778899aa\" type=\"1\" />\n</msg>",
+     "createTime": 1765090060,
+     "isSend": null,
+     "localId": 12,
+     "localType": 43,
+     "mediaType": "video",
+     "senderUsername": "2",
+     "serverId": "7000000000021000063",
+     "sessionDisplayName": "Alice (Garden)",
+     "sessionId": "wxid_fixture_alice",
+     "videoMd5": "0c1d2e3f4a5b69788796a5b4c3d2e1f0"
+    }
+   ],
+   "nativeLimit": 320,
+   "nativeRows": 1,
+   "nextOffset": 1,
+   "pageCacheHit": false,
+   "streamSource": "native",
+   "success": true
+  },
+  "type": "getMediaStream"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": [
+    2025,
+    2024,
+    2023
+   ],
+   "success": true
+  },
+  "type": "getAvailableYears"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1735660800,
+   "endTimestamp": 1767196799,
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": {
+    "daily": {
+     "2025-12-06": 25,
+     "2025-12-07": 12
+    },
+    "firstTime": 1765000000,
+    "hourly": {
+     "5": 8,
+     "6": 15,
+     "7": 12,
+     "9": 2
+    },
+    "idMap": {
+     "1": "wxid_fixture_owner",
+     "2": "wxid_fixture_alice",
+     "3": "20000000001@chatroom",
+     "4": "wxid_fixture_carol",
+     "5": "wxid_fixture_bob"
+    },
+    "lastTime": 1765090420,
+    "monthly": {
+     "2025-12": 37
+    },
+    "received": 37,
+    "sent": 0,
+    "sessions": {
+     "20000000001@chatroom": {
+      "lastTime": 1765007920,
+      "monthly": {
+       "12": 8
+      },
+      "received": 8,
+      "senders": {
+       "1": 2,
+       "2": 3,
+       "4": 1,
+       "5": 2
+      },
+      "sent": 0,
+      "total": 8
+     },
+     "gh_fixture_news": {
+      "lastTime": 1765012600,
+      "monthly": {
+       "12": 2
+      },
+      "received": 2,
+      "senders": {
+       "4": 2
+      },
+      "sent": 0,
+      "total": 2
+     },
+     "wxid_fixture_alice": {
+      "lastTime": 1765090420,
+      "monthly": {
+       "12": 16
+      },
+      "received": 16,
+      "senders": {
+       "1": 4,
+       "2": 12
+      },
+      "sent": 0,
+      "total": 16
+     },
+     "wxid_fixture_bob": {
+      "lastTime": 1765004620,
+      "monthly": {
+       "12": 11
+      },
+      "received": 11,
+      "senders": {
+       "1": 1,
+       "2": 3,
+       "3": 7
+      },
+      "sent": 0,
+      "total": 11
+     }
+    },
+    "total": 37,
+    "typeCounts": {
+     "1": 11,
+     "3": 1,
+     "34": 1,
+     "42": 1,
+     "43": 1,
+     "47": 1,
+     "48": 1,
+     "49": 16,
+     "50": 1,
+     "10000": 2,
+     "10002": 1
+    },
+    "weekday": {
+     "0": 12,
+     "6": 25
+    }
+   },
+   "success": true
+  },
+  "type": "getAggregateStats"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1735660800,
+   "endTimestamp": 1767196799,
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": {
+    "daily": {
+     "2025-12-06": 25,
+     "2025-12-07": 12
+    },
+    "sessions": {
+     "20000000001@chatroom": {
+      "monthly": {
+       "12": 8
+      },
+      "received": 8,
+      "sent": 0,
+      "total": 8
+     },
+     "gh_fixture_news": {
+      "monthly": {
+       "12": 2
+      },
+      "received": 2,
+      "sent": 0,
+      "total": 2
+     },
+     "wxid_fixture_alice": {
+      "monthly": {
+       "12": 16
+      },
+      "received": 16,
+      "sent": 0,
+      "total": 16
+     },
+     "wxid_fixture_bob": {
+      "monthly": {
+       "12": 11
+      },
+      "received": 11,
+      "sent": 0,
+      "total": 11
+     }
+    },
+    "total": 37
+   },
+   "success": true
+  },
+  "type": "getAnnualReportStats"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1672502400,
+   "endTimestamp": 1704038399,
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": {
+    "daily": {
+     "2023-05-14": 1
+    },
+    "sessions": {
+     "wxid_fixture_alice": {
+      "monthly": {
+       "5": 1
+      },
+      "received": 1,
+      "sent": 0,
+      "total": 1
+     }
+    },
+    "total": 1
+   },
+   "success": true
+  },
+  "type": "getAnnualReportStats"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1735660800,
+   "endTimestamp": 1767196799,
+   "peakDayBegin": 1765036800,
+   "peakDayEnd": 1765123199,
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "20000000001@chatroom",
+    "gh_fixture_news"
+   ]
+  },
+  "result": {
+   "data": {
+    "conversation": {},
+    "heatmap": [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      7,
+      12,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      8,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "midnight": {
+     "wxid_fixture_alice": 8
+    },
+    "peakDay": {
+     "wxid_fixture_alice": 12
+    },
+    "response": {},
+    "streak": {
+     "days": 2,
+     "endDate": "2025-12-07",
+     "sessionId": "wxid_fixture_alice",
+     "startDate": "2025-12-06"
+    },
+    "topPhrases": []
+   },
+   "success": true
+  },
+  "type": "getAnnualReportExtras"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1735660800,
+   "endTimestamp": 1767196799,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "data": {
+    "counts": {
+     "emoji": 1,
+     "image": 1,
+     "total": 16,
+     "voice": 0,
+     "words": 44
+    },
+    "emojis": [],
+    "friendPhrases": [],
+    "heatmap": [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      8,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "initiative": {
+     "initiated": 0,
+     "received": 0
+    },
+    "monthly": {
+     "12": 16
+    },
+    "myPhrases": [],
+    "phrases": [],
+    "response": {
+     "avg": 0,
+     "count": 0,
+     "fastest": 0,
+     "slowest": 0
+    },
+    "streak": {
+     "days": 2,
+     "endDate": "2025-12-07",
+     "startDate": "2025-12-06"
+    }
+   },
+   "success": true
+  },
+  "type": "getDualReportStats"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "data": {
+    "counts": {
+     "emoji": 0,
+     "image": 0,
+     "total": 11,
+     "voice": 1,
+     "words": 12
+    },
+    "emojis": [],
+    "friendPhrases": [],
+    "heatmap": [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "initiative": {
+     "initiated": 0,
+     "received": 0
+    },
+    "monthly": {
+     "12": 11
+    },
+    "myPhrases": [],
+    "phrases": [],
+    "response": {
+     "avg": 0,
+     "count": 0,
+     "fastest": 0,
+     "slowest": 0
+    },
+    "streak": {
+     "days": 1,
+     "endDate": "2025-12-06",
+     "startDate": "2025-12-06"
+    }
+   },
+   "success": true
+  },
+  "type": "getDualReportStats"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1735660800,
+   "chatroomId": "20000000001@chatroom",
+   "endTimestamp": 1767196799
+  },
+  "result": {
+   "data": {
+    "hourly": {
+     "7": 8
+    },
+    "idMap": {},
+    "received": 8,
+    "sent": 0,
+    "sessions": {
+     "20000000001@chatroom": {
+      "received": 8,
+      "senders": {
+       "wxid_fixture_alice": 3,
+       "wxid_fixture_bob": 2,
+       "wxid_fixture_carol": 1,
+       "wxid_fixture_owner": 2
+      },
+      "sent": 0,
+      "total": 8
+     }
+    },
+    "total": 8,
+    "typeCounts": {
+     "1": 4,
+     "49": 3,
+     "10000": 1
+    }
+   },
+   "success": true
+  },
+  "type": "getGroupStats"
+ },
+ {
+  "payload": {
+   "options": {
+    "beginTimestamp": 1735660800,
+    "endTimestamp": 1767196799,
+    "myWxid": "wxid_fixture_owner"
+   }
+  },
+  "result": {
+   "data": {
+    "diagnostics": {
+     "elapsed_ms": 2,
+     "mention_truncated": false,
+     "private_truncated": false,
+     "scanned_dbs": 4,
+     "truncated": false
+    },
+    "mention_groups": [],
+    "mentions": [],
+    "private_sessions": [],
+    "summary": {
+     "mention_count": 0,
+     "mention_group_count": 0,
+     "private_inbound_people": 0,
+     "private_outbound_people": 0,
+     "private_replied_people": 0,
+     "private_reply_rate": 0
+    }
+   },
+   "success": true
+  },
+  "type": "getMyFootprintStats"
+ },
+ {
+  "payload": {
+   "options": {
+    "beginTimestamp": 0,
+    "endTimestamp": 0,
+    "myWxid": "wxid_fixture_owner"
+   }
+  },
+  "result": {
+   "data": {
+    "diagnostics": {
+     "elapsed_ms": 0,
+     "mention_truncated": false,
+     "private_truncated": false,
+     "scanned_dbs": 4,
+     "truncated": false
+    },
+    "mention_groups": [],
+    "mentions": [],
+    "private_sessions": [],
+    "summary": {
+     "mention_count": 0,
+     "mention_group_count": 0,
+     "private_inbound_people": 0,
+     "private_outbound_people": 0,
+     "private_replied_people": 0,
+     "private_reply_rate": 0
+    }
+   },
+   "success": true
+  },
+  "type": "getMyFootprintStats"
+ },
+ {
+  "payload": {
+   "keyword": "garden",
+   "limit": 20,
+   "offset": 0
+  },
+  "result": {
+   "messages": [],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "Pumpkins",
+   "limit": 20,
+   "offset": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "messages": [],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "candidates": [
+    "wxid_fixture_bob",
+    "wxid_fixture_owner"
+   ],
+   "createTime": 1765003720,
+   "localId": 3,
+   "sessionId": "wxid_fixture_bob",
+   "svrId": "7000000000011000033"
+  },
+  "result": {
+   "hex": "02232153494c4b5f563307070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707",
+   "success": true
+  },
+  "type": "getVoiceData"
+ },
+ {
+  "payload": {
+   "candidates": [
+    "wxid_fixture_bob"
+   ],
+   "createTime": 1,
+   "localId": 0,
+   "sessionId": "wxid_fixture_bob",
+   "svrId": 0
+  },
+  "result": {
+   "success": true
+  },
+  "type": "getVoiceData"
+ },
+ {
+  "payload": {
+   "requests": [
+    {
+     "candidates": [
+      "wxid_fixture_bob"
+     ],
+     "create_time": 1765003720,
+     "local_id": 3,
+     "session_id": "wxid_fixture_bob",
+     "svr_id": "7000000000011000033"
+    },
+    {
+     "candidates": [
+      "wxid_fixture_alice"
+     ],
+     "create_time": 1,
+     "local_id": 1,
+     "session_id": "wxid_fixture_alice",
+     "svr_id": 0
+    }
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "hex": "02232153494c4b5f563307070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707",
+     "index": 0
+    },
+    {
+     "index": 1
+    }
+   ],
+   "success": true
+  },
+  "type": "getVoiceDataBatch"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\media_0.db"
+  },
+  "result": {
+   "data": {
+    "chat_name_id_col": "chat_name_id",
+    "data_col": "voice_data",
+    "local_id_col": "local_id",
+    "name2id_table": "Name2Id",
+    "svr_id_col": "svr_id",
+    "time_col": "create_time",
+    "voice_table": "VoiceInfo"
+   },
+   "success": true
+  },
+  "type": "getMediaSchemaSummary"
+ },
+ {
+  "payload": {
+   "accountDir": "<FIXTURE>\\wxid_fixture_owner_f1a2",
+   "md5": "4f2a9c1d7e3b5086a1c2d3e4f5061728"
+  },
+  "result": {
+   "data": {},
+   "success": true
+  },
+  "type": "resolveImageHardlink"
+ },
+ {
+  "payload": {
+   "accountDir": "<FIXTURE>\\wxid_fixture_owner_f1a2",
+   "md5": "00000000000000000000000000000000"
+  },
+  "result": {
+   "data": {},
+   "success": true
+  },
+  "type": "resolveImageHardlink"
+ },
+ {
+  "payload": {
+   "requests": [
+    {
+     "accountDir": "<FIXTURE>\\wxid_fixture_owner_f1a2",
+     "md5": "4f2a9c1d7e3b5086a1c2d3e4f5061728"
+    },
+    {
+     "md5": "ffffffffffffffffffffffffffffffff"
+    }
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "data": {},
+     "index": 0,
+     "md5": "4f2a9c1d7e3b5086a1c2d3e4f5061728",
+     "success": true
+    },
+    {
+     "data": {},
+     "index": 1,
+     "md5": "ffffffffffffffffffffffffffffffff",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "resolveImageHardlinkBatch"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\hardlink\\hardlink.db",
+   "md5": "9b8c7d6e5f40312233445566778899aa"
+  },
+  "result": {
+   "data": {
+    "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\hardlink\\hardlink.db",
+    "file_name": "9b8c7d6e5f40312233445566778899aa.mp4",
+    "resolved_md5": "9b8c7d6e5f40312233445566778899aa"
+   },
+   "success": true
+  },
+  "type": "resolveVideoHardlinkMd5"
+ },
+ {
+  "payload": {
+   "requests": [
+    {
+     "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\hardlink\\hardlink.db",
+     "md5": "9b8c7d6e5f40312233445566778899aa"
+    },
+    {
+     "md5": "4f2a9c1d7e3b5086a1c2d3e4f5061728"
+    }
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "data": {
+      "db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\hardlink\\hardlink.db",
+      "file_name": "9b8c7d6e5f40312233445566778899aa.mp4",
+      "resolved_md5": "9b8c7d6e5f40312233445566778899aa"
+     },
+     "index": 0,
+     "md5": "9b8c7d6e5f40312233445566778899aa",
+     "success": true
+    },
+    {
+     "data": {},
+     "index": 1,
+     "md5": "4f2a9c1d7e3b5086a1c2d3e4f5061728",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "resolveVideoHardlinkMd5Batch"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\emoticon\\emoticon.db",
+   "md5": "7d6e5f4a3b2c19080716253443526170"
+  },
+  "result": {
+   "success": true
+  },
+  "type": "getEmoticonCdnUrl"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\emoticon\\emoticon.db",
+   "md5": "7d6e5f4a3b2c19080716253443526170"
+  },
+  "result": {
+   "success": true
+  },
+  "type": "getEmoticonCaption"
+ },
+ {
+  "payload": {
+   "md5": "7d6e5f4a3b2c19080716253443526170"
+  },
+  "result": {
+   "success": true
+  },
+  "type": "getEmoticonCaptionStrict"
+ },
+ {
+  "payload": {
+   "endTime": 0,
+   "keyword": "",
+   "limit": 20,
+   "offset": 0,
+   "startTime": 0,
+   "usernames": []
+  },
+  "result": {
+   "success": true,
+   "timeline": [
+    {
+     "comments": [],
+     "contentDesc": "Repaired the greenhouse vent after the storm. The seedlings are back under cover.",
+     "createTime": 882148742,
+     "id": "7400000000000000003",
+     "likes": [],
+     "media": [
+      {
+       "encIdx": "",
+       "key": "",
+       "md5": "",
+       "thumb": "<img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" />",
+       "token": "",
+       "url": "<img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" />"
+      }
+     ],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000003</id>\n\t<username>wxid_fixture_bob</username>\n\t<createTime>1765391400</createTime>\n\t<contentDesc>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0002</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000003",
+     "type": 2,
+     "username": "wxid_fixture_bob"
+    },
+    {
+     "comments": [],
+     "contentDesc": "Collected the last of the seed packets for the swap. Twelve varieties, all labelled.",
+     "createTime": 882148742,
+     "id": "7400000000000000002",
+     "likes": [],
+     "media": [
+      {
+       "encIdx": "",
+       "key": "",
+       "md5": "",
+       "thumb": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />",
+       "token": "",
+       "url": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />"
+      }
+     ],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000002</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0001</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000002",
+     "type": 2,
+     "username": "wxid_fixture_alice"
+    },
+    {
+     "comments": [],
+     "contentDesc": "The first frost arrived early this year. The raised beds are covered and the taps are drained.",
+     "createTime": 882148742,
+     "id": "7400000000000000001",
+     "likes": [],
+     "media": [],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000001</id>\n\t<username>wxid_fixture_owner</username>\n\t<createTime>1765188000</createTime>\n\t<contentDesc>The first frost arrived early this year. The raised beds are covered and the taps are drained.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>The first frost arrived early this year. The raised beds are covered and the taps are drained.</description>\n\t\t<mediaList></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000001",
+     "type": 0,
+     "username": "wxid_fixture_owner"
+    }
+   ]
+  },
+  "type": "getSnsTimeline"
+ },
+ {
+  "payload": {
+   "endTime": 0,
+   "keyword": "",
+   "limit": 1,
+   "offset": 1,
+   "startTime": 0,
+   "usernames": []
+  },
+  "result": {
+   "success": true,
+   "timeline": [
+    {
+     "comments": [],
+     "contentDesc": "Collected the last of the seed packets for the swap. Twelve varieties, all labelled.",
+     "createTime": 882148742,
+     "id": "7400000000000000002",
+     "likes": [],
+     "media": [
+      {
+       "encIdx": "",
+       "key": "",
+       "md5": "",
+       "thumb": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />",
+       "token": "",
+       "url": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />"
+      }
+     ],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000002</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0001</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000002",
+     "type": 2,
+     "username": "wxid_fixture_alice"
+    }
+   ]
+  },
+  "type": "getSnsTimeline"
+ },
+ {
+  "payload": {
+   "endTime": 0,
+   "keyword": "",
+   "limit": 20,
+   "offset": 0,
+   "startTime": 0,
+   "usernames": [
+    "wxid_fixture_alice"
+   ]
+  },
+  "result": {
+   "success": true,
+   "timeline": [
+    {
+     "comments": [],
+     "contentDesc": "Collected the last of the seed packets for the swap. Twelve varieties, all labelled.",
+     "createTime": 882148742,
+     "id": "7400000000000000002",
+     "likes": [],
+     "media": [
+      {
+       "encIdx": "",
+       "key": "",
+       "md5": "",
+       "thumb": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />",
+       "token": "",
+       "url": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />"
+      }
+     ],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000002</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0001</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000002",
+     "type": 2,
+     "username": "wxid_fixture_alice"
+    }
+   ]
+  },
+  "type": "getSnsTimeline"
+ },
+ {
+  "payload": {
+   "endTime": 0,
+   "keyword": "garden",
+   "limit": 20,
+   "offset": 0,
+   "startTime": 0,
+   "usernames": []
+  },
+  "result": {
+   "success": true,
+   "timeline": []
+  },
+  "type": "getSnsTimeline"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1735660800,
+   "endTimestamp": 1767196799
+  },
+  "result": {
+   "data": {
+    "topLiked": [],
+    "topLikers": [],
+    "totalPosts": 0,
+    "typeCounts": {}
+   },
+   "success": true
+  },
+  "type": "getSnsAnnualStats"
+ },
+ {
+  "payload": {},
+  "result": {
+   "success": true,
+   "usernames": [
+    "wxid_fixture_alice",
+    "wxid_fixture_bob",
+    "wxid_fixture_owner"
+   ]
+  },
+  "type": "getSnsUsernames"
+ },
+ {
+  "payload": {
+   "myWxid": "wxid_fixture_owner"
+  },
+  "result": {
+   "data": {
+    "myPosts": 1,
+    "totalFriends": 3,
+    "totalPosts": 3
+   },
+   "success": true
+  },
+  "type": "getSnsExportStats"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "20000000001@chatroom",
+    "wxid_unknown"
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "installed": false,
+     "sessionId": "wxid_fixture_alice",
+     "success": true
+    },
+    {
+     "installed": false,
+     "sessionId": "20000000001@chatroom",
+     "success": true
+    },
+    {
+     "installed": false,
+     "sessionId": "wxid_unknown",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "checkMessageAntiRevokeTriggers"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "20000000001@chatroom"
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "alreadyInstalled": false,
+     "sessionId": "wxid_fixture_alice",
+     "success": true
+    },
+    {
+     "alreadyInstalled": false,
+     "sessionId": "20000000001@chatroom",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "installMessageAntiRevokeTriggers"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "20000000001@chatroom"
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "installed": true,
+     "sessionId": "wxid_fixture_alice",
+     "success": true
+    },
+    {
+     "installed": true,
+     "sessionId": "20000000001@chatroom",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "checkMessageAntiRevokeTriggers"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+   "kind": "message"
+  },
+  "result": {
+   "success": true,
+   "tables": [
+    "DeleteInfo",
+    "DeleteResInfo",
+    "MessageGroupTimeInfo",
+    "Msg_6762a7f92300e1619009be7220e65213",
+    "Name2Id",
+    "TimeStamp",
+    "_weflow_anti_revoke_deleted_cache",
+    "_weflow_anti_revoke_pending",
+    "wcdb_builtin_compression_record"
+   ]
+  },
+  "type": "listTables"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "20000000001@chatroom"
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "sessionId": "wxid_fixture_alice",
+     "success": true
+    },
+    {
+     "sessionId": "20000000001@chatroom",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "uninstallMessageAntiRevokeTriggers"
+ },
+ {
+  "payload": {
+   "sessionIds": [
+    "wxid_fixture_alice",
+    "20000000001@chatroom"
+   ]
+  },
+  "result": {
+   "rows": [
+    {
+     "installed": false,
+     "sessionId": "wxid_fixture_alice",
+     "success": true
+    },
+    {
+     "installed": false,
+     "sessionId": "20000000001@chatroom",
+     "success": true
+    }
+   ],
+   "success": true
+  },
+  "type": "checkMessageAntiRevokeTriggers"
+ },
+ {
+  "payload": {
+   "dbPath": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_2.db",
+   "kind": "message"
+  },
+  "result": {
+   "success": true,
+   "tables": [
+    "DeleteInfo",
+    "DeleteResInfo",
+    "MessageGroupTimeInfo",
+    "Msg_6762a7f92300e1619009be7220e65213",
+    "Name2Id",
+    "TimeStamp",
+    "_weflow_anti_revoke_deleted_cache",
+    "_weflow_anti_revoke_pending",
+    "wcdb_builtin_compression_record"
+   ]
+  },
+  "type": "listTables"
+ },
+ {
+  "payload": {},
+  "result": {
+   "installed": false,
+   "success": true
+  },
+  "type": "checkSnsBlockDeleteTrigger"
+ },
+ {
+  "payload": {},
+  "result": {
+   "alreadyInstalled": false,
+   "success": true
+  },
+  "type": "installSnsBlockDeleteTrigger"
+ },
+ {
+  "payload": {},
+  "result": {
+   "installed": true,
+   "success": true
+  },
+  "type": "checkSnsBlockDeleteTrigger"
+ },
+ {
+  "payload": {},
+  "result": {
+   "success": true
+  },
+  "type": "uninstallSnsBlockDeleteTrigger"
+ },
+ {
+  "payload": {},
+  "result": {
+   "installed": false,
+   "success": true
+  },
+  "type": "checkSnsBlockDeleteTrigger"
+ },
+ {
+  "payload": {
+   "createTime": 1765000060,
+   "localId": 2,
+   "newContent": "Edited fixture text.",
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "success": true
+  },
+  "type": "updateMessage"
+ },
+ {
+  "payload": {
+   "localId": 2,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "message": {
+    "WCDB_CT_message_content": "0",
+    "WCDB_CT_source": "0",
+    "_db_path": "<FIXTURE>\\wxid_fixture_owner_f1a2\\db_storage\\message\\message_1.db",
+    "compress_content": "",
+    "create_time": "1765000060",
+    "download_status": "0",
+    "local_id": "2",
+    "local_type": "1",
+    "message_content": "Edited fixture text.",
+    "origin_source": "0",
+    "packed_info_data": "",
+    "real_sender_id": "1",
+    "sender_username": "wxid_fixture_owner",
+    "server_id": "7000000000002000006",
+    "server_seq": "0",
+    "sort_seq": "1765000060002",
+    "source": "",
+    "status": "2",
+    "table_name": "Msg_6762a7f92300e1619009be7220e65213",
+    "upload_status": "0"
+   },
+   "success": true
+  },
+  "type": "getMessageById"
+ },
+ {
+  "payload": {
+   "createTime": 1765003660,
+   "localId": 2,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "success": true
+  },
+  "type": "deleteMessage"
+ },
+ {
+  "payload": {
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "count": 10,
+   "success": true
+  },
+  "type": "getMessageCount"
+ },
+ {
+  "payload": {
+   "localId": 2,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "error": "未找到消息",
+   "success": false
+  },
+  "type": "getMessageById"
+ },
+ {
+  "payload": {
+   "postId": "7400000000000000003"
+  },
+  "result": {
+   "success": true
+  },
+  "type": "deleteSnsPost"
+ },
+ {
+  "payload": {
+   "endTime": 0,
+   "keyword": "",
+   "limit": 20,
+   "offset": 0,
+   "startTime": 0,
+   "usernames": []
+  },
+  "result": {
+   "success": true,
+   "timeline": [
+    {
+     "comments": [],
+     "contentDesc": "Collected the last of the seed packets for the swap. Twelve varieties, all labelled.",
+     "createTime": 882148742,
+     "id": "7400000000000000002",
+     "likes": [],
+     "media": [
+      {
+       "encIdx": "",
+       "key": "",
+       "md5": "",
+       "thumb": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />",
+       "token": "",
+       "url": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />"
+      }
+     ],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000002</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0001</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000002",
+     "type": 2,
+     "username": "wxid_fixture_alice"
+    },
+    {
+     "comments": [],
+     "contentDesc": "The first frost arrived early this year. The raised beds are covered and the taps are drained.",
+     "createTime": 882148742,
+     "id": "7400000000000000001",
+     "likes": [],
+     "media": [],
+     "nickname": "",
+     "rawXml": "\n\t<id>7400000000000000001</id>\n\t<username>wxid_fixture_owner</username>\n\t<createTime>1765188000</createTime>\n\t<contentDesc>The first frost arrived early this year. The raised beds are covered and the taps are drained.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>The first frost arrived early this year. The raised beds are covered and the taps are drained.</description>\n\t\t<mediaList></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "tid": "7400000000000000001",
+     "type": 0,
+     "username": "wxid_fixture_owner"
+    }
+   ]
+  },
+  "type": "getSnsTimeline"
+ },
+ {
+  "payload": {},
+  "result": {
+   "success": true
+  },
+  "type": "markAllSessionsRead"
+ },
+ {
+  "payload": {},
+  "result": {
+   "sessions": [
+    {
+     "draft": "",
+     "is_hidden": "0",
+     "last_clear_unread_timestamp": "0",
+     "last_msg_ext_type": "0",
+     "last_msg_locald_id": "18",
+     "last_msg_sender": "wxid_fixture_alice",
+     "last_msg_sub_type": "0",
+     "last_msg_type": "1",
+     "last_sender_display_name": "",
+     "last_timestamp": "1765090420",
+     "sort_timestamp": "1765090420",
+     "status": "0",
+     "summary": "The seed swap is on Saturday [Smile] details at https://example.invalid/seed-swap [ThumbsUp]",
+     "type": "0",
+     "unread_count": "0",
+     "unread_first_msg_srv_id": "0",
+     "unread_first_pat_msg_local_id": "0",
+     "unread_first_pat_msg_sort_seq": "0",
+     "username": "wxid_fixture_alice"
+    },
+    {
+     "draft": "",
+     "is_hidden": "0",
+     "last_clear_unread_timestamp": "0",
+     "last_msg_ext_type": "0",
+     "last_msg_locald_id": "2",
+     "last_msg_sender": "gh_fixture_news",
+     "last_msg_sub_type": "51",
+     "last_msg_type": "49",
+     "last_sender_display_name": "",
+     "last_timestamp": "1765012600",
+     "sort_timestamp": "1765012600",
+     "status": "0",
+     "summary": "",
+     "type": "0",
+     "unread_count": "0",
+     "unread_first_msg_srv_id": "0",
+     "unread_first_pat_msg_local_id": "0",
+     "unread_first_pat_msg_sort_seq": "0",
+     "username": "gh_fixture_news"
+    },
+    {
+     "draft": "",
+     "is_hidden": "0",
+     "last_clear_unread_timestamp": "0",
+     "last_msg_ext_type": "0",
+     "last_msg_locald_id": "8",
+     "last_msg_sender": "wxid_fixture_alice",
+     "last_msg_sub_type": "87",
+     "last_msg_type": "49",
+     "last_sender_display_name": "",
+     "last_timestamp": "1765007920",
+     "sort_timestamp": "1765007920",
+     "status": "0",
+     "summary": "",
+     "type": "0",
+     "unread_count": "0",
+     "unread_first_msg_srv_id": "0",
+     "unread_first_pat_msg_local_id": "0",
+     "unread_first_pat_msg_sort_seq": "0",
+     "username": "20000000001@chatroom"
+    },
+    {
+     "draft": "",
+     "is_hidden": "0",
+     "last_clear_unread_timestamp": "0",
+     "last_msg_ext_type": "0",
+     "last_msg_locald_id": "11",
+     "last_msg_sender": "wxid_fixture_alice",
+     "last_msg_sub_type": "2001",
+     "last_msg_type": "49",
+     "last_sender_display_name": "",
+     "last_timestamp": "1765004620",
+     "sort_timestamp": "1765004620",
+     "status": "0",
+     "summary": "",
+     "type": "0",
+     "unread_count": "0",
+     "unread_first_msg_srv_id": "0",
+     "unread_first_pat_msg_local_id": "0",
+     "unread_first_pat_msg_sort_seq": "0",
+     "username": "wxid_fixture_bob"
+    }
+   ],
+   "success": true
+  },
+  "type": "getSessions"
+ },
+ {
+  "payload": {},
+  "result": {
+   "success": true
+  },
+  "type": "close"
+ },
+ {
+  "payload": {},
+  "result": false,
+  "type": "isConnected"
+ },
+ {
+  "payload": {},
+  "result": {
+   "error": "WCDB 未连接",
+   "success": false
+  },
+  "type": "getSessions"
+ }
+]
