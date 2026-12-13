@@ -7,6 +7,8 @@
 
 Weport 是在本机运行的微信聊天记录工具，用于阅读、搜索、导出、归档和分析本人的微信 4.x 聊天数据。阅读、搜索、导出和统计均在本机完成，不需要把聊天内容发送给任何服务。
 
+Weport v2 is planned to be a full rewrite of the weflow backend so the license can switch from CC BY-NC-SA 4.0 to MIT! It is in active development and will soon drop!
+
 **下载：** [最新版本](https://github.com/Panther114/Weport/releases/latest) · [全部版本](https://github.com/Panther114/Weport/releases) · [更新记录](RELEASE_NOTES.md)
 
 > 本页截图取自真实账号。联系人与群聊名称已替换为虚构名称，消息、朋友圈和笔记文字已替换为示例句子，头像与图片均已模糊处理。
