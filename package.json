@@ -41,7 +41,8 @@
     "engine:fixture-fidelity": "node scripts/engine/fixture-fidelity.mjs",
     "engine:replay": "node scripts/engine/host-replay.mjs electron/engine/testing/golden/host-trace.json && node scripts/engine/host-replay.mjs electron/engine/testing/golden/host-direct.json",
     "engine:record-direct": "node scripts/engine/host-direct-record.mjs",
-    "engine:write-compat": "node scripts/engine/write-compat.mjs"
+    "engine:write-compat": "node scripts/engine/write-compat.mjs",
+    "engine:snapshot-compat": "node scripts/engine/snapshot-compat.mjs"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",

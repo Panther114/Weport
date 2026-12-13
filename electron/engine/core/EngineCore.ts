@@ -49,6 +49,8 @@ export interface EngineContext {
   /** Writable connection, for the explicit write operations only. */
   writer(file: string): Connection
   releaseWriter(file: string): void
+  /** Database named by an explicit path, else the default database of a query kind, else null. */
+  resolveDb(kind: string, path: string | null | undefined): string | null
   /** Read query with rows in the legacy string encoding. */
   legacyRows(file: string, sql: string, params?: unknown[]): Record<string, string>[]
   /** Wraps a request: maps NotConnectedError and exceptions to `{ success: false, error }`. */
@@ -69,6 +71,7 @@ export class EngineCore {
     reader: (file) => this.reader(file),
     writer: (file) => this.writer(file),
     releaseWriter: (file) => this.requireAccount().pool.releaseWriter(file),
+    resolveDb: (kind, path) => this.resolveKindPath(kind, path),
     legacyRows: (file, sql, params) => this.legacyRows(file, sql, params),
     guard: (run) => this.guard(run),
     log: (line) => this.log(line),

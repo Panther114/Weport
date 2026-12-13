@@ -59,6 +59,8 @@ jobs:
         run: npm run engine:replay
       - name: Write compatibility with the legacy engine
         run: npm run engine:write-compat
+      - name: Backup snapshot compatibility with the legacy engine
+        run: npm run engine:snapshot-compat
 
   unit:
     name: Unit tests ${{ matrix.os }}

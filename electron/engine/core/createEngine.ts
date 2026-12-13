@@ -1,6 +1,7 @@
 import { MessagesDomain } from '../domains/messages'
 import { WritesDomain } from '../domains/writes'
 import { ContactsDomain } from '../domains/contacts'
+import { SnapshotsDomain } from '../domains/snapshots'
 import { EngineCore } from './EngineCore'
 
 /**
@@ -16,5 +17,6 @@ export function createEngine(): EngineCore {
   engine.register(messages)
   engine.register(new WritesDomain(engine.context, messages.tables))
   engine.register(new ContactsDomain(engine.context))
+  engine.register(new SnapshotsDomain(engine.context))
   return engine
 }

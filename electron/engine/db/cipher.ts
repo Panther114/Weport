@@ -19,6 +19,8 @@ export interface OpenOptions {
   readonly: boolean
   /** Busy timeout in milliseconds while WeChat holds a write lock. */
   busyTimeoutMs?: number
+  /** Creates a new, empty encrypted database when the file does not exist (writers only). */
+  create?: boolean
 }
 
 const PASSPHRASE_HEX = /^[0-9a-fA-F]{64}$/
@@ -41,7 +43,7 @@ function applyKey(db: Connection, key: DbKey): void {
 /** Opens and verifies one encrypted database. Throws when the key does not fit. */
 export function openEncrypted(file: string, key: DbKey, options: OpenOptions): Connection {
   const attempt = (readonly: boolean): Connection => {
-    const db = new Database(file, { readonly, fileMustExist: true })
+    const db = new Database(file, { readonly, fileMustExist: !(options.create && !readonly) })
     try {
       applyKey(db, key)
       db.pragma(`busy_timeout=${Math.max(0, Math.floor(options.busyTimeoutMs ?? 5000))}`)
