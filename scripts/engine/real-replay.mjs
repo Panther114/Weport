@@ -69,7 +69,12 @@ const failures = []
 const stats = new Map()
 // Documented intentional differences (docs/engine/differences.json), matched
 // against the synthetic request as in host-replay.
-const allow = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'engine', 'differences.json'), 'utf8')).hostDifferences || []
+const differenceFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'engine', 'differences.json'), 'utf8'))
+const allow = differenceFile.hostDifferences || []
+// Real-profile differences accepted by path: { type, path, reason }, `path` a
+// regular expression over the redacted difference path. A result passes when
+// every differing path matches a rule of its type.
+const realAllow = differenceFile.realDifferences || []
 let detailFile = ''
 try {
   // ---- choose real chats by message volume
@@ -164,16 +169,16 @@ try {
     if (Array.isArray(value)) return `array(${value.length})`
     return `object(${Object.keys(value).length})`
   }
-  const differences = (a, b, at = '$', out = []) => {
-    if (out.length >= 14) return out
+  const differences = (a, b, at = '$', out = [], cap = 14) => {
+    if (out.length >= cap) return out
     const sameKind = typeof a === typeof b && Array.isArray(a) === Array.isArray(b) && (a === null) === (b === null)
     if (sameKind && a && typeof a === 'object') {
       const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])]
       for (const key of keys) {
         const label = Array.isArray(a) ? `[${key}]` : `.${privateKey(key) ? `<key#${hash(key)}>` : key}`
         if (!(key in a) || !(key in b)) out.push(`${at}${label}: ${key in a ? 'missing in v2' : 'extra in v2'}`)
-        else differences(a[key], b[key], at + label, out)
-        if (out.length >= 14) break
+        else differences(a[key], b[key], at + label, out, cap)
+        if (out.length >= cap) break
       }
       return out
     }
@@ -225,7 +230,29 @@ try {
       const low = Math.min(...la.map((x) => x.count))
       return la.every((x, i) => x.username === lb[i].username || x.count === low)
     })()
-    if (JSON.stringify(a) === JSON.stringify(b) || allowed || newMessagesPrefix || senderCountFix || tieOnly) stat.pass += 1
+    // Phrase lists: the legacy engine ordered equal counts in hash order and cut
+    // the list inside a tie. Counts must agree position by position, and every
+    // phrase above the lowest count must be present on both sides.
+    const phraseKeys = ['phrases', 'myPhrases', 'friendPhrases', 'topPhrases']
+    const phraseTies = (va, vb) => phraseKeys.every((key) => {
+      const la = va?.data?.[key]; const lb = vb?.data?.[key]
+      if (!Array.isArray(la) || !Array.isArray(lb)) return la === lb || JSON.stringify(la) === JSON.stringify(lb)
+      if (la.map((x) => x.count).join() !== lb.map((x) => x.count).join()) return false
+      const low = Math.min(...la.map((x) => x.count))
+      const above = (list) => list.filter((x) => x.count > low).map((x) => `${x.count}:${x.phrase}`).sort().join('\n')
+      return above(la) === above(lb)
+    })
+    const withoutPhrases = (value) => JSON.stringify(value, (key, v) => (phraseKeys.includes(key) ? null : v))
+    const pathRules = realAllow.filter((rule) => rule.type === '*' || rule.type === type)
+    const pathsAllowed = (va, vb) => {
+      const paths = differences(va, vb, '$', [], 100000).map((entry) => entry.split(':')[0])
+      return paths.length > 0 && paths.every((p) => pathRules.some((rule) => new RegExp(rule.path).test(p)))
+    }
+    const phraseOk = phraseKeys.some((key) => a?.data?.[key] !== undefined) && phraseTies(a, b)
+    const realAllowed = pathRules.length > 0 && (
+      pathsAllowed(a, b) || (phraseOk && (withoutPhrases(a) === withoutPhrases(b) || pathsAllowed(JSON.parse(withoutPhrases(a)), JSON.parse(withoutPhrases(b)))))
+    ) || (phraseOk && withoutPhrases(a) === withoutPhrases(b))
+    if (JSON.stringify(a) === JSON.stringify(b) || allowed || newMessagesPrefix || senderCountFix || tieOnly || realAllowed) stat.pass += 1
     else if (typeof mine?.__error === 'string' && mine.__error.startsWith('engine method not implemented')) stat.missing += 1
     else {
       stat.fail += 1
@@ -236,7 +263,7 @@ try {
       const errorText = (value) => (value && typeof value === 'object' && typeof (value.error ?? value.__error) === 'string'
         ? String(value.error ?? value.__error).replace(/wxid_[A-Za-z0-9_-]+|[A-Za-z0-9_-]+@chatroom|gh_[A-Za-z0-9_]+/g, '<USER>').replace(/[A-Z]:\\[^\s"]*/gi, '<PATH>').slice(0, 160)
         : undefined)
-      failures.push({ index, type, request: request?.source ? request.payload : null, legacyError: errorText(a), v2Error: errorText(b), differences: differences(a, b) })
+      failures.push({ index, type, request: request?.source ? request.payload : null, legacyError: errorText(a), v2Error: errorText(b), differences: differences(a, b), unmatched: pathRules.length ? differences(a, b, '$', [], 100000).filter((entry) => !pathRules.some((rule) => new RegExp(rule.path).test(entry.split(':')[0]))).slice(0, 14) : undefined })
     }
     stats.set(type, stat)
   }

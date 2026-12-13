@@ -47,19 +47,19 @@ a zero begin imposes no lower bound.
 
 ### Calendar Buckets
 
-Day, month, year, weekday and hour buckets are taken from the legacy host's
-local calendar. The recorded reference host used the `Europe/London` zone, so
-the same zone is applied here; this keeps results identical on every machine
-and reproduces the recorded host. Weekdays are returned as `0` Sunday through
+Day, month, year, weekday and hour buckets use the process's local time zone,
+as the legacy host did (its C runtime's local time). The goldens are recorded
+and replayed with `TZ=UTC`; the real-profile replay runs both engines in the
+machine zone. Weekdays are returned as `0` Sunday through
 `6` Saturday. Hour buckets are `0`–`23`. Heatmaps are indexed
 `heatmap[weekdayMondayFirst][hour]`, where Monday is row `0` and Sunday is
 row `6`.
 
 ### Session Identity
 
-The account owner is derived from the account directory name as the legacy
-host did: a leading `wxid_` followed by the first underscore-delimited token,
-or the name with a trailing `_` plus four alphanumerics removed. A message is
+The account owner is the account's wxid, the same identity every other domain
+uses (`AccountLayout`); `getMyFootprintStats` accepts an explicit `myWxid`.
+A message is
 *sent* when its resolved sender equals that owner name and *received*
 otherwise. When no sender of a session resolves to the owner, direction is
 unknown: `sent` is `0`, `received` equals the total, and direction-dependent
@@ -123,7 +123,8 @@ A session object holds `total`, `sent`, `received`, `lastTime`, `monthly`
 keyed by month number without a leading zero, and `senders` keyed by the
 decimal `real_sender_id`. The `idMap` is built by reading every message
 shard's `Name2Id` in shard file-name order; a later shard overrides an
-identifier registered by an earlier shard.
+identifier registered by an earlier shard, also when the later name is empty
+(measured).
 
 ### Edge Cases
 
@@ -183,21 +184,30 @@ the distributions absent from this response are not returned.
 | `peakDay` | per session, messages inside the peak-day window |
 | `streak` | longest consecutive-day run: `{ sessionId, days, startDate, endDate }` |
 | `conversation` | per session `{ initiated, received }` conversation starts |
-| `response` | per session `{ avg, count, fastest }` reply delays in seconds |
+| `response` | per session `{ avg, fastest, count }` reply delays in seconds |
 | `topPhrases` | repeated phrases of the owner: `{ phrase, count }[]` |
 
-A conversation start is the first message of a burst; bursts are separated by
-more than one hour. A reply is an owner message that follows a message from
-another sender within 24 hours. Phrase candidates are owner text messages of
-2–20 characters that do not contain a URL, markup or a bracketed sticker name;
-a phrase enters the list at count 2. At most 32 phrases are returned, ordered
-by descending count.
+The rules below were measured against the legacy host on a real profile (six
+private chats and four groups, 12k–25k messages each).
+
+- A conversation start is the first message of a burst; bursts are separated
+  by more than one hour. `conversation` lists only sessions the owner started
+  at least once. The legacy host walked each shard separately, so a chat
+  spanning two shards gained one start at the boundary (seen in one of ten
+  chats); v2 walks the merged stream.
+- A reply is an owner message directly after another sender's message, with a
+  delay greater than zero and below 24 hours, whether or not the gap also
+  starts a new conversation.
+- `avg` is the mean delay with six significant digits.
+- Phrases: see "Phrases" under `getDualReportStats`. `topPhrases` keeps the
+  owner's phrases with a count of at least 2, at most 32.
 
 ### Edge Cases
 
 - An empty session list yields `data: {}`.
 - With no messages the heatmap is 7 × 24 zeros, the per-session maps are empty,
-  `streak` is `{}` and the list fields are empty arrays.
+  `streak` is `{ sessionId: '', days: 0, startDate: '', endDate: '' }` and the
+  list fields are empty arrays.
 - `peakDayBegin` and `peakDayEnd` are normalised like every other timestamp;
   a non-positive window yields an empty `peakDay`.
 - The longest streak is the first session reaching the maximum day count.
@@ -227,15 +237,42 @@ by descending count.
 | `heatmap` | 7 × 24 counts, Monday first |
 | `streak` | `{ days, startDate, endDate }` for this chat |
 | `initiative` | `{ initiated, received }` conversation starts |
-| `response` | `{ avg, count, fastest, slowest }` reply delays in seconds |
+| `response` | `{ avg, fastest, slowest, count }` reply delays in seconds |
 | `phrases` | repeated phrases from either side |
 | `myPhrases` | repeated phrases from the owner |
 | `friendPhrases` | repeated phrases from the other side |
 | `emojis` | reserved; the reference host returns an empty list |
 
-`counts.words` is the number of whitespace-delimited words in text messages
-(type `1`) across both senders. `image`, `voice` and `emoji` count message
-types `3`, `34` and `47`.
+`image`, `voice` and `emoji` count message types `3`, `34` and `47`.
+`initiative` and `response` follow the conversation and reply rules of
+`getAnnualReportExtras`.
+
+### Word Count
+
+`counts.words` covers text messages (type `1`) from both senders. Every CJK
+ideograph is one word, and every other run of non-whitespace characters is one
+word. On English text this equals the legacy count (the fixture's 44 words);
+on Chinese chats the legacy host's unpublished tokeniser gave other values
+that no tested rule reproduced (whitespace tokens, characters, bytes, CJK plus
+Latin runs and their per-sender subsets), so this rule is v2's own.
+
+### Phrases
+
+A text message contributes its whole text, with whitespace runs collapsed to
+one space and the ends trimmed, when that text:
+
+- has 2 to 26 characters (the legacy limit lies between 26 and 29: 26 was the
+  longest phrase seen, 30 the shortest excluded);
+- is not punctuation or symbols alone;
+- does not start with `[` (a sticker code) and contains no `http` or `<`.
+
+`phrases`, `myPhrases` and `friendPhrases` hold up to 50 entries with any
+count, by count descending. Equal counts are ordered by code unit; the legacy
+host used hash order and cut the list inside a tie, so the members of the
+lowest count can differ. A few legacy phrases occur in no message text and
+come from a transformation that was not identified; the real-profile replay
+accepts that difference (`realDifferences` in `docs/engine/differences.json`).
+The service layer derives exclusive phrases from these lists.
 
 ### Edge Cases
 
@@ -262,16 +299,19 @@ types `3`, `34` and `47`.
 ### Outputs
 
 `data` contains `total`, `sent`, `received`, `typeCounts`, `hourly`,
-`idMap: {}` and `sessions`. When messages exist, `sessions[chatroomId]`
-contains `total`, `sent`, `received` and `senders` keyed by sender user name
+`idMap: {}` and `sessions`. When the chat room has message tables,
+`sessions[chatroomId]` is present, with zero counts if the range selects no
+message (measured), and contains `total`, `sent`, `received` and `senders` keyed by sender user name
 (not by numeric id, unlike `getAggregateStats`). `idMap` is always an empty
 object because sender names are already resolved.
 
 ### Edge Cases
 
-- An unknown or empty chat room yields zero totals, empty distributions and
-  empty `sessions`.
-- Senders whose `Name2Id` entry is missing are keyed by their decimal id.
+- An unknown chat room, or one without message tables, yields zero totals,
+  empty distributions and empty `sessions`.
+- Senders whose `Name2Id` user name is empty or missing are left out of
+  `senders`; their messages still count in the totals (measured: real shards
+  hold one such row each).
 - The inclusive range and timestamp normalisation are shared with the other
   methods.
 
@@ -311,7 +351,9 @@ and `diagnostics`.
   `message_content`, `source`.
 - `mention_groups`: per group `session_id`, `count`, `latest_ts`.
 - `diagnostics`: `truncated`, `scanned_dbs` (number of message shard files),
-  `elapsed_ms`, `mention_truncated`, `private_truncated`.
+  `elapsed_ms` (wall-clock duration of the call), `mention_truncated`,
+  `private_truncated`. `scanned_dbs` equals the legacy value on the fixture;
+  on a real profile the legacy host reported more, for no identified reason.
 
 A private session counts a message as incoming when its sender is not the
 owner and outgoing otherwise. It is replied when it has both kinds; its first

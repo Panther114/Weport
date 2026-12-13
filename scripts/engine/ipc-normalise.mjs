@@ -29,7 +29,7 @@ export function normaliseString(value) {
     .replace(/export-[0-9a-f-]{8,}/g, 'export-<ID>')
 }
 
-const TIMING_KEY = /(elapsed|duration|took)(ms|seconds)?$/i
+const TIMING_KEY = /(elapsed|duration|took)_?(ms|seconds)?$/i
 
 export function normalise(value, path = '') {
   if (TIMING_KEY.test(path.split('.').pop() || '') && typeof value === 'number') return '<TIMING>'

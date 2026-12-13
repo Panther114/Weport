@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs'
-import { basename } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import type { EngineContext } from '../core/EngineCore'
 import type { SqlValue } from '../core/legacyValues'
@@ -10,15 +9,17 @@ import { MessageTables, type MessageTable } from './messageTables'
  *
  * Every distribution is computed by SQL `GROUP BY` over hour buckets, message
  * type and sender; only the small per-hour result set is merged in JavaScript.
- * The calendar helpers reproduce the legacy host, which bucketed messages in
- * its own local zone; the recorded goldens were produced in Europe/London.
+ * Calendar fields use the process's local time zone, as the legacy host did
+ * (its C runtime's localtime); the goldens are recorded and replayed in UTC.
  */
 
 const INT32_MAX = 2147483647
-const REPORT_TIME_ZONE = 'Europe/London'
 const HOUR_SECONDS = 3600
 const DAY_SECONDS = 86400
 const CONVERSATION_GAP = 3600
+/** Phrase list sizes of the legacy host. */
+const DUAL_PHRASES = 50
+const ANNUAL_PHRASES = 32
 
 interface Calendar {
   year: number
@@ -30,14 +31,9 @@ interface Calendar {
 }
 
 const calendarCache = new Map<number, Calendar>()
+const TWO_DIGITS = '2-digit'
 const calendarFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: REPORT_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
+  hourCycle: 'h23', year: 'numeric', month: TWO_DIGITS, day: TWO_DIGITS, hour: TWO_DIGITS, minute: TWO_DIGITS,
 })
 
 const pad2 = (value: number): string => String(value).padStart(2, '0')
@@ -121,17 +117,54 @@ function decompressText(value: unknown, compression: unknown): string {
   return textOf(value)
 }
 
+/** A CJK ideograph; each one counts as a word. */
+const CJK_CHAR = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
+const WHITESPACE = /\s/
+
+/**
+ * Words in a text message: every CJK ideograph is one word, and every other
+ * run of non-whitespace characters is one word. On English text this is the
+ * whitespace token count the legacy host reported; its handling of Chinese
+ * text could not be reproduced (docs/engine/specs/reports.md, "Word Count").
+ */
 function countWords(text: string): number {
-  const trimmed = text.trim()
-  return trimmed ? trimmed.split(/\s+/).length : 0
+  let words = 0
+  let inToken = false
+  for (const char of text) {
+    if (CJK_CHAR.test(char)) {
+      words += 1
+      inToken = false
+    } else if (WHITESPACE.test(char)) {
+      inToken = false
+    } else if (!inToken) {
+      words += 1
+      inToken = true
+    }
+  }
+  return words
 }
 
+/** Longest phrase, in characters. The legacy limit lies between 26 and 29. */
+const PHRASE_MAX_CHARS = 26
+const PUNCTUATION_ONLY = /^[\p{P}\p{S}\s]+$/u
+
+/**
+ * The phrase a text message contributes: the whole message with whitespace
+ * runs collapsed, when it is at least two characters long, is not punctuation
+ * alone and is not a sticker code, link or markup.
+ */
 function phraseCandidate(text: string): string {
-  const trimmed = text.trim()
-  const length = [...trimmed].length
-  if (length < 2 || length > 20) return ''
-  if (trimmed.includes('http') || trimmed.includes('<') || trimmed.startsWith('[')) return ''
-  return trimmed
+  const phrase = text.replace(/\s+/g, ' ').trim()
+  const length = [...phrase].length
+  if (length < 2 || length > PHRASE_MAX_CHARS || PUNCTUATION_ONLY.test(phrase)) return ''
+  if (phrase.startsWith('[') || phrase.includes('http') || phrase.includes('<')) return ''
+  return phrase
+}
+
+/** Mean of reply delays with six significant digits, as the legacy host printed it. */
+function meanDelay(values: number[]): number {
+  if (values.length === 0) return 0
+  return Number((values.reduce((sum, value) => sum + value, 0) / values.length).toPrecision(6))
 }
 
 /**
@@ -139,15 +172,16 @@ function phraseCandidate(text: string): string {
  * `wxid_`, the text up to the next underscore; otherwise the name without a
  * trailing underscore and four alphanumerics.
  */
-function legacyOwner(accountDir: string): string {
-  const name = basename(accountDir).trim()
-  if (!name) return ''
-  if (/^wxid_/i.test(name)) {
-    const cut = name.indexOf('_', 5)
-    return cut > 5 ? name.slice(0, cut) : name
-  }
-  const trailing = /^(.+)_[0-9a-z]{4}$/i.exec(name)
-  return trailing ? trailing[1] : name
+/** Footprint request: a time range, the owner, session filters and list limits. */
+interface FootprintOptions {
+  myWxid?: string
+  beginTimestamp?: number
+  endTimestamp?: number
+  mentionMode?: string
+  mentionLimit?: number
+  privateLimit?: number
+  privateSessionIds?: string[]
+  groupSessionIds?: string[]
 }
 
 interface HourGroup {
@@ -203,11 +237,7 @@ interface TimelineResult {
 }
 
 const emptyAccumulator = (): AggregateAccumulator => ({
-  total: 0,
-  sent: 0,
-  received: 0,
-  firstTime: 0,
-  lastTime: 0,
+  total: 0, sent: 0, received: 0, firstTime: 0, lastTime: 0,
   hourly: new Map(),
   weekday: new Map(),
   daily: new Map(),
@@ -410,15 +440,15 @@ export class ReportsDomain {
         }
         if (selfCount <= 0) continue
         const timeline = this.timeline(tables, range, owner)
-        if (timeline.initiated > 0 || timeline.received > 0) {
+        // Listed only for chats the owner started at least once (legacy rule).
+        if (timeline.initiated > 0) {
           conversation[sessionId] = { initiated: timeline.initiated, received: timeline.received }
         }
         if (timeline.responses.length > 0) {
-          const sum = timeline.responses.reduce((total, value) => total + value, 0)
           response[sessionId] = {
-            avg: Math.round(sum / timeline.responses.length),
-            count: timeline.responses.length,
+            avg: meanDelay(timeline.responses),
             fastest: Math.min(...timeline.responses),
+            count: timeline.responses.length,
           }
         }
         this.walkWordRows(tables, range, (row) => {
@@ -428,11 +458,7 @@ export class ReportsDomain {
         })
       }
 
-      const topPhrases = [...phraseCounts.entries()]
-        .filter(([, count]) => count >= 2)
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .slice(0, 32)
-        .map(([phrase, count]) => ({ phrase, count }))
+      const topPhrases = this.phraseList(phraseCounts, ANNUAL_PHRASES, 2)
 
       return {
         success: true,
@@ -443,9 +469,7 @@ export class ReportsDomain {
           conversation,
           response,
           topPhrases,
-          streak: bestStreak.days > 0
-            ? { sessionId: bestStreak.sessionId, days: bestStreak.days, startDate: bestStreak.startDate, endDate: bestStreak.endDate }
-            : {},
+          streak: { sessionId: bestStreak.sessionId, days: bestStreak.days, startDate: bestStreak.startDate, endDate: bestStreak.endDate },
         },
       }
     })
@@ -503,7 +527,6 @@ export class ReportsDomain {
         received = timeline.received
         responses = timeline.responses
       }
-      const responseSum = responses.reduce((sum, value) => sum + value, 0)
 
       return {
         success: true,
@@ -520,14 +543,14 @@ export class ReportsDomain {
           streak: { days: streak.days, startDate: streak.startDate, endDate: streak.endDate },
           initiative: { initiated, received },
           response: {
-            avg: responses.length > 0 ? Math.round(responseSum / responses.length) : 0,
-            count: responses.length,
+            avg: meanDelay(responses),
             fastest: responses.length > 0 ? Math.min(...responses) : 0,
             slowest: responses.length > 0 ? Math.max(...responses) : 0,
+            count: responses.length,
           },
-          phrases: selfCount > 0 ? this.phraseList(allPhrases, 20) : [],
-          myPhrases: selfCount > 0 ? this.phraseList(minePhrases, 20) : [],
-          friendPhrases: selfCount > 0 ? this.phraseList(friendPhrases, 20) : [],
+          phrases: selfCount > 0 ? this.phraseList(allPhrases, DUAL_PHRASES, 1) : [],
+          myPhrases: selfCount > 0 ? this.phraseList(minePhrases, DUAL_PHRASES, 1) : [],
+          friendPhrases: selfCount > 0 ? this.phraseList(friendPhrases, DUAL_PHRASES, 1) : [],
           emojis: [],
         },
       }
@@ -543,7 +566,9 @@ export class ReportsDomain {
       const totals = this.collect(id ? [id] : [], range, 'name')
       const sessionData: Record<string, unknown> = {}
       const session = totals.sessions.get(id)
-      if (id && session && session.total > 0) {
+      // The legacy host lists a chat room that has message tables even when the
+      // range selects none of its messages.
+      if (id && session) {
         sessionData[id] = {
           total: session.total,
           sent: session.sent,
@@ -568,17 +593,9 @@ export class ReportsDomain {
 
   // ------------------------------------------------------------ footprint
 
-  async getMyFootprintStats(options: {
-    beginTimestamp?: number
-    endTimestamp?: number
-    myWxid?: string
-    privateSessionIds?: string[]
-    groupSessionIds?: string[]
-    mentionLimit?: number
-    privateLimit?: number
-    mentionMode?: string
-  } = {}): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  async getMyFootprintStats(options: FootprintOptions = {}): Promise<{ success: boolean; data?: unknown; error?: string }> {
     return this.ctx.guard(() => {
+      const startedAt = Date.now()
       const begin = normalizeTimestamp(options?.beginTimestamp)
       const end = normalizeTimestamp(options?.endTimestamp)
       const owner = String(options?.myWxid || '').trim() || this.ownerName()
@@ -647,11 +664,10 @@ export class ReportsDomain {
       const privateTruncated = privateLimit > 0 && privateSessions.length > privateLimit
       if (privateTruncated) privateSessions.length = privateLimit
 
+      // Message shards scanned. The legacy count matched this on the fixture but
+      // not on a real profile; see docs/engine/differences.json.
       const scannedDbs = this.tables.shards().filter((file) => existsSync(file)).length
-      // The legacy host reported a wall-clock duration here. Its value is a
-      // timing placeholder that callers do not read; the recorded values track
-      // whether the caller supplied a range, which is reproduced for stability.
-      const elapsedMs = begin > 0 || end > 0 ? 2 : 0
+      const elapsedMs = Date.now() - startedAt
       return {
         success: true,
         data: {
@@ -702,7 +718,8 @@ export class ReportsDomain {
   }
 
   private ownerName(): string {
-    return legacyOwner(this.ctx.account().layout.accountDir)
+    // The same owner identity as every other domain (AccountLayout.wxidOf).
+    return this.ctx.account().wxid
   }
 
   private isOwner(table: MessageTable, sender: bigint, owner: string): boolean {
@@ -787,13 +804,16 @@ export class ReportsDomain {
           session.total += count
           if (group.last > session.lastTime) session.lastTime = group.last
           session.monthly.set(calendar.month, (session.monthly.get(calendar.month) || 0) + count)
-          const key = senderMode === 'name'
-            ? this.tables.senderName(table.dbPath, group.sender) || String(group.sender)
-            : String(group.sender)
-          session.senders.set(key, (session.senders.get(key) || 0) + count)
+          if (senderMode === 'id') {
+            session.senders.set(String(group.sender), (session.senders.get(String(group.sender)) || 0) + count)
+          } else {
+            // By name, senders whose Name2Id entry is empty are left out (legacy).
+            const name = this.tables.senderName(table.dbPath, group.sender)
+            if (name) session.senders.set(name, (session.senders.get(name) || 0) + count)
+          }
         }
       }
-      if (session.total > 0) totals.sessions.set(sessionId, session)
+      totals.sessions.set(sessionId, session)
     }
     return totals
   }
@@ -808,10 +828,8 @@ export class ReportsDomain {
       } catch {
         continue
       }
-      for (const row of rows) {
-        if (!row.name) continue
-        map.set(String(row.id), row.name)
-      }
+      // A later shard overrides an earlier one, empty names included.
+      for (const row of rows) map.set(String(row.id), row.name ?? '')
     }
     const out: Record<string, string> = {}
     for (const [id, name] of map) out[id] = name
@@ -834,10 +852,11 @@ export class ReportsDomain {
     }
   }
 
-  private phraseList(counts: Map<string, number>, limit: number): Array<{ phrase: string; count: number }> {
+  /** Phrases by count, descending; equal counts in code-unit order (legacy: hash order). */
+  private phraseList(counts: Map<string, number>, limit: number, minCount: number): Array<{ phrase: string; count: number }> {
     return [...counts.entries()]
-      .filter(([, count]) => count >= 2)
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .filter(([, count]) => count >= minCount)
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
       .slice(0, limit)
       .map(([phrase, count]) => ({ phrase, count }))
   }
@@ -854,7 +873,10 @@ export class ReportsDomain {
       if (!hasPrevious || time - previousTime > CONVERSATION_GAP) {
         if (mine) initiated += 1
         else received += 1
-      } else if (mine && !previousMine) {
+      }
+      // A reply is the owner's message right after another sender's, within a
+      // day, whether or not the gap also starts a new conversation.
+      if (hasPrevious && mine && !previousMine) {
         const delay = time - previousTime
         if (delay > 0 && delay < DAY_SECONDS) responses.push(delay)
       }

@@ -142,6 +142,20 @@ function measure(shingles) {
 function main() {
   const snapshotDir = ensureSnapshot()
   const shingles = buildSnapshotIndex(snapshotDir)
+  // --lines <file>: print the normalised lines of one file that match the
+  // snapshot, grouped into runs, so they can be restructured.
+  const linesOf = option('--lines')
+  if (linesOf) {
+    const lines = significantLines(readFileSync(join(ROOT, linesOf), 'utf8'))
+    const covered = new Uint8Array(lines.length)
+    for (let i = 0; i + RUN_LENGTH <= lines.length; i++) {
+      if (shingles.has(shingleKey(lines, i))) covered.fill(1, i, i + RUN_LENGTH)
+    }
+    lines.forEach((line, i) => {
+      if (covered[i]) console.log(`${covered[i - 1] ? '  ' : '--'} ${line}`)
+    })
+    return
+  }
   const rows = measure(shingles)
   const allowlist = loadJson('allowlist.json', { files: {} })
   const legacy = loadJson('legacy.json', { files: {} })

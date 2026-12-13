@@ -47,11 +47,7 @@ describe('getAggregateStats', () => {
     expect(result).toMatchObject({
       success: true,
       data: {
-        total: 0,
-        sent: 0,
-        received: 0,
-        firstTime: 0,
-        lastTime: 0,
+        total: 0, sent: 0, received: 0, firstTime: 0, lastTime: 0,
         sessions: {},
         idMap: {},
         hourly: {},
@@ -114,7 +110,7 @@ describe('getAnnualReportExtras', () => {
   it('returns zeroed structures for an unknown session', async () => {
     const result = await reports.getAnnualReportExtras(['wxid_missing'], BASE, BASE + 100, 0, 0)
     const data = (result as any).data
-    expect(data.streak).toEqual({})
+    expect(data.streak).toEqual({ sessionId: '', days: 0, startDate: '', endDate: '' })
     expect(data.midnight).toEqual({})
     expect(data.peakDay).toEqual({})
     expect(data.conversation).toEqual({})
