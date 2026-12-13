@@ -7,8 +7,11 @@
 // vs new) are compared by scripts/engine/ipc-diff.mjs.
 //
 // Usage: node scripts/engine/ipc-record.mjs --app <appDir> --out <record.json>
+//        node scripts/engine/ipc-record.mjs --exe <packaged executable> --out <record.json>
 //   <appDir> is a directory whose package.json "main" points at a built
 //   dist-electron/main.js, for example .cache/oracle-src or the repository root.
+//   --exe launches a packaged build instead (release/win-unpacked/Weport.exe),
+//   which also covers app.asar packaging and unpacked native modules.
 import { _electron } from 'playwright-core'
 import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
@@ -22,6 +25,7 @@ import { canonicaliseExports, normalise } from './ipc-normalise.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback }
+const packagedExe = arg('--exe', '') ? path.resolve(arg('--exe', '')) : ''
 const appDir = path.resolve(arg('--app', ROOT))
 const outFile = path.resolve(arg('--out', path.join(ROOT, '.cache', 'ipc-records', 'record.json')))
 const only = arg('--only', '')
@@ -60,8 +64,10 @@ fs.writeFileSync(path.join(profile, 'Weport-config.json'), JSON.stringify({
 const env = { ...process.env, WEPORT_PROBE_OFFSCREEN: '1', TZ: 'UTC' } // see host-direct-record.mjs: the only zone the legacy DLL and Node read alike
 for (const name of Object.keys(env)) if (name === 'ELECTRON_RUN_AS_NODE' || name === 'WEPORT_UI_DEMO' || name === 'VITE_DEV_SERVER_URL' || name.startsWith('WEPORT_SCREENSHOT_')) delete env[name]
 const electronExe = path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
-const app = await _electron.launch({ executablePath: electronExe, args: [appDir, '--background', `--user-data-dir=${profile}`], env, cwd: appDir, timeout: 180000 })
-const record = { app: path.relative(ROOT, appDir) || '.', calls: {}, exports: {} }
+const app = packagedExe
+  ? await _electron.launch({ executablePath: packagedExe, args: ['--background', `--user-data-dir=${profile}`], env, cwd: path.dirname(packagedExe), timeout: 180000 })
+  : await _electron.launch({ executablePath: electronExe, args: [appDir, '--background', `--user-data-dir=${profile}`], env, cwd: appDir, timeout: 180000 })
+const record = { app: packagedExe ? path.basename(packagedExe) : path.relative(ROOT, appDir) || '.', calls: {}, exports: {} }
 // Engine host lines (spawn route, shadow comparisons) from the main process;
 // they carry request types, counts and timings only.
 for (const stream of [app.process().stdout, app.process().stderr]) {
