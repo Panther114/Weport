@@ -107,3 +107,19 @@ release-commit-msg.txt
 /infra/telemetry-worker/
 
 .claude/
+
+# 内部工作资料：代理说明、设计稿、版本验收与研究记录，只保留在本地，不发布到仓库
+/AGENTS.md
+/DESIGN.md
+/docs/agents/
+/docs/superpowers/
+/docs/research/
+/docs/reference/
+/docs/cross-platform-verification.md
+/docs/v0.*.md
+/docs/v1.*.md
+/docs/v1.*.json
+/docs/screenshots/current-capture.json
+
+# README 截图审阅目录（npm run screenshots:readme 生成，含真实账号的脱敏截图与日志）
+/.readme-shots/

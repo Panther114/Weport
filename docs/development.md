@@ -14,7 +14,8 @@ npm run build:flash               # Windows: 构建 WeportFlash 便携导出工�
 npm run build:dir                 # 当前平台免安装构建（Mac 同样编译 helper、校验原生库）
 npm run build:mac                 # macOS: 构建 DMG + ZIP（arm64）
 powershell -ExecutionPolicy Bypass -File scripts/capture-ui.ps1   # Windows UI 冒烟测试（自动截屏 + 内容断言）
-powershell -ExecutionPolicy Bypass -File scripts/capture-ui.ps1 -PublishToDocs   # 生成并发布 README 截图
+npm run screenshots:readme          # 从真实账号副本生成脱敏 README 截图，输出到 .readme-shots/ 供审阅
+npm run screenshots:readme:publish  # 把审阅过的 .readme-shots/ 图片写入 docs/screenshots/，不重新截图
 ```
 
 ### Apple Silicon macOS 本机构建
@@ -46,7 +47,23 @@ node scripts/verify-mac-positive-native.mjs release
 - WeportAI 三栏在窄窗口下中间一栏不低于 300px；
 - **屏幕上不出现 `undefined` / `NaN` / `[object Object]`** —— 页面渲染成功、非空白，却把 `undefined` 写给用户看，是断言抓不到的一类缺陷。
 
-该模式**全部使用脱敏演示数据**（假路径、假密钥、演示账号），不会把真实个人信息截进 README；`-PublishToDocs` 会把截图发布到 `docs/screenshots/`。调试 AI 页面时可用 `WEPORT_TRACE_AI=1` 把渲染进程实际发出的 `ai:*` 调用打到 stdout。
+该模式**全部使用演示数据**（假路径、假密钥、演示账号），只用于界面回归，不写入 `docs/screenshots/`（`-PublishToDocs` 已停用，以免演示截图覆盖 README 图片）。
+
+README 截图由 `scripts/capture-readme-screenshots.ps1` 生成，数据取自本机 `%APPDATA%\Weport` 配置的临时副本。流程：
+
+1. 运行 `npm run screenshots:readme`（约 6 分钟）。命令先执行 `vite build`，再在隐藏、离屏的窗口中截图，结果写入项目内的 `.readme-shots/`（已加入 `.gitignore`），每次运行先清空该目录。
+2. 逐张检查 `.readme-shots/` 中 README 引用的 17 张图片：不得出现真实姓名、群名、头像、聊天内容、微信号或本机路径。
+3. 确认无误后运行 `npm run screenshots:readme:publish`。该命令不重新截图，只把审阅过的图片按 README 文件名复制到 `docs/screenshots/`，因此发布的正是审阅过的版本。虚构名称按原值哈希生成，重复运行时保持一致。
+
+隐私处理实现位于 `electron/screenshot/readmeRedaction.ts`，规则由同目录的单元测试锁定：
+
+- 主进程在数据进入渲染进程之前改写数据类 IPC 通道：联系人与群聊名称替换为固定映射的虚构名称，消息、朋友圈与笔记文字替换为长度相近的示例句子（WeportAI 与 WeBot 使用分析口吻的句子），XML 正文只改写可见文本，`[图片]` 等类型标记与 ID、时间、数值保持不变。
+- 渲染进程对全部内容图片（头像、聊天图片、朋友圈媒体、表情、视频封面）施加按尺寸自适应的玻璃模糊；每次截图前再扫描一遍页面，替换残留的真实姓名、微信号、群 ID、用户目录与副本目录，并在日志中输出 `[privacy] <文件>: fallback replacements=N`。微信号与路径由这一步处理，N 小于 5 属于正常；出现较大的 N 或审阅中发现未替换的文字时，应在 `readmeRedaction.ts` 中补充字段规则和对应测试，再重新截图。
+- 未完成兜底扫描（例如渲染进程无响应 20 秒）的画面不会保存。
+
+该模式不监听 HTTP/MCP 端口，不启动 WeBot 调度、消息推送与朋友圈防删除，不打开通知监听，副本在结束后删除。运行前无需退出正在使用的 Weport。
+
+调试 AI 页面时可用 `WEPORT_TRACE_AI=1` 把渲染进程实际发出的 `ai:*` 调用打到 stdout。
 
 v0.9 的端到端 QA 使用 `WEPORT_V09_DUMP=1` 模式：以脱敏演示数据驱动真实页面渲染（朋友圈 / 分析入口 / 全局分析 / 年度报告 / 群聊分析 / 成员画像），逐页断言关键 DOM 节点与渲染进程 console 错误数，结果写入 `WEPORT_V09_DUMP_OUT` 目录（JSON + 日志），失败退出码非 0：
 

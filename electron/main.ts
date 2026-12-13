@@ -17,6 +17,11 @@ if (process.argv.includes('--wcdb-host')) {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   require(join(__dirname, 'wcdbHost.js'))
 } else {
+  // README 真实数据截图：必须在 appMain 注册任何 IPC 处理器之前包装 ipcMain.handle。
+  if (process.env.WEPORT_SCREENSHOT_POPUP === '1' && process.env.WEPORT_REAL_SCREENSHOT === '1') {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    require('./screenshot/readmeRedaction').installReadmeIpcRedaction()
+  }
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { startApp } = require('./appMain')
   startApp()

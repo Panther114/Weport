@@ -23,6 +23,8 @@
     "test:native-assets": "node --test scripts/verify-native-assets.test.cjs scripts/verify-packaged-native.test.cjs scripts/verify-mac-native.test.cjs scripts/verify-linux-native.test.cjs",
     "test:unit:watch": "vitest",
     "bench": "node scripts/bench-perf.mjs",
+    "screenshots:readme": "vite build --config vite.config.mts && powershell -ExecutionPolicy Bypass -File scripts/capture-readme-screenshots.ps1",
+    "screenshots:readme:publish": "powershell -ExecutionPolicy Bypass -File scripts/capture-readme-screenshots.ps1 -Publish",
     "bench:installed": "node scripts/bench-perf.mjs --installed",
     "bench:update": "node scripts/bench-perf.mjs --update",
     "test": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && node --test scripts/build-desktop.test.cjs scripts/verify-native-assets.test.cjs scripts/verify-packaged-native.test.cjs scripts/verify-mac-native.test.cjs scripts/verify-linux-native.test.cjs scripts/groundedness-rubric.test.mjs scripts/scan-export-harness.test.mjs && vitest run && vite build --config vite.config.mts && powershell -ExecutionPolicy Bypass -File scripts/capture-ui.ps1",

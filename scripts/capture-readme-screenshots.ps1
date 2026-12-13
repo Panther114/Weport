@@ -1,32 +1,86 @@
 # Capture README screenshots from the user's real Weport configuration without
-# exposing the source profile. The app receives a temporary clone, applies its
-# renderer privacy mask in WEPORT_REAL_SCREENSHOT mode, and this script copies
-# only the image assets referenced by README.md into docs/screenshots.
+# exposing personal information. The app runs on a temporary clone of the
+# profile in WEPORT_REAL_SCREENSHOT mode:
+#   - electron/screenshot/readmeRedaction.ts rewrites names (pseudonyms) and
+#     message / Moments / note text (neutral sentences) in the main process
+#     before any data reaches the renderer;
+#   - the renderer applies an adaptive glass blur to every content image
+#     (avatars, chat images, Moments media, stickers, video covers) and sweeps
+#     remaining real names, WeChat IDs and the home directory before each frame.
+# The window is never shown (hidden + off-screen), background services that
+# write to WeChat data or open ports are disabled, and the clone is deleted
+# afterwards.
+#
+# Two steps, so that exactly the reviewed images are published:
+#   1. (default) capture into $OutputDir (.readme-shots/, gitignored) for review;
+#   2. -Publish: copy the README images from $OutputDir to docs/screenshots
+#      without capturing again.
+# npm run screenshots:readme / screenshots:readme:publish wrap both steps; the
+# first also runs `vite build`, because the redaction code lives in the source
+# tree and the default target is the development build.
 [CmdletBinding()]
 param(
   [string]$Executable = "",
-  [string]$ProjectRoot = (Resolve-Path "$PSScriptRoot\..").Path,
+  [string]$ProjectRoot = "",
   [string]$SourceUserDataDir = (Join-Path $env:APPDATA "Weport"),
   [string]$UserDataDir = (Join-Path $env:TEMP ("weport-readme-profile-" + [guid]::NewGuid().ToString('N'))),
-  [string]$OutputDir = (Join-Path $env:TEMP ("weport-readme-screenshots-" + [guid]::NewGuid().ToString('N'))),
-  [string]$DocsDir = ""
+  [string]$OutputDir = "",
+  [string]$DocsDir = "",
+  # Publish the reviewed images in $OutputDir to docs/screenshots; no capture.
+  [switch]$Publish
 )
 
 $ErrorActionPreference = 'Stop'
+# $PSScriptRoot is empty inside a [CmdletBinding()] parameter default under
+# `powershell -File`, which used to resolve the root to the drive root.
+if (-not $ProjectRoot) { $ProjectRoot = Split-Path -Parent $PSScriptRoot }
+if (-not $OutputDir) { $OutputDir = Join-Path $ProjectRoot ".readme-shots" }
+if (-not $DocsDir) { $DocsDir = Join-Path $ProjectRoot "docs\screenshots" }
 
-if (-not $Executable) {
-  $installed = Join-Path $env:LOCALAPPDATA "Programs\Weport\Weport.exe"
-  $packaged = Join-Path $ProjectRoot "release\win-unpacked\Weport.exe"
-  if (Test-Path -LiteralPath $installed) {
-    $Executable = $installed
-  } elseif (Test-Path -LiteralPath $packaged) {
-    $Executable = $packaged
-  } else {
-    throw "Weport.exe was not found. Pass -Executable explicitly."
-  }
+# App capture name -> README asset name. Every entry is referenced by README.md
+# (popup.png also by docs/agents/ui-surfaces.md).
+$mapping = [ordered]@{
+  'reader.png' = 'reader.png'
+  'search.png' = 'search.png'
+  'export.png' = 'export.png'
+  'archive.png' = 'archive.png'
+  'poster.png' = 'poster.png'
+  'ai.png' = 'ai.png'
+  'webot.png' = 'webot.png'
+  'webot-notes.png' = 'webot-notes.png'
+  'sns.png' = 'sns.png'
+  'analytics-hub.png' = 'analytics.png'
+  'weclone.png' = 'weclone.png'
+  'notifications.png' = 'notifications.png'
+  'antirecall.png' = 'antirecall.png'
+  'settings.png' = 'settings.png'
+  'diagnostics.png' = 'diagnostics.png'
+  'settings-storage.png' = 'settings-storage.png'
+  'popup.png' = 'popup.png'
 }
-if (-not $DocsDir) {
-  $DocsDir = Join-Path $ProjectRoot "docs\screenshots"
+
+if ($Publish) {
+  $missing = @($mapping.Keys | Where-Object { -not (Test-Path -LiteralPath (Join-Path $OutputDir $_) -PathType Leaf) })
+  if ($missing.Count -gt 0) {
+    throw "Reviewed captures are missing in ${OutputDir}: $($missing -join ', '). Run: npm run screenshots:readme"
+  }
+  New-Item -ItemType Directory -Force -Path $DocsDir | Out-Null
+  foreach ($entry in $mapping.GetEnumerator()) {
+    Copy-Item -LiteralPath (Join-Path $OutputDir $entry.Key) -Destination (Join-Path $DocsDir $entry.Value) -Force
+    Write-Output "  $($entry.Key) -> docs/screenshots/$($entry.Value)"
+  }
+  Write-Output "Published $($mapping.Count) reviewed images to $DocsDir"
+  exit 0
+}
+
+$ProjectRootArg = $null
+if (-not $Executable) {
+  # Default: the development build, which always contains the current redaction layer.
+  $Executable = Join-Path $ProjectRoot "node_modules\electron\dist\electron.exe"
+  $ProjectRootArg = $ProjectRoot
+  if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "dist-electron\main.js"))) {
+    throw "dist-electron\main.js is missing. Run: npx vite build --config vite.config.mts"
+  }
 }
 
 if (-not (Test-Path -LiteralPath $SourceUserDataDir -PathType Container)) {
@@ -39,13 +93,24 @@ if (-not (Test-Path -LiteralPath $sourceConfig -PathType Leaf)) {
 
 New-Item -ItemType Directory -Force -Path $UserDataDir | Out-Null
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
-New-Item -ItemType Directory -Force -Path $DocsDir | Out-Null
 Get-ChildItem -LiteralPath $OutputDir -File -ErrorAction SilentlyContinue |
   ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 
 # Copy only state needed to render the real account. Caches, lock files, logs,
 # cookies, and the original profile directory stay out of the clone.
 Copy-Item -LiteralPath $sourceConfig -Destination (Join-Path $UserDataDir 'Weport-config.json') -Force
+# Chromium keeps the DPAPI-wrapped Safe Storage key in Local State; without it the
+# clone cannot decrypt the copied "safe:" values (database key, provider keys).
+$sourceLocalState = Join-Path $SourceUserDataDir 'Local State'
+if (Test-Path -LiteralPath $sourceLocalState -PathType Leaf) {
+  Copy-Item -LiteralPath $sourceLocalState -Destination (Join-Path $UserDataDir 'Local State') -Force
+}
+foreach ($dataDir in @('webot', 'weclone', 'annotations', 'search-index')) {
+  $sourceData = Join-Path $SourceUserDataDir $dataDir
+  if (Test-Path -LiteralPath $sourceData -PathType Container) {
+    Copy-Item -LiteralPath $sourceData -Destination $UserDataDir -Recurse -Force
+  }
+}
 $sourceConfigBackup = Join-Path $SourceUserDataDir 'Weport-config.json.bak'
 if (Test-Path -LiteralPath $sourceConfigBackup -PathType Leaf) {
   Copy-Item -LiteralPath $sourceConfigBackup -Destination (Join-Path $UserDataDir 'Weport-config.json.bak') -Force
@@ -107,17 +172,18 @@ try {
   $env:WEPORT_SCREENSHOT_POPUP = '1'
   $env:WEPORT_REAL_SCREENSHOT = '1'
   $env:WEPORT_SCREENSHOT_OUT = $OutputDir
+  $env:WEPORT_PROBE_OFFSCREEN = '1'
   $env:WEPORT_FATAL_LOG = $fatalLog
   Remove-Item Env:ELECTRON_NO_ATTACH_CONSOLE -ErrorAction SilentlyContinue
 
   Write-Output "Launching real-profile screenshot capture with $Executable"
   Write-Output "Using isolated profile clone: $UserDataDir"
-  $process = Start-Process -FilePath $Executable `
-    -ArgumentList @("--user-data-dir=$UserDataDir") `
-    -PassThru -RedirectStandardOutput $appOut -RedirectStandardError $appErr
-  if (-not $process.WaitForExit(300000)) {
+  $processArgs = if ($ProjectRootArg) { @($ProjectRootArg, "--user-data-dir=$UserDataDir") } else { @("--user-data-dir=$UserDataDir") }
+  $process = Start-Process -FilePath $Executable -ArgumentList $processArgs `
+    -WindowStyle Hidden -PassThru -RedirectStandardOutput $appOut -RedirectStandardError $appErr
+  if (-not $process.WaitForExit(900000)) {
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-    throw "Real-profile screenshot capture timed out after 300 seconds. See $OutputDir"
+    throw "Real-profile screenshot capture timed out after 900 seconds. See $OutputDir"
   }
   $exitCode = $process.ExitCode
   if ($null -eq $exitCode) {
@@ -137,28 +203,22 @@ try {
     throw "Real-profile screenshot capture exited with code $exitCode."
   }
 
-  $mapping = [ordered]@{
-    'main.png' = 'connect.png'
-    'export.png' = 'export.png'
-    'sns.png' = 'sns.png'
-    'analytics-hub.png' = 'analytics-hub.png'
-    'analytics-global.png' = 'analytics-global.png'
-    'analytics-group.png' = 'analytics-group.png'
-    'annual-report.png' = 'annual-report.png'
-    'ai.png' = 'ai.png'
-    'settings.png' = 'settings.png'
-    'popup.png' = 'popup.png'
-  }
+  $privacyLines = Select-String -LiteralPath $appOut -Pattern '^\[privacy\]' -ErrorAction SilentlyContinue
+  if ($privacyLines) { $privacyLines | ForEach-Object { Write-Output "  $($_.Line)" } }
+  $missing = @()
   foreach ($entry in $mapping.GetEnumerator()) {
     $source = Join-Path $OutputDir $entry.Key
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { $missing += $entry.Key; continue }
     Assert-ImageHasContent $source $entry.Key
-    Copy-Item -LiteralPath $source -Destination (Join-Path $DocsDir $entry.Value) -Force
   }
-  Write-Output "Published only screenshot assets to $DocsDir"
+  if ($missing.Count -gt 0) { Write-Warning "Not captured: $($missing -join ', ')" }
+  Write-Output "Captures for review: $OutputDir"
+  Write-Output "Review every image, then run: npm run screenshots:readme:publish"
 } finally {
   Remove-Item Env:WEPORT_SCREENSHOT_POPUP -ErrorAction SilentlyContinue
   Remove-Item Env:WEPORT_REAL_SCREENSHOT -ErrorAction SilentlyContinue
   Remove-Item Env:WEPORT_SCREENSHOT_OUT -ErrorAction SilentlyContinue
+  Remove-Item Env:WEPORT_PROBE_OFFSCREEN -ErrorAction SilentlyContinue
   Remove-Item Env:WEPORT_FATAL_LOG -ErrorAction SilentlyContinue
 
   if ($cloneCreated -and (Test-Path -LiteralPath $UserDataDir)) {

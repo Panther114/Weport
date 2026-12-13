@@ -365,28 +365,8 @@ if ($BackgroundPath) {
 Write-Output "Screenshots written to $OutputDir"
 
 if ($PublishToDocs) {
-  $docsDir = Join-Path $ProjectRoot "docs\screenshots"
-  New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
-  Copy-Item $mainPng (Join-Path $docsDir "connect.png") -Force
-  Copy-Item $exportPng (Join-Path $docsDir "export.png") -Force
-  Copy-Item $antirecallPng (Join-Path $docsDir "antirecall.png") -Force
-  Copy-Item $notificationsPng (Join-Path $docsDir "notifications.png") -Force
-  Copy-Item $aiPng (Join-Path $docsDir "ai.png") -Force
-  Copy-Item $popupPng (Join-Path $docsDir "popup.png") -Force
-  Copy-Item $snsPng (Join-Path $docsDir "sns.png") -Force
-  Copy-Item $hubPng (Join-Path $docsDir "analytics-hub.png") -Force
-  Copy-Item $globalPng (Join-Path $docsDir "analytics-global.png") -Force
-  Copy-Item $annualPng (Join-Path $docsDir "annual-report.png") -Force
-  Copy-Item $groupPng (Join-Path $docsDir "analytics-group.png") -Force
-  Copy-Item $settingsPng (Join-Path $docsDir "settings.png") -Force
-  # v1.0 新增界面：README 的截图清单必须覆盖新功能，否则新东西在 README 里根本
-  # 不存在。设置页第二张是「外观」分类（背景图 / 强调色 / 密度 / 主题）。
-  Copy-Item $settingsAppearancePng (Join-Path $docsDir "settings-appearance.png") -Force
-  Copy-Item $webotPng (Join-Path $docsDir "webot.png") -Force
-  Copy-Item $webotNotesPng (Join-Path $docsDir "webot-notes.png") -Force
-  Copy-Item $weclonePng (Join-Path $docsDir "weclone.png") -Force
-  foreach ($pageName in @('reader', 'search', 'poster', 'diagnostics')) {
-    Copy-Item (Join-Path $OutputDir "$pageName.png") (Join-Path $docsDir "$pageName.png") -Force
-  }
-  Write-Output "Published screenshots to $docsDir"
+  # README screenshots now come from the redacted real-profile workflow
+  # (npm run screenshots:readme). Publishing demo captures here would silently
+  # overwrite them, so this switch only reports where the captures are.
+  Write-Warning "-PublishToDocs no longer writes docs/screenshots. Use: npm run screenshots:readme (see docs/development.md). Demo captures remain in $OutputDir"
 }

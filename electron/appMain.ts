@@ -26,6 +26,7 @@ import {
   net,
 } from 'electron'
 import { pathToFileURL } from 'url'
+import { buildRendererPrivacyScript, getReadmeRedactionState, readmeReplacementTable, redactReadmeValue, registerReadmeIdentity } from './screenshot/readmeRedaction'
 import { fileURLToPath } from 'url'
 import * as os from 'os'
 import { videoService } from './services/videoService'
@@ -2323,6 +2324,7 @@ function ensureWeBotService(): WeBotService {
 
 /** Keep catch-up scheduling active only while at least one schedule is enabled. */
 function syncWeBotScheduler(): void {
+  if (isRealScreenshotMode) return
   const service = ensureWeBotService()
   if (!weBotMessageMonitor) {
     const account = () => String(configService?.getMyWxidCleaned() || configService?.get('myWxid') || '').trim()
@@ -2558,7 +2560,7 @@ export function registerIpcHandlers() {
     if (['messagePushEnabled', 'messagePushRespectWechatMute', 'notificationEnabled', 'antiRevokeAutoApplyNewGroups', 'dbPath', 'decryptKey', 'myWxid'].includes(key)) {
       // 关闭推送时同步停掉轮询/监控并释放 WCDB 连接（此前只会在开启时 start，
       // 关闭路径从不 stop，连接会一直占着）
-      if (configService?.get('messagePushEnabled') || configService?.get('antiRevokeAutoApplyNewGroups')) messagePushService?.start()
+      if (!isRealScreenshotMode && (configService?.get('messagePushEnabled') || configService?.get('antiRevokeAutoApplyNewGroups'))) messagePushService?.start()
       else messagePushService?.stop()
       await messagePushService?.handleConfigChanged(key)
     }
@@ -2566,7 +2568,7 @@ export function registerIpcHandlers() {
       // 连接条件就绪后预热联系人缓存（首次使用即可显示真实昵称）
       scheduleContactWarmup()
       syncWeBotScheduler()
-      ensureSnsProtectionService().start()
+      if (!isRealScreenshotMode) ensureSnsProtectionService().start()
     }
     return { success: true }
   })
@@ -6105,101 +6107,44 @@ async function runScreenshotMode() {
   // never writes a modified copy of the user's database or config.
   const installScreenshotPrivacyMask = async (win: BrowserWindow, label: string) => {
     if (!isRealScreenshotMode || win.isDestroyed()) return
-    const selectors = [
-      '[data-username]',
-      '[data-session-id]',
-      '[aria-label*="wxid"]',
-      '[title*="wxid"]',
-      '.account-item strong',
-      '.account-item > div > span',
-      '.account-item > span:not(.account-avatar)',
-      '.account-name',
-      '.account-id',
-      '.session-name',
-      '.session-id',
-      '.session-title',
-      '.contact-name',
-      '.contact-id',
-      '.display-name',
-      '.nickname',
-      '.username',
-      '.wxid',
-      '.group-item-name',
-      '.group-member-name',
-      '.group-detail-title',
-      '.member-name',
-      '.ranking-name',
-      '.export-session-copy strong',
-      '.export-session-copy > span',
-      '.author-name',
-      '.sns-author-name',
-      '.post-text',
-      '.post-location-text',
-      '.comment-user',
-      '.comment-content',
-      '.likes-text',
-      '.annual-friend-name',
-      '.annual-monthly-name',
-      '.annual-hero .stat-card:last-child .stat-sub',
-      '.annual-mutual > div > b',
-      '.dual-report-friend-name',
-      '.dual-report-friend-id',
-      '.media-image',
-      '.sns-media-item video',
-      '.sns-link-card img',
-      '.notification-title',
-      '.notification-body',
-    ]
     try {
-      const installed = await win.webContents.executeJavaScript(
-        `(() => {
-          const selectors = ${JSON.stringify(selectors)};
-          const styleId = '__weport-real-screenshot-privacy-style';
-          const className = 'weport-real-screenshot-private';
-          const root = document.documentElement;
-          if (!root) return false;
-          let style = document.getElementById(styleId);
-          if (!style) {
-            style = document.createElement('style');
-            style.id = styleId;
-            style.textContent = '.' + className + ', ' + selectors.join(', ') + ' { filter: blur(9px) !important; }';
-            document.head.appendChild(style);
-          }
-          const redact = (node) => {
-            if (!(node instanceof Element) || node.classList.contains(className)) return;
-            for (const selector of selectors) {
-              try {
-                if (node.matches(selector)) {
-                  node.classList.add(className);
-                  break;
-                }
-              } catch (_) { /* ignore an unsupported selector */ }
-            }
-          };
-          const mark = (node) => {
-            if (!node || typeof node.querySelectorAll !== 'function') return;
-            redact(node);
-            for (const selector of selectors) {
-              try { node.querySelectorAll(selector).forEach(redact); } catch (_) { /* noop */ }
-            }
-          };
-          mark(document);
-          if (!window.__weportRealScreenshotPrivacyObserver) {
-            const observer = new MutationObserver((mutations) => {
-              for (const mutation of mutations) {
-                for (const node of mutation.addedNodes) mark(node);
-              }
-            });
-            observer.observe(root, { childList: true, subtree: true });
-            window.__weportRealScreenshotPrivacyObserver = observer;
-          }
-          return true;
-        })()`,
-        true,
-      )
-      if (!installed) log(`[privacy:${label}] document not ready`)
+      registerReadmeIdentity([
+        String(configService?.get('myWxid') || ''),
+        String(configService?.getMyWxidCleaned?.() || ''),
+      ])
+      const replaced = await win.webContents.executeJavaScript(buildRendererPrivacyScript(), true)
+      log(`[privacy:${label}] readme privacy layer installed (initial replacements=${replaced})`)
     } catch (error) {
-      log(`[privacy:${label}] mask install failed:`, error)
+      log(`[privacy:${label}] privacy layer install failed:`, error)
+    }
+  }
+  /** 每次截图前：刷新映射表并扫描整页；返回兜底替换次数（>0 表示有字段漏过数据层）。 */
+  const readmePrivacySweep = async (win: BrowserWindow, file: string): Promise<boolean> => {
+    if (!isRealScreenshotMode) return true
+    if (win.isDestroyed()) return false
+    try {
+      const table = JSON.stringify(readmeReplacementTable())
+      // 渲染进程卡住时 executeJavaScript 永不返回；超时后记录并继续，由人工审阅兜底。
+      const count = await Promise.race([
+        win.webContents.executeJavaScript(
+          `(() => { if (!window.__weportReadmeSweep) return -1; window.__weportReadmeSetTable(${table}); return window.__weportReadmeSweep(); })()`,
+          true,
+        ),
+        sleep(20_000).then(() => 'timeout'),
+      ])
+      if (count === 'timeout') {
+        // 未完成兜底扫描的画面不保存
+        console.warn(`[privacy] ${file}: sweep timed out; capture skipped`)
+        return false
+      }
+      if (count === -1) await installScreenshotPrivacyMask(win, file)
+      const stateNow = getReadmeRedactionState()
+      console.log(`[privacy] ${file}: fallback replacements=${count} names=${stateNow.names.size} ids=${stateNow.ids.size} texts=${stateNow.replacedTexts}`)
+      await sleep(250)
+      return true
+    } catch (error) {
+      log(`[privacy] sweep before ${file} failed; capture skipped:`, error)
+      return false
     }
   }
 
@@ -6224,6 +6169,7 @@ async function runScreenshotMode() {
   // 两帧 PNG 字节完全一致 = 画面已静止（入场动画/滚动/渐隐/半透明帧都会失败重试）。
   // 这样 README 里的截图永远不会是淡出中的残影帧
   const saveStable = async (win: BrowserWindow, file: string, threshold = 12, maxAttempts = 40) => {
+    if (!(await readmePrivacySweep(win, file))) return false
     // 输入框获得焦点时光标闪烁会让两帧永远不一致（CI 软渲染下尤其明显），
     // 拍照前统一失焦
     try {
@@ -6260,6 +6206,7 @@ async function runScreenshotMode() {
    * 入场动画在上层已经等过，不会截到淡出的中间帧。
    */
   const saveNonBlank = async (win: BrowserWindow, file: string, threshold = 12, attempts = 6) => {
+    if (!(await readmePrivacySweep(win, file))) return false
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const image = await captureWithTimeout(win, 8000)
       if (image) {
@@ -6429,11 +6376,14 @@ async function runScreenshotMode() {
       // 复述左侧栏状态的 .checklist 面板（同一事实在一屏里出现两次没有价值），
       // 因此旧选择器不再存在。
       if (await waitForDom('.notification-settings .setting-row, .setting-row')) {
-        mainWindow.webContents.executeJavaScript(
-          `(() => { const s = document.querySelector('.switch-label input'); if (s && !s.checked) { s.click(); return true } return false })()`,
-          true,
-        )
-        await waitForDom('.status-dot.listening')
+        // 真实数据截图不打开监听：那会让副本进程启动真实消息推送，在用户桌面弹出通知。
+        if (!isRealScreenshotMode) {
+          mainWindow.webContents.executeJavaScript(
+            `(() => { const s = document.querySelector('.switch-label input'); if (s && !s.checked) { s.click(); return true } return false })()`,
+            true,
+          )
+          await waitForDom('.status-dot.listening')
+        }
         // 呼吸动画会破坏「两帧一致」稳定判定：截图前临时禁用
         mainWindow.webContents.executeJavaScript(
           `(() => { const st = document.createElement('style'); st.textContent = '.status-dot.listening { animation: none !important; box-shadow: 0 0 0 4px rgba(159,232,168,0.25) !important; }'; document.head.appendChild(st); return true })()`,
@@ -6545,8 +6495,8 @@ async function runScreenshotMode() {
             payload = {
               ...payload,
               sessionId,
-              title: String(candidate.displayName || sessionId),
-              content: content.slice(0, 160) || '最新消息',
+              title: String(redactReadmeValue(String(candidate.displayName || sessionId), 'displayName', sessionId.endsWith('@chatroom'))),
+              content: String(redactReadmeValue(content.slice(0, 160) || '最新消息', 'content')),
               avatarUrl: String(candidate.avatarUrl || ''),
               timestamp: Number(latest?.createTime || candidate.lastTimestamp || payload.timestamp),
             }
@@ -7009,13 +6959,34 @@ async function runScreenshotMode() {
     }
   }
 
+  // README 真实数据截图：阅读页打开第一个会话，搜索页执行一次查询，否则两页都只有空状态。
+  const realPagePrep: Record<string, string> = {
+    '聊天阅读': `(() => { const s = document.querySelector('.reader-session'); s?.click(); return !!s; })()`,
+    '搜索': `(() => {
+      const el = document.querySelector('input[aria-label="搜索"]');
+      if (!el) return false;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, '明天');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`,
+  }
   for (const [label, fileName, selector] of [
     ['聊天阅读', 'reader.png', '.reader-main'],
     ['搜索', 'search.png', '.sp-page'],
     ['海报', 'poster.png', '.poster-grid'],
     ['诊断', 'diagnostics.png', '.dx-page'],
   ]) {
-    await captureV09(label, fileName, [selector], async () => { await clickTab(label) })
+    await captureV09(label, fileName, [selector], async () => {
+      await clickTab(label)
+      const prep = isRealScreenshotMode ? realPagePrep[label] : undefined
+      if (prep && mainWindow) {
+        await sleep(1500)
+        await mainWindow.webContents.executeJavaScript(prep, true).catch(() => false)
+        if (label === '聊天阅读') await waitForDom('.reader-bubble', 120)
+        await sleep(2500)
+      }
+    })
   }
 
   // 7.1) 朋友圈
@@ -7047,6 +7018,20 @@ async function runScreenshotMode() {
       `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择')); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
+    // 真实数据的详细图表与词云是异步加载的：等到加载提示消失（最多 90 秒）再截图
+    // 先等加载提示出现（最多 8 秒），再等它连续 3 秒不出现（最多 180 秒），避免在加载开始前误判为已完成
+    if (isRealScreenshotMode) {
+      const isLoading = () => mainWindow!.webContents.executeJavaScript(
+        `(() => /正在加载详细图表|正在扫描文本消息/.test(document.body.innerText))()`,
+        true,
+      ).catch(() => false)
+      for (let i = 0; i < 16 && !(await isLoading()); i += 1) await sleep(500)
+      let quiet = 0
+      for (let i = 0; i < 360 && quiet < 6; i += 1) {
+        quiet = (await isLoading()) ? 0 : quiet + 1
+        await sleep(500)
+      }
+    }
   })
   // 7.3) 全局分析（统计卡片 + 图表）
   await captureV09('global', 'analytics-global.png', ['.analytics-global .analytics-summary-strip'], async () => {
@@ -7208,8 +7193,43 @@ async function runScreenshotMode() {
     }, 1200)
   }
 
+  // 7.55) 归档库与「设置 → 数据 → 存储位置与迁移」：README 引用这两张图。
+  await captureV09('archive', 'archive.png', ['.archive-page'], async () => { await clickTab('归档库') })
+  await captureV09('settings-storage', 'settings-storage.png', ['.storage-settings', '.settings-pane'], async () => {
+    await clickTab('设置')
+    await sleep(300)
+    await mainWindow!.webContents.executeJavaScript(
+      `(() => {
+         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => (x.textContent || '').trim().startsWith('数据'));
+         b?.click();
+         return !!b;
+       })()`,
+      true,
+    ).catch(() => false)
+    await sleep(600)
+    await mainWindow!.webContents.executeJavaScript(
+      `(() => {
+         const d = document.querySelector('.storage-settings details');
+         if (d && !d.open) d.open = true;
+         const el = document.querySelector('.storage-settings');
+         el?.scrollIntoView({ block: 'start' });
+         return !!el;
+       })()`,
+      true,
+    ).catch(() => false)
+    await sleep(600)
+  })
+
   // 7.6) 设置（默认落在「常规」分类 + 左侧分类列）
-  await captureV09('settings', 'settings.png', ['.settings-nav-item', '.settings-page'], async () => {    await clickTab('设置')
+  await captureV09('settings', 'settings.png', ['.settings-nav-item', '.settings-page'], async () => {
+    await clickTab('设置')
+    await sleep(300)
+    // 上一步停在「数据」分类；回到默认的「常规」分类
+    await mainWindow!.webContents.executeJavaScript(
+      `(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => (x.textContent || '').trim().startsWith('常规')); b?.click(); return !!b; })()`,
+      true,
+    ).catch(() => false)
+    await sleep(400)
   })
   // 7.7) 设置 → 外观：合并后的外观分类（背景 / 强调色 / 密度 / 主题卡片）
   await captureV09('settings-appearance', 'settings-appearance.png', ['.theme-card', '.settings-pane'], async () => {
@@ -8708,13 +8728,15 @@ export async function startEngineServices(
 
   migrateLegacySettings()
   // 本地 HTTP API：配置开启时随应用启动（只读接口，默认仅 127.0.0.1）
-  if (configService.get('httpApiEnabled') === true) {
+  // README 真实数据截图运行在用户配置的副本上：不监听端口（会与正在运行的 Weport 冲突），
+  // 不启动 WeBot 调度、朋友圈防删除与消息推送（这些会写入微信数据或在桌面弹窗）。
+  if (configService.get('httpApiEnabled') === true && !isRealScreenshotMode) {
     const port = Number(configService.get('httpApiPort') || 5031)
     const host = String(configService.get('httpApiHost') || '127.0.0.1')
     void httpService.start(port, host)
   }
   // 本地 MCP 服务（v0.9.5）：只读工具，Bearer token 认证，默认仅 127.0.0.1
-  if (configService.get('mcpEnabled') !== false) {
+  if (configService.get('mcpEnabled') !== false && !isRealScreenshotMode) {
     const port = Number(configService.get('mcpPort') || 5032)
     const host = String(configService.get('mcpHost') || '127.0.0.1')
     void getMcpService().then((svc) => svc.start(port, host)).catch(() => { /* noop */ })
@@ -8727,8 +8749,10 @@ export async function startEngineServices(
   setWeBotService(ensureWeBotService())
   // No timer is needed when the task file has no enabled schedules. Existing enabled tasks
   // still start immediately so their missed-job catch-up semantics remain unchanged.
-  ensureSnsProtectionService().start()
-  syncWeBotScheduler()
+  if (!isRealScreenshotMode) {
+    ensureSnsProtectionService().start()
+    syncWeBotScheduler()
+  }
 
   // WeportAI 事件 → 渲染进程（流式状态/工具执行/结果）
   weportAiService.setEventEmitter((event) => {
@@ -8749,7 +8773,7 @@ export async function startEngineServices(
   }
 
   // 通知服务：推送开关开启时启动（连接数据库并开启监控管道）
-  if (configService.get('messagePushEnabled') || configService.get('antiRevokeAutoApplyNewGroups')) {
+  if (!isRealScreenshotMode && (configService.get('messagePushEnabled') || configService.get('antiRevokeAutoApplyNewGroups'))) {
     messagePushService?.start()
   }
 }
