@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import * as fzstd from 'fzstd'
 import type { EngineContext } from '../core/EngineCore'
 import { encodeLegacyRow, type SqlValue } from '../core/legacyValues'
-import { asBig, compareKeys, MessageTables, sortKeys, type LegacyRow, type MessageKey, type MessageTable } from './messageTables'
+import { asBig, compareKeys, MessageTables, sortKeys, type LegacyRow, type MessageKey, type MessageTable, type SendFlags } from './messageTables'
 
 type Row = Record<string, string>
 
@@ -27,7 +27,7 @@ export class LookupsDomain {
   async getMessages(sessionId: string, limit: number, offset: number): Promise<{ success: boolean; messages?: LegacyRow[]; error?: string }> {
     return this.ctx.guard(() => ({
       success: true,
-      messages: this.page(String(sessionId ?? ''), '', [], false, toInt(limit), Math.max(0, toInt(offset))),
+      messages: this.page(String(sessionId ?? ''), '', [], false, toInt(limit), Math.max(0, toInt(offset)), 'both'),
     }))
   }
 
@@ -35,7 +35,7 @@ export class LookupsDomain {
     return this.ctx.guard(() => {
       const id = toInt(localId)
       for (const table of this.tables.tablesFor(String(sessionId ?? ''))) {
-        const { rows } = this.tables.readRows(table, 'WHERE local_id = ?', [id], NEWEST_FIRST, 1)
+        const { rows } = this.tables.readRows(table, 'WHERE local_id = ?', [id], NEWEST_FIRST, 1, 0, 'computed')
         if (rows.length > 0) return { success: true, message: sortKeys(rows[0]) }
       }
       return { success: false, error: '未找到消息' }
@@ -92,8 +92,10 @@ export class LookupsDomain {
       const table = String(tableName ?? '')
       if (!file || !table || !this.hasTable(file, table)) return { success: true, rows: [] }
       const max = toInt(limit)
-      const sql = `SELECT create_time, local_type, real_sender_id FROM ${quoted(table)} ORDER BY create_time ASC, local_id ASC LIMIT ? OFFSET ?`
-      return { success: true, rows: this.ctx.legacyRows(file, sql, [max > 0 ? max : -1, Math.max(0, toInt(offset))]) }
+      // computed_is_send: '1' when the sender is the account owner (-1 never matches a rowid).
+      const owner = this.tables.ownerSenderId(file) ?? -1n
+      const sql = `SELECT create_time, local_type, real_sender_id, CASE WHEN real_sender_id = ? THEN 1 ELSE 0 END AS computed_is_send FROM ${quoted(table)} ORDER BY create_time ASC, local_id ASC LIMIT ? OFFSET ?`
+      return { success: true, rows: this.ctx.legacyRows(file, sql, [owner, max > 0 ? max : -1, Math.max(0, toInt(offset))]) }
     })
   }
 
@@ -126,18 +128,7 @@ export class LookupsDomain {
 
   // ------------------------------------------------------------ media stream
 
-  async getMediaStream(options?: MediaStreamOptions): Promise<{
-    success: boolean
-    items?: MediaItem[]
-    hasMore?: boolean
-    nextOffset?: number
-    streamSource?: string
-    pageCacheHit?: boolean
-    nativeLimit?: number
-    nativeRows?: number
-    elapsedMs?: number
-    error?: string
-  }> {
+  async getMediaStream(options?: MediaStreamOptions): Promise<MediaStreamPage | { success: false; error: string }> {
     return this.ctx.guard(() => {
       const startedAt = Date.now()
       const requested = String(options?.sessionId ?? '').trim()
@@ -157,17 +148,14 @@ export class LookupsDomain {
       const items = chosen.map((row) => mediaItem(row, names))
       const page = items.slice(0, limit)
       const nextOffset = offset + page.length
-      return {
-        success: true,
-        items: page,
+      // Diagnostics keep the 1.x field names; this engine has no page cache.
+      const result: MediaStreamPage = {
+        success: true, items: page, nextOffset,
         hasMore: nextOffset > offset && (nativeHasMore || page.length < items.length),
-        nextOffset,
-        streamSource: 'native',
-        pageCacheHit: false,
-        nativeLimit,
-        nativeRows: items.length,
+        nativeRows: items.length, nativeLimit, pageCacheHit: false, streamSource: 'native',
         elapsedMs: Date.now() - startedAt,
       }
+      return result
     })
   }
 
@@ -270,9 +258,11 @@ export class LookupsDomain {
       if (end > 0) { conditions.push('create_time <= ?'); range.push(end) }
       const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
       const sums = TYPE_BUCKETS.map((bucket) => `coalesce(sum(CASE WHEN local_type IN (${bucket.types.map(() => '?').join(',')}) THEN 1 ELSE 0 END), 0)`)
-      const mine = isGroup ? 'coalesce(sum(CASE WHEN real_sender_id IS NULL OR real_sender_id = 0 THEN 1 ELSE 0 END), 0)' : '0'
+      // The owner's own messages in a group: sender is the owner's Name2Id row.
+      const mine = 'coalesce(sum(CASE WHEN real_sender_id = ? THEN 1 ELSE 0 END), 0)'
+      const owner = isGroup ? (this.tables.ownerSenderId(table.dbPath) ?? -1n) : -1n
       const sql = `SELECT count(*), min(create_time), max(create_time), ${mine}, ${sums.join(', ')} FROM ${quoted(table.tableName)} ${where}`
-      const values = this.ctx.reader(table.dbPath).prepare(sql).raw(true).get(...TYPE_BUCKETS.flatMap((bucket) => bucket.types), ...range) as SqlValue[]
+      const values = this.ctx.reader(table.dbPath).prepare(sql).raw(true).get(owner, ...TYPE_BUCKETS.flatMap((bucket) => bucket.types), ...range) as SqlValue[]
       total += Number(values[0] ?? 0)
       const tableFirst = Number(values[1] ?? 0)
       const tableLast = Number(values[2] ?? 0)
@@ -339,14 +329,14 @@ export class LookupsDomain {
    * Merged, ordered and paged rows of one session. Every table is read up to
    * the end of the requested window; `limit <= 0` reads the remaining rows.
    */
-  private page(sessionId: string, whereSql: string, params: unknown[], ascending: boolean, limit: number, offset: number): LegacyRow[] {
+  private page(sessionId: string, whereSql: string, params: unknown[], ascending: boolean, limit: number, offset: number, sendFlags: SendFlags = 'none'): LegacyRow[] {
     const tables = this.tables.tablesFor(sessionId)
     if (tables.length === 0) return []
     const order = ascending ? OLDEST_FIRST : NEWEST_FIRST
     const fetch = limit > 0 ? offset + limit : -1
     const merged: Array<{ row: LegacyRow; key: MessageKey }> = []
     for (const table of tables) {
-      const { rows, keys } = this.tables.readRows(table, whereSql, params, order, fetch)
+      const { rows, keys } = this.tables.readRows(table, whereSql, params, order, fetch, 0, sendFlags)
       rows.forEach((row, index) => merged.push({ row, key: keys[index] }))
     }
     merged.sort((a, b) => (ascending ? compareKeys(a.key, b.key) : compareKeys(b.key, a.key)))
@@ -374,13 +364,17 @@ export class LookupsDomain {
 
 // ------------------------------------------------------------ media stream types
 
+/** Request of one media page; an absent session id means every session. */
 interface MediaStreamOptions {
-  sessionId?: string
-  mediaType?: 'image' | 'video' | 'all'
-  beginTimestamp?: number
-  endTimestamp?: number
-  limit?: number
-  offset?: number
+  offset?: number; limit?: number
+  sessionId?: string; mediaType?: 'image' | 'video' | 'all'
+  beginTimestamp?: number; endTimestamp?: number
+}
+
+/** One media page with the scan diagnostics the renderer logs. */
+interface MediaStreamPage {
+  success: true; items: MediaItem[]; nextOffset: number; hasMore: boolean
+  nativeRows: number; nativeLimit: number; pageCacheHit: boolean; streamSource: string; elapsedMs: number
 }
 
 interface MediaItem {

@@ -18,6 +18,19 @@
       "type": "listTables",
       "expected": "_weflow_anti_revoke_pending",
       "reason": "The legacy engine created an unused `_weflow_anti_revoke_pending` table in every message shard on anti-recall installation. The v2 engine creates only the capture cache and its age index; an existing pending table is left untouched."
+    },
+    {
+      "type": "deleteSnsPost",
+      "payload": "\"postId\":\"(9[3-9]\\d{17}|[1-9]\\d{19})\"",
+      "expected": "记录不存在",
+      "actual": "\"success\":true",
+      "reason": "WeChat stores Moments ids above 2^63 as negative 64-bit integers (all 1,320 posts of the measured real account). The legacy engine compared the unsigned decimal id and never found such a post, so deleting a Moments post always failed on real data. The v2 engine matches the stored signed value."
+    },
+    {
+      "type": "getSnsTimeline",
+      "expected": "\"id\":\"14809176424618917891\"",
+      "actual": "^(?!.*14809176424618917891)",
+      "reason": "Follows from the deleteSnsPost fix: the post deleted by the preceding request is gone in v2, while the legacy engine had failed to delete it."
     }
   ]
 }

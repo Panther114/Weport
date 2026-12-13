@@ -7,13 +7,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createEngine } from '../core/createEngine'
 import type { EngineCore } from '../core/EngineCore'
 import { buildFixtureAccount, type BuiltFixture } from '../testing/fixture/builder'
-import { ALICE, BOB, defaultFixtureAccount, OWNER } from '../testing/fixture/defaultAccount'
+import { ALICE, BOB, defaultFixtureAccount, MOMENT_IDS, OWNER } from '../testing/fixture/defaultAccount'
 
 const JSON_ROW = '02232153494c4b5f5633' + '07'.repeat(64)
 const IMAGE_MD5 = '4f2a9c1d7e3b5086a1c2d3e4f5061728'
 const VIDEO_MD5 = '9b8c7d6e5f40312233445566778899aa'
 const EMOJI_MD5 = '7d6e5f4a3b2c19080716253443526170'
-const MOMENT_TIME = 882148742
+// Unsigned post ids as the UI sees them; SQLite stores them as signed 64-bit values.
+const [POST_1, POST_2, POST_3] = MOMENT_IDS.map(String)
+const MOMENT_TIMES = [1_765_188_000, 1_765_267_200, 1_765_391_400]
 
 interface Fixture {
   root: string
@@ -126,14 +128,11 @@ describe('media domain', () => {
 
   it('orders the Moments timeline newest first', async () => {
     const all = await call('getSnsTimeline', 20, 0)
-    expect(all.timeline.map((post: any) => post.id)).toEqual([
-      '7400000000000000003',
-      '7400000000000000002',
-      '7400000000000000001',
-    ])
-    expect(all.timeline.every((post: any) => post.createTime === MOMENT_TIME)).toBe(true)
+    expect(all.timeline.map((post: any) => post.id)).toEqual([POST_3, POST_2, POST_1])
+    // The post time is derived from the id, as WeChat encodes it.
+    expect(all.timeline.map((post: any) => post.createTime)).toEqual([...MOMENT_TIMES].reverse())
     const second = await call('getSnsTimeline', 1, 1, [], '', 0, 0)
-    expect(second.timeline.map((post: any) => post.id)).toEqual(['7400000000000000002'])
+    expect(second.timeline.map((post: any) => post.id)).toEqual([POST_2])
   })
 
   it('filters Moments by author and keyword', async () => {
@@ -146,9 +145,11 @@ describe('media domain', () => {
   })
 
   it('applies inclusive Moments time bounds', async () => {
-    expect((await call('getSnsTimeline', 20, 0, [], '', MOMENT_TIME, MOMENT_TIME)).timeline).toHaveLength(3)
-    expect((await call('getSnsTimeline', 20, 0, [], '', MOMENT_TIME + 1, 0)).timeline).toEqual([])
-    expect((await call('getSnsTimeline', 20, 0, [], '', 0, MOMENT_TIME - 1)).timeline).toEqual([])
+    const [first, second, third] = MOMENT_TIMES
+    expect((await call('getSnsTimeline', 20, 0, [], '', second, second)).timeline.map((post: any) => post.id)).toEqual([POST_2])
+    expect((await call('getSnsTimeline', 20, 0, [], '', first, third)).timeline).toHaveLength(3)
+    expect((await call('getSnsTimeline', 20, 0, [], '', third + 1, 0)).timeline).toEqual([])
+    expect((await call('getSnsTimeline', 20, 0, [], '', 0, first - 1)).timeline).toEqual([])
   })
 
   it('parses the Moment post shape', async () => {
@@ -156,9 +157,10 @@ describe('media domain', () => {
     expect(Object.keys(first).sort()).toEqual([
       'comments', 'contentDesc', 'createTime', 'id', 'likes', 'media', 'nickname', 'rawXml', 'tid', 'type', 'username',
     ])
-    expect(first.tid).toBe('7400000000000000003')
+    expect(first.id).toBe(POST_3)
+    expect(first.tid).toBe(String(BigInt.asIntN(64, MOMENT_IDS[2])))
     expect(first.type).toBe(2)
-    expect(first.rawXml.startsWith('\n\t<id>7400000000000000003</id>')).toBe(true)
+    expect(first.rawXml.startsWith(`\n\t<id>${POST_3}</id>`)).toBe(true)
     expect(first.rawXml.endsWith('</location>\n')).toBe(true)
     expect(first.media).toEqual([{
       url: '<img width="720" height="540" md5="0f1e2d3c4b5a69788796a5b4c3d2e1f0" url="https://example.invalid/sns/greenhouse-vent.jpg" />',
@@ -189,16 +191,17 @@ describe('media domain', () => {
     })
   })
 
-  it('counts Moments annual statistics over the derived post time', async () => {
-    const empty = await call('getSnsAnnualStats', 1735660800, 1767196799)
-    expect(empty).toEqual({
+  it('counts the owner\'s Moments over the derived post time', async () => {
+    // Only the owner's post (the first, without media) is counted.
+    const year = await call('getSnsAnnualStats', 1735660800, 1767196799)
+    expect(year).toEqual({
+      success: true,
+      data: { totalPosts: 1, typeCounts: { 0: 1 }, topLikers: [], topLiked: [] },
+    })
+    const others = await call('getSnsAnnualStats', MOMENT_TIMES[1], MOMENT_TIMES[2])
+    expect(others).toEqual({
       success: true,
       data: { totalPosts: 0, typeCounts: {}, topLikers: [], topLiked: [] },
-    })
-    const bounded = await call('getSnsAnnualStats', MOMENT_TIME, MOMENT_TIME)
-    expect(bounded).toEqual({
-      success: true,
-      data: { totalPosts: 3, typeCounts: { 0: 1, 2: 2 }, topLikers: [], topLiked: [] },
     })
   })
 })
@@ -218,11 +221,8 @@ describe('Moments deletion', () => {
       if (!handler) throw new Error(`missing ${method}`)
       return Promise.resolve(handler(...args))
     }
-    expect(await invoke('deleteSnsPost', '7400000000000000003')).toEqual({ success: true })
+    expect(await invoke('deleteSnsPost', POST_3)).toEqual({ success: true })
     const timeline = await invoke('getSnsTimeline', 20, 0)
-    expect(timeline.timeline.map((post: any) => post.id)).toEqual([
-      '7400000000000000002',
-      '7400000000000000001',
-    ])
+    expect(timeline.timeline.map((post: any) => post.id)).toEqual([POST_2, POST_1])
   })
 })

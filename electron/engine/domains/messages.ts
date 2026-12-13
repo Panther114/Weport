@@ -127,7 +127,7 @@ export class MessagesDomain {
       const max = Math.max(1, toInt(limit) || 1000)
       const merged: Array<{ row: Row; key: MessageKey }> = []
       for (const table of this.tables.tablesFor(sessionId)) {
-        const { rows, keys } = this.tables.readRows(table, 'WHERE create_time >= ?', [toInt(minTime)], 'ORDER BY create_time ASC, sort_seq ASC, local_id ASC', max)
+        const { rows, keys } = this.tables.readRows(table, 'WHERE create_time >= ?', [toInt(minTime)], 'ORDER BY create_time ASC, sort_seq ASC, local_id ASC', max, 0, 'both')
         rows.forEach((row, i) => merged.push({ row, key: keys[i] }))
       }
       merged.sort((a, b) => compareKeys(a.key, b.key))
@@ -171,7 +171,7 @@ export class MessagesDomain {
         }
         const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
         const { rows, keys } = this.tables.readRows(state.table, where, params,
-          `ORDER BY create_time ${direction}, sort_seq ${direction}, local_id ${direction}`, cursor.batchSize + 1)
+          `ORDER BY create_time ${direction}, sort_seq ${direction}, local_id ${direction}`, cursor.batchSize + 1, 0, 'both')
         if (rows.length === 0) state.exhausted = true
         rows.forEach((row, i) => candidates.push({ state, row, key: keys[i] }))
       }
@@ -208,7 +208,7 @@ function project(rows: Row[], projection: 'activity' | 'words'): Array<Record<st
   for (const row of rows) {
     const localType = row.local_type
     if (projection === 'words' && !WORD_TYPES.has(String(Number.parseInt(localType || '0', 10)))) continue
-    const base = { local_type: localType, sender_username: row.sender_username || undefined }
+    const base = { computed_is_send: row.computed_is_send, local_type: localType, sender_username: row.sender_username || undefined }
     out.push(projection === 'activity'
       ? { ...base, create_time: row.create_time }
       : { ...base, content: row.message_content || undefined })

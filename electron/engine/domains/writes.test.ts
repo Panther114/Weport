@@ -8,7 +8,7 @@ import { createEngine } from '../core/createEngine'
 import type { EngineCore } from '../core/EngineCore'
 import { openEncrypted, type Connection } from '../db/cipher'
 import { buildFixtureAccount, type BuiltFixture } from '../testing/fixture/builder'
-import { ALICE, BOB, defaultFixtureAccount } from '../testing/fixture/defaultAccount'
+import { ALICE, BOB, defaultFixtureAccount, MOMENT_IDS } from '../testing/fixture/defaultAccount'
 import { messageTableName } from './messageTables'
 import { CACHE_TABLE, RECALL_MARKER, captureTriggerName, restoreTriggerName } from '../write/antiRecall'
 
@@ -137,10 +137,10 @@ describe('Moments delete protection', () => {
     sns.prepare('DELETE FROM SnsTimeLine').run()
     expect(sns.prepare('SELECT count(*) FROM SnsTimeLine').pluck().get()).toBe(3n)
 
-    expect(await call('deleteSnsPost')('7400000000000000001')).toEqual({ success: true })
+    expect(await call('deleteSnsPost')(String(MOMENT_IDS[0]))).toEqual({ success: true })
     expect(sns.prepare('SELECT count(*) FROM SnsTimeLine').pluck().get()).toBe(2n)
     expect((await call('checkSnsBlockDeleteTrigger')()).installed).toBe(true)
-    expect(await call('deleteSnsPost')('7400000000000000001')).toEqual({ success: false, error: '记录不存在' })
+    expect(await call('deleteSnsPost')(String(MOMENT_IDS[0]))).toEqual({ success: false, error: '记录不存在' })
     expect(await call('deleteSnsPost')('abc')).toEqual({ success: false, error: '记录不存在' })
 
     expect(await call('uninstallSnsBlockDeleteTrigger')()).toEqual({ success: true })

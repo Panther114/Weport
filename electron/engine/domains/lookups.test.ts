@@ -117,8 +117,8 @@ describe('table metadata', () => {
   it('reads message meta in ascending order', async () => {
     const rows = (await call('getMessageMeta', db(), table, 2, 1)).rows as Row[]
     expect(rows).toEqual([
-      { create_time: '1765086460', local_type: '244813135921', real_sender_id: '1' },
-      { create_time: '1765086520', local_type: '21474836529', real_sender_id: '2' },
+      { computed_is_send: '1', create_time: '1765086460', local_type: '244813135921', real_sender_id: '1' },
+      { computed_is_send: '0', create_time: '1765086520', local_type: '21474836529', real_sender_id: '2' },
     ])
     expect((await call('getMessageMeta', db(), 'Msg_absent', 2, 0)).rows).toEqual([])
   })
@@ -198,11 +198,11 @@ describe('type statistics', () => {
     expect(data.file_messages).toBe(0)
   })
 
-  it('counts group senders and never their own messages', async () => {
+  it('counts group senders and the owner\'s own group messages', async () => {
     const data = (await call('getSessionMessageTypeStats', GROUP, 0, 0)).data as Row
     expect(data.total_messages).toBe(8)
     expect(data.group_sender_count).toBe(4)
-    expect(data.group_my_messages).toBe(0)
+    expect(data.group_my_messages).toBe(2)
     expect(data.first_timestamp).toBe(1765007200)
   })
 

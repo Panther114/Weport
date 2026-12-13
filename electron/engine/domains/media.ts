@@ -581,6 +581,8 @@ export class MediaDomain {
           if (begin > 0 && time < begin) break
           if (end > 0 && time > end) continue
           const author = asText(values[1])
+          // Annual statistics describe the owner's own posts only.
+          if (author !== this.ctx.account().wxid) continue
           const { post, likerUsernames } = parseMoment(asText(values[2]), tid, time, author)
           total += 1
           const type = String(post.type ?? 0)

@@ -74,6 +74,22 @@ const snsImage = (id: string, md5: string, width: number, height: number, url: s
   `\t\t\t\t<url type="1"><img width="${width}" height="${height}" md5="${md5}" url="${url}" /></url>\n` +
   '\t\t\t</media>'
 
+/**
+ * Moments record id in WeChat's encoding: the creation time in milliseconds
+ * shifted left by 23 bits plus a sequence. Real ids exceed 2^63, so SQLite
+ * stores them as negative 64-bit integers; XML and the UI use the unsigned
+ * decimal form. Verified on a real account: (unsigned tid >> 23) / 1000 equals
+ * the XML <createTime> for 91% of posts and is within 5 s for all of them.
+ */
+export const momentId = (createTime: number, sequence: number): bigint =>
+  ((BigInt(createTime) * 1000n + BigInt(sequence * 137)) << 23n) | BigInt(sequence)
+
+export const MOMENT_IDS = [
+  momentId(1_765_188_000, 1),
+  momentId(1_765_267_200, 2),
+  momentId(1_765_391_400, 3),
+] as const
+
 const snsTimeline = (id: bigint, username: string, createTime: number, contentDesc: string, media: string) =>
   `<?xml version="1.0"?>\n<TimelineObject>\n\t<id>${id}</id>\n\t<username>${username}</username>\n` +
   `\t<createTime>${createTime}</createTime>\n\t<contentDesc>${contentDesc}</contentDesc>\n` +
@@ -292,23 +308,23 @@ export function defaultFixtureAccount(): FixtureAccount {
     ],
     moments: [
       {
-        tid: 7_400_000_000_000_000_001n,
+        tid: MOMENT_IDS[0],
         userName: OWNER,
-        content: snsTimeline(7_400_000_000_000_000_001n, OWNER, 1_765_188_000,
+        content: snsTimeline(MOMENT_IDS[0], OWNER, 1_765_188_000,
           'The first frost arrived early this year. The raised beds are covered and the taps are drained.', ''),
       },
       {
-        tid: 7_400_000_000_000_000_002n,
+        tid: MOMENT_IDS[1],
         userName: ALICE,
-        content: snsTimeline(7_400_000_000_000_000_002n, ALICE, 1_765_267_200,
+        content: snsTimeline(MOMENT_IDS[1], ALICE, 1_765_267_200,
           'Collected the last of the seed packets for the swap. Twelve varieties, all labelled.',
           snsImage('fixture_sns_media_0001', '8e9f0a1b2c3d4e5f60718293a4b5c6d7', 720, 480,
             'https://example.invalid/sns/seed-packets.jpg')),
       },
       {
-        tid: 7_400_000_000_000_000_003n,
+        tid: MOMENT_IDS[2],
         userName: BOB,
-        content: snsTimeline(7_400_000_000_000_000_003n, BOB, 1_765_391_400,
+        content: snsTimeline(MOMENT_IDS[2], BOB, 1_765_391_400,
           'Repaired the greenhouse vent after the storm. The seedlings are back under cover.',
           snsImage('fixture_sns_media_0002', '0f1e2d3c4b5a69788796a5b4c3d2e1f0', 720, 540,
             'https://example.invalid/sns/greenhouse-vent.jpg')),

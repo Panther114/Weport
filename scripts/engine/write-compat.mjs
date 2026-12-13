@@ -77,7 +77,7 @@ try {
   const zstdRow = Object.values(spec.chats.find((chat) => chat.username === v2.ALICE).shards).flat().find((m) => m.localId === 3)
   check('v2 edits a compressed message', (await call(engine, 'updateMessage', v2.ALICE, 3, zstdRow.createTime, 'Edited by v2.')).success)
   check('v2 deletes a message', (await call(engine, 'deleteMessage', v2.BOB, 2, 0)).success)
-  check('v2 deletes a protected Moments post', (await call(engine, 'deleteSnsPost', '7400000000000000002')).success)
+  check('v2 deletes a protected Moments post', (await call(engine, 'deleteSnsPost', String(spec.moments[1].tid))).success)
   check('v2 marks sessions read', (await call(engine, 'markAllSessionsRead')).success)
   await engine.close()
 

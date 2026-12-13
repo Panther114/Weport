@@ -290,7 +290,8 @@ export function buildFixtureAccount(rootDir: string, account: FixtureAccount, ce
   if (account.moments?.length) {
     const db = openEncrypted(fileFor(staging, 'sns/sns.db'), account.key)
     const insert = db.prepare('INSERT INTO SnsTimeLine(tid, user_name, content, pack_info_buf) VALUES (?, ?, ?, ?)')
-    for (const moment of account.moments) insert.run(BigInt(moment.tid), moment.userName, moment.content, '')
+    // Ids above 2^63 are stored as their signed 64-bit equivalent, as WeChat does.
+    for (const moment of account.moments) insert.run(BigInt.asIntN(64, BigInt(moment.tid)), moment.userName, moment.content, '')
     db.close()
   }
 
