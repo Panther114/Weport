@@ -3,6 +3,8 @@
 [![最新版本](https://img.shields.io/github/v/release/Panther114/Weport?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/Panther114/Weport/releases/latest)
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS%20%7C%20Linux-informational)](#安装)
 
+**中文** | [English](README.en.md)
+
 Weport 是在本机运行的微信聊天记录工具，用于阅读、搜索、导出、归档和分析本人的微信 4.x 聊天数据。阅读、搜索、导出和统计均在本机完成，不需要把聊天内容发送给任何服务。
 
 **下载：** [最新版本](https://github.com/Panther114/Weport/releases/latest) · [全部版本](https://github.com/Panther114/Weport/releases) · [更新记录](RELEASE_NOTES.md)
