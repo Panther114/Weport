@@ -62,6 +62,24 @@ export interface FixtureVoice {
   data: Buffer
 }
 
+/** A row in one of the hardlink.db media tables. */
+export interface FixtureHardlink {
+  kind: 'image' | 'video' | 'file'
+  md5: string
+  fileName: string
+  fileSize: number
+  modifyTime: number
+  dir1?: number
+  dir2?: number
+}
+
+/** A Moments timeline post stored as a TimelineObject XML document. */
+export interface FixtureMoment {
+  tid: bigint | number
+  userName: string
+  content: string
+}
+
 export interface FixtureAccount {
   wxid: string
   /** Folder name suffix after the wxid, as WeChat adds it (four hex characters). */
@@ -71,6 +89,10 @@ export interface FixtureAccount {
   groups: FixtureGroup[]
   chats: FixtureChat[]
   voices: FixtureVoice[]
+  /** Optional media metadata rows for image, video and file messages. */
+  hardlinks?: FixtureHardlink[]
+  /** Optional Moments posts for sns.db. */
+  moments?: FixtureMoment[]
   /** Number of newest messages per shard that stay in the uncheckpointed WAL. */
   walTail: number
 }
@@ -101,6 +123,17 @@ const fileFor = (storageDir: string, kind: string, shard = 0) => join(storageDir
 
 function localType(message: FixtureMessage): bigint {
   return (BigInt(message.subType ?? 0) << 32n) | BigInt(message.type >>> 0)
+}
+
+const HARDLINK_TABLE: Record<FixtureHardlink['kind'], string> = {
+  image: 'image_hardlink_info_v4',
+  video: 'video_hardlink_info_v4',
+  file: 'file_hardlink_info_v4',
+}
+
+/** The hardlink tables key media by a signed 64-bit integer derived hash next to the hex md5. */
+function hardlinkHash(md5: string): bigint {
+  return BigInt(`0x${md5.toLowerCase().replace(/[^0-9a-f]/g, '').padStart(16, '0').slice(0, 16)}`) & 0x7fffffffffffffffn
 }
 
 function messageRow(chat: string, message: FixtureMessage, senderId: number, owner: string) {
@@ -164,6 +197,23 @@ export function buildFixtureAccount(rootDir: string, account: FixtureAccount, ce
     for (const group of account.groups) {
       db.prepare('INSERT INTO chat_room(username, owner, ext_buffer) VALUES (?, ?, X\'\')').run(group.username, group.owner)
       for (const member of group.members) db.prepare('INSERT INTO chatroom_member(room_id, member_id) VALUES (?, ?)').run(idOf(group.username), idOf(member))
+    }
+    db.close()
+  }
+
+  // Hardlink metadata for image, video and file messages.
+  if (account.hardlinks?.length) {
+    const db = openEncrypted(fileFor(staging, 'hardlink/hardlink.db'), account.key)
+    const inserts = (Object.keys(HARDLINK_TABLE) as FixtureHardlink['kind'][]).map((kind) => ({
+      kind,
+      statement: db.prepare(`INSERT INTO ${HARDLINK_TABLE[kind]}(md5_hash, md5, type, file_name, file_size, modify_time, dir1, dir2, extra_buffer)
+        VALUES (?, ?, 0, ?, ?, ?, ?, ?, X'')`),
+    }))
+    for (const link of account.hardlinks) {
+      const entry = inserts.find((candidate) => candidate.kind === link.kind)
+      if (!entry) throw new Error(`Unknown hardlink kind ${link.kind}`)
+      entry.statement.run(hardlinkHash(link.md5), link.md5.toLowerCase(), link.fileName, link.fileSize,
+        link.modifyTime, link.dir1 ?? 0, link.dir2 ?? 0)
     }
     db.close()
   }
@@ -233,6 +283,14 @@ export function buildFixtureAccount(rootDir: string, account: FixtureAccount, ce
         sender: last.sender,
       })
     }
+    db.close()
+  }
+
+  // Moments timeline.
+  if (account.moments?.length) {
+    const db = openEncrypted(fileFor(staging, 'sns/sns.db'), account.key)
+    const insert = db.prepare('INSERT INTO SnsTimeLine(tid, user_name, content, pack_info_buf) VALUES (?, ?, ?, ?)')
+    for (const moment of account.moments) insert.run(BigInt(moment.tid), moment.userName, moment.content, '')
     db.close()
   }
 
