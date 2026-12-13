@@ -11,7 +11,7 @@ The v2 engine replaces the legacy WCDB stack behind an unchanged IPC surface. Th
 | `electron/engine/testing/fixture/` | Generates a synthetic, SQLCipher 4 encrypted WeChat 4.x account from the schema census (`docs/engine/wechat-schema.json`). |
 | `scripts/engine/fixture-fidelity.mjs` | Confirms that the legacy engine reads the synthetic account correctly (`npm run engine:fixture-fidelity`). |
 | `scripts/engine/ipc-matrix.mjs` | The read-only call matrix (sessions, message pages, search, groups, analytics, Moments) and the export formats. |
-| `scripts/engine/ipc-record.mjs` | Launches a build hidden against a private profile, runs the matrix and all ten export formats, and writes a normalised record. |
+| `scripts/engine/ipc-record.mjs` | Launches a build hidden against a private profile, records the registered IPC handlers against the preload channels (channel parity), runs the matrix and all ten export formats, and writes a normalised record. |
 | `scripts/engine/ipc-normalise.mjs` | Removes run-specific values: recording-time timestamps, export task identifiers, timings, scratch paths and concurrent write order. |
 | `scripts/engine/ipc-diff.mjs` | Compares two records; differences not listed in `docs/engine/differences.json` fail the run. |
 | `electron/engine/testing/golden/ipc-fixture.json` | Golden record produced by the `pre-mit-baseline` build. |

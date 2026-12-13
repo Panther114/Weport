@@ -28,6 +28,7 @@ function compare(a, b, path) {
 
 const expected = normalise(canonicaliseExports(JSON.parse(fs.readFileSync(expectedFile, 'utf8'))))
 const actual = normalise(canonicaliseExports(JSON.parse(fs.readFileSync(actualFile, 'utf8'))))
+compare(expected.channels, actual.channels, 'channels')
 compare(expected.calls, actual.calls, 'calls')
 compare(expected.exports, actual.exports, 'exports')
 
@@ -44,6 +45,11 @@ const show = (value) => {
 }
 for (const diff of failing.slice(0, Number(process.env.DIFF_LIMIT || 40))) {
   console.log(`DIFF ${diff.path}\n  expected: ${show(diff.expected)}\n  actual:   ${show(diff.actual)}`)
+}
+const orphaned = actual.channels?.preloadWithoutHandler ?? []
+if (orphaned.length) {
+  console.log(`CHANNEL PARITY: ${orphaned.length} preload channel(s) have no main-process handler: ${orphaned.join(', ')}`)
+  failing.push({ path: 'channels.preloadWithoutHandler', expected: [], actual: orphaned })
 }
 console.log(`${failing.length} unexplained differences, ${allowed.length} allowed`)
 process.exit(failing.length === 0 ? 0 : 1)

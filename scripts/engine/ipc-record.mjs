@@ -77,6 +77,18 @@ try {
   const connected = await page.evaluate(() => window.electronAPI.chat.connect())
   record.calls['chat.connect'] = connected
 
+  // Channel parity: every channel the preload invokes must have a handler in
+  // the main process once start-up has finished. The registered set is part of
+  // the record, so a removed or renamed channel shows up as a difference.
+  const preloadSource = fs.readFileSync(path.join(appDir, 'electron', 'preload.ts'), 'utf8')
+  const preloadChannels = [...new Set([...preloadSource.matchAll(/ipcRenderer\.invoke\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]))].sort()
+  const registered = (await app.evaluate(({ ipcMain }) => [...(ipcMain._invokeHandlers?.keys?.() ?? [])])).sort()
+  record.channels = {
+    registered,
+    preloadWithoutHandler: preloadChannels.filter((c) => !registered.includes(c)),
+    handlerWithoutPreload: registered.filter((c) => !preloadChannels.includes(c)),
+  }
+
   // 3. Call matrix.
   const context = { owner: spec.wxid, chats: spec.chats.map((c) => c.username), group: spec.groups[0].username, contacts: spec.contacts.map((c) => c.username) }
   for (const entry of CALL_MATRIX(context)) {
