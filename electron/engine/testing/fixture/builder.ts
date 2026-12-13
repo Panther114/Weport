@@ -1,0 +1,271 @@
+import Database from 'better-sqlite3-multiple-ciphers'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { zstdCompressSync } from 'node:zlib'
+import { createStatements, loadCensus, md5Hex, type SchemaCensus } from './schema'
+
+/**
+ * Synthetic WeChat 4.x account generator.
+ *
+ * It creates every database kind recorded in docs/engine/wechat-schema.json
+ * with WeChat's own CREATE statements, encrypts each one with SQLCipher 4
+ * settings and a public test key, and fills the core tables with invented
+ * data described by a FixtureAccount. Everything here is made-up test data.
+ */
+
+export const FIXTURE_KEY = '6669787475726520746573742061636375756e74206b6579202d2d2d2d2d2d2d'
+
+export interface FixtureContact {
+  username: string
+  nickName: string
+  remark?: string
+  alias?: string
+  /** WeChat contact.local_type: 1 friend, 2 group chat, 3 group member who is not a friend, 0 other. */
+  localType: number
+}
+
+export interface FixtureGroup {
+  username: string
+  owner: string
+  members: string[]
+}
+
+export interface FixtureMessage {
+  localId: number
+  serverId: bigint | number
+  /** Low 32 bits of local_type. */
+  type: number
+  /** App-message subtype, stored in the high 32 bits of local_type. */
+  subType?: number
+  createTime: number
+  sender: string
+  /** Content without the group sender prefix; the builder adds the prefix where WeChat does. */
+  content: string
+  compress?: boolean
+  status?: number
+  packedInfo?: Buffer
+  source?: string
+}
+
+export interface FixtureChat {
+  username: string
+  /** Messages per message shard index. */
+  shards: Record<number, FixtureMessage[]>
+  unreadCount?: number
+}
+
+export interface FixtureVoice {
+  chat: string
+  localId: number
+  serverId: bigint | number
+  createTime: number
+  data: Buffer
+}
+
+export interface FixtureAccount {
+  wxid: string
+  /** Folder name suffix after the wxid, as WeChat adds it (four hex characters). */
+  folderSuffix: string
+  key: string
+  contacts: FixtureContact[]
+  groups: FixtureGroup[]
+  chats: FixtureChat[]
+  voices: FixtureVoice[]
+  /** Number of newest messages per shard that stay in the uncheckpointed WAL. */
+  walTail: number
+}
+
+export interface BuiltFixture {
+  accountDir: string
+  storageDir: string
+  key: string
+}
+
+const MESSAGE_KIND = 'message/message_{n}.db'
+
+function openEncrypted(file: string, key: string) {
+  mkdirSync(dirname(file), { recursive: true })
+  const db = new Database(file)
+  db.pragma(`cipher='sqlcipher'`)
+  db.pragma('legacy=4')
+  db.pragma(`hexkey='${key}'`)
+  db.pragma('journal_mode=WAL')
+  return db
+}
+
+function applySchema(db: Database.Database, census: SchemaCensus, kind: string, hashed: Record<string, string[]> = {}) {
+  for (const statement of createStatements(census, kind, hashed)) db.exec(statement)
+}
+
+const fileFor = (storageDir: string, kind: string, shard = 0) => join(storageDir, ...kind.replace('{n}', String(shard)).split('/'))
+
+function localType(message: FixtureMessage): bigint {
+  return (BigInt(message.subType ?? 0) << 32n) | BigInt(message.type >>> 0)
+}
+
+function messageRow(chat: string, message: FixtureMessage, senderId: number, owner: string) {
+  const prefixed = chat.endsWith('@chatroom') && message.sender !== owner
+    ? `${message.sender}:\n${message.content}`
+    : message.content
+  const compress = message.compress ?? message.type !== 1
+  return {
+    local_id: message.localId,
+    server_id: BigInt(message.serverId),
+    local_type: localType(message),
+    sort_seq: BigInt(message.createTime) * 1000n + BigInt(message.localId % 1000),
+    real_sender_id: senderId,
+    create_time: message.createTime,
+    status: message.status ?? (message.sender === owner ? 2 : 3),
+    upload_status: 0,
+    download_status: 0,
+    server_seq: 0,
+    origin_source: 0,
+    source: message.source ?? '',
+    message_content: compress ? zstdCompressSync(Buffer.from(prefixed, 'utf8')) : prefixed,
+    compress_content: '',
+    packed_info_data: message.packedInfo ?? Buffer.alloc(0),
+    WCDB_CT_message_content: compress ? 4 : 0,
+    WCDB_CT_source: 0,
+  }
+}
+
+/** Builds the account under `rootDir/<wxid>_<suffix>/db_storage`. Existing content is replaced. */
+export function buildFixtureAccount(rootDir: string, account: FixtureAccount, census = loadCensus()): BuiltFixture {
+  const accountDir = join(rootDir, `${account.wxid}_${account.folderSuffix}`)
+  const storageDir = join(accountDir, 'db_storage')
+  rmSync(accountDir, { recursive: true, force: true })
+  const staging = `${storageDir}.staging`
+  rmSync(staging, { recursive: true, force: true })
+
+  // Empty databases for every kind the census knows, so the account looks complete.
+  for (const kind of Object.keys(census.databases)) {
+    if (kind === MESSAGE_KIND || kind === 'message/media_{n}.db' || /_fts\.db$/.test(kind)) continue
+    const db = openEncrypted(fileFor(staging, kind), account.key)
+    applySchema(db, census, kind)
+    db.close()
+  }
+
+  const everyone = [account.wxid, ...account.contacts.map((c) => c.username)]
+
+  // contact.db
+  {
+    const db = openEncrypted(fileFor(staging, 'contact/contact.db'), account.key)
+    const name2id = db.prepare('INSERT INTO name2id(username) VALUES (?)')
+    for (const username of everyone) name2id.run(username)
+    const idOf = (username: string) => (db.prepare('SELECT rowid AS id FROM name2id WHERE username = ?').get(username) as { id: number }).id
+    const insert = db.prepare(`INSERT INTO contact(username, local_type, alias, encrypt_username, flag, delete_flag, verify_flag, remark,
+      remark_quan_pin, remark_pin_yin_initial, nick_name, pin_yin_initial, quan_pin, big_head_url, small_head_url, head_img_md5,
+      chat_room_notify, is_in_chat_room, description, extra_buffer, chat_room_type)
+      VALUES (@username, @localType, @alias, '', 3, 0, 0, @remark, '', '', @nickName, '', '', '', '', '', 1, 0, '', X'', 0)`)
+    insert.run({ username: account.wxid, localType: 1, alias: '', remark: '', nickName: 'Fixture Owner' })
+    for (const contact of account.contacts) {
+      insert.run({ username: contact.username, localType: contact.localType, alias: contact.alias ?? '', remark: contact.remark ?? '', nickName: contact.nickName })
+    }
+    for (const group of account.groups) {
+      db.prepare('INSERT INTO chat_room(username, owner, ext_buffer) VALUES (?, ?, X\'\')').run(group.username, group.owner)
+      for (const member of group.members) db.prepare('INSERT INTO chatroom_member(room_id, member_id) VALUES (?, ?)').run(idOf(group.username), idOf(member))
+    }
+    db.close()
+  }
+
+  // Message shards.
+  const shardIndexes = [...new Set(account.chats.flatMap((chat) => Object.keys(chat.shards).map(Number)))].sort((a, b) => a - b)
+  if (!shardIndexes.includes(0)) shardIndexes.unshift(0)
+  const walConnections: Database.Database[] = []
+  for (const shard of shardIndexes) {
+    const chats = account.chats.filter((chat) => chat.shards[shard]?.length)
+    const db = openEncrypted(fileFor(staging, MESSAGE_KIND, shard), account.key)
+    applySchema(db, census, MESSAGE_KIND, { Msg_: chats.map((chat) => chat.username) })
+    const name2id = db.prepare('INSERT OR IGNORE INTO Name2Id(user_name, is_session) VALUES (?, ?)')
+    name2id.run(account.wxid, 0)
+    for (const chat of chats) name2id.run(chat.username, 1)
+    const idOf = (username: string) => {
+      name2id.run(username, 0)
+      return (db.prepare('SELECT rowid AS id FROM Name2Id WHERE user_name = ?').get(username) as { id: number }).id
+    }
+    const pending: Array<() => void> = []
+    for (const chat of chats) {
+      const table = `Msg_${md5Hex(chat.username)}`
+      const insert = db.prepare(`INSERT INTO "${table}" (local_id, server_id, local_type, sort_seq, real_sender_id, create_time, status,
+        upload_status, download_status, server_seq, origin_source, source, message_content, compress_content, packed_info_data,
+        WCDB_CT_message_content, WCDB_CT_source) VALUES (@local_id, @server_id, @local_type, @sort_seq, @real_sender_id, @create_time,
+        @status, @upload_status, @download_status, @server_seq, @origin_source, @source, @message_content, @compress_content,
+        @packed_info_data, @WCDB_CT_message_content, @WCDB_CT_source)`)
+      const sorted = [...chat.shards[shard]].sort((a, b) => a.createTime - b.createTime || a.localId - b.localId)
+      const cut = Math.max(0, sorted.length - account.walTail)
+      sorted.forEach((message, index) => {
+        const row = () => insert.run(messageRow(chat.username, message, idOf(message.sender), account.wxid))
+        if (index < cut) row()
+        else pending.push(row)
+      })
+    }
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    if (pending.length > 0) {
+      // Newest rows stay in the WAL: checkpointing is disabled and the files are
+      // copied below while this connection is still open.
+      db.pragma('wal_autocheckpoint=0')
+      for (const write of pending) write()
+      walConnections.push(db)
+    } else {
+      db.close()
+    }
+  }
+
+  // Sessions.
+  {
+    const db = openEncrypted(fileFor(staging, 'session/session.db'), account.key)
+    const insert = db.prepare(`INSERT INTO SessionTable(username, type, unread_count, unread_first_msg_srv_id, unread_first_pat_msg_local_id,
+      unread_first_pat_msg_sort_seq, is_hidden, summary, draft, status, last_timestamp, sort_timestamp, last_clear_unread_timestamp,
+      last_msg_locald_id, last_msg_type, last_msg_sub_type, last_msg_sender, last_sender_display_name, last_msg_ext_type)
+      VALUES (@username, 0, @unread, 0, 0, 0, 0, @summary, '', 0, @time, @time, 0, @localId, @type, @subType, @sender, '', 0)`)
+    for (const chat of account.chats) {
+      const all = Object.values(chat.shards).flat().sort((a, b) => b.createTime - a.createTime || b.localId - a.localId)
+      const last = all[0]
+      if (!last) continue
+      insert.run({
+        username: chat.username,
+        unread: chat.unreadCount ?? 0,
+        summary: last.type === 1 ? last.content : '',
+        time: last.createTime,
+        localId: last.localId,
+        type: last.type,
+        subType: last.subType ?? 0,
+        sender: last.sender,
+      })
+    }
+    db.close()
+  }
+
+  // Voice.
+  if (account.voices.length > 0) {
+    const db = openEncrypted(fileFor(staging, 'message/media_{n}.db', 0), account.key)
+    applySchema(db, census, 'message/media_{n}.db')
+    const name2id = db.prepare('INSERT OR IGNORE INTO Name2Id(user_name) VALUES (?)')
+    for (const voice of account.voices) {
+      name2id.run(voice.chat)
+      const { id } = db.prepare('SELECT rowid AS id FROM Name2Id WHERE user_name = ?').get(voice.chat) as { id: number }
+      db.prepare('INSERT INTO VoiceInfo(chat_name_id, create_time, local_id, svr_id, voice_data, data_index) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(id, voice.createTime, voice.localId, BigInt(voice.serverId), voice.data, '0')
+    }
+    db.close()
+  } else {
+    const db = openEncrypted(fileFor(staging, 'message/media_{n}.db', 0), account.key)
+    applySchema(db, census, 'message/media_{n}.db')
+    db.close()
+  }
+
+  // Move the staging tree into place; WAL-tail databases are copied with their -wal files.
+  const copyTree = (from: string, to: string) => {
+    mkdirSync(to, { recursive: true })
+    for (const entry of readdirSync(from, { withFileTypes: true })) {
+      const source = join(from, entry.name)
+      const target = join(to, entry.name)
+      if (entry.isDirectory()) copyTree(source, target)
+      else if (existsSync(source)) copyFileSync(source, target)
+    }
+  }
+  copyTree(staging, storageDir)
+  for (const db of walConnections) db.close()
+  rmSync(staging, { recursive: true, force: true })
+  return { accountDir, storageDir, key: account.key }
+}
