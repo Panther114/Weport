@@ -33,7 +33,9 @@
     "build:mac": "node scripts/build-desktop.cjs --mac",
     "build:linux": "node scripts/build-desktop.cjs --linux",
     "package": "node scripts/build-desktop.cjs",
-    "build:flash": "node scripts/build-desktop.cjs --win --dir && electron-builder --config electron-builder.flash.cjs --win portable --publish never"
+    "build:flash": "node scripts/build-desktop.cjs --win --dir && electron-builder --config electron-builder.flash.cjs --win portable --publish never",
+    "provenance": "node scripts/provenance/check.mjs",
+    "provenance:gate": "node scripts/provenance/check.mjs --gate --quiet"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",

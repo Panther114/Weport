@@ -1,0 +1,10 @@
+{
+  "description": "Key-acquisition files that the repository owner rewrites personally. The engine rewrite does not touch them; they are reported separately.",
+  "files": [
+    "electron/services/keyService.ts",
+    "electron/services/keyServiceMac.ts",
+    "electron/services/keyServiceLinux.ts",
+    "electron/services/keyScanService.ts",
+    "electron/services/keyAcquisition.ts"
+  ]
+}
