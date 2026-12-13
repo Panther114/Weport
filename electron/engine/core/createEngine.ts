@@ -4,6 +4,7 @@ import { MessagesDomain } from '../domains/messages'
 import { WritesDomain } from '../domains/writes'
 import { ContactsDomain } from '../domains/contacts'
 import { SnapshotsDomain } from '../domains/snapshots'
+import { ReportsDomain } from '../domains/reports'
 import { EngineCore } from './EngineCore'
 
 /**
@@ -22,5 +23,6 @@ export function createEngine(): EngineCore {
   engine.register(new SnapshotsDomain(engine.context))
   engine.register(new LookupsDomain(engine.context, messages.tables))
   engine.register(new MediaDomain(engine.context, messages.tables))
+  engine.register(new ReportsDomain(engine.context, messages.tables))
   return engine
 }
