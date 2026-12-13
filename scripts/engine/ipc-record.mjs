@@ -25,6 +25,7 @@ const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i
 const appDir = path.resolve(arg('--app', ROOT))
 const outFile = path.resolve(arg('--out', path.join(ROOT, '.cache', 'ipc-records', 'record.json')))
 const only = arg('--only', '')
+const traceFile = arg('--trace', '')
 
 // 1. Synthetic account.
 const bundle = path.join(ROOT, '.cache', 'fixture-build', 'fixture.cjs')
@@ -64,6 +65,46 @@ const record = { app: path.relative(ROOT, appDir) || '.', calls: {}, exports: {}
 try {
   const deadline = Date.now() + 90000
   while (Date.now() < deadline && !(await app.evaluate(({ app }) => app.isReady() && app.listenerCount('activate') > 0))) await new Promise((r) => setTimeout(r, 50))
+  if (traceFile) {
+    // Capture every request to the engine host and its response. The host is a
+    // child process spoken to over the Node IPC channel, so patching
+    // ChildProcess.send/emit in the main process sees the whole protocol.
+    const installed = await app.evaluate(() => {
+      const cp = process.mainModule?.require?.('child_process')
+      if (!cp) return false
+      const trace = (globalThis.__hostTrace = [])
+      const pending = new Map()
+      // Node assigns `send` per instance when it sets up the IPC channel, so
+      // each spawned child is instrumented individually.
+      const instrument = (child) => {
+        if (!child || typeof child.send !== 'function') return child
+        const send = child.send.bind(child)
+        child.send = (message, ...rest) => {
+          if (message && typeof message === 'object' && 'id' in message && 'type' in message) {
+            const entry = { type: message.type, payload: message.payload }
+            pending.set(message.id, entry)
+            trace.push(entry)
+          }
+          return send(message, ...rest)
+        }
+        child.on('message', (message) => {
+          if (!message || typeof message !== 'object' || !('id' in message)) return
+          const entry = pending.get(message.id)
+          if (!entry) return
+          pending.delete(message.id)
+          if ('error' in message) entry.error = message.error
+          else entry.result = message.result
+        })
+        return child
+      }
+      for (const name of ['spawn', 'fork']) {
+        const original = cp[name]
+        cp[name] = function (...args) { return instrument(original.apply(this, args)) }
+      }
+      return true
+    })
+    if (!installed) throw new Error('host trace: child_process is not reachable from the main process')
+  }
   await app.evaluate(({ app: electronApp, BrowserWindow }) => {
     const hide = BrowserWindow.prototype.hide
     BrowserWindow.prototype.show = function () { hide.call(this) }
@@ -135,6 +176,7 @@ try {
     await Promise.all(pendingWorkbooks)
     record.exports[format] = { result, files }
   }
+  if (traceFile) record.hostTrace = await app.evaluate(() => globalThis.__hostTrace || [])
 } finally {
   await app.close().catch(() => undefined)
 }
@@ -158,6 +200,13 @@ if (leaks.length) {
   throw new Error(`record still contains ${leaks.length} machine-specific value(s); extend the normalisation`)
 }
 fs.mkdirSync(path.dirname(outFile), { recursive: true })
+if (traceFile) {
+  const parsed = JSON.parse(text)
+  fs.mkdirSync(path.dirname(path.resolve(traceFile)), { recursive: true })
+  fs.writeFileSync(path.resolve(traceFile), JSON.stringify(parsed.hostTrace, null, 1))
+  delete parsed.hostTrace
+  text = JSON.stringify(parsed, null, 1)
+}
 fs.writeFileSync(outFile, text)
 fs.rmSync(scratch, { recursive: true, force: true })
 console.log(`recorded ${Object.keys(record.calls).length} calls and ${Object.keys(record.exports).length} export formats -> ${path.relative(ROOT, outFile)}`)
