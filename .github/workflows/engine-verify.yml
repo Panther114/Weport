@@ -1,0 +1,80 @@
+name: Engine verification
+
+# Read-only verification for the v2 engine rewrite: unit tests on Windows,
+# the WeFlow similarity gate, legacy fidelity of the synthetic account and the
+# IPC differential test against the committed golden.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'rewrite/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows engine checks
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      WEPORT_PROBE_OFFSCREEN: '1'
+      WEPORT_NATIVE_GLASS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npx vitest run
+      - name: Provenance gate
+        run: npm run provenance:gate
+      - name: Build the current tree
+        run: npx vite build
+      - name: Prepare the legacy oracle build
+        shell: pwsh
+        run: |
+          git worktree add --detach .cache/oracle-src pre-mit-baseline
+          New-Item -ItemType Junction -Path .cache/oracle-src/node_modules -Target (Resolve-Path node_modules) | Out-Null
+          Push-Location .cache/oracle-src
+          npx vite build
+          Pop-Location
+      - name: Fixture fidelity against the legacy engine
+        run: npm run engine:fixture-fidelity
+      - name: IPC differential test
+        run: npm run engine:diff
+
+  unit:
+    name: Unit tests ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npx vitest run
+      - name: Provenance gate
+        run: npm run provenance:gate
