@@ -13,6 +13,11 @@
       "expected": "执行查询失败: -3",
       "actual": "执行查询失败：",
       "reason": "Error text only. The v2 engine reports the SQLite message instead of the opaque native code -3."
+    },
+    {
+      "type": "listTables",
+      "expected": "_weflow_anti_revoke_pending",
+      "reason": "The legacy engine created an unused `_weflow_anti_revoke_pending` table in every message shard on anti-recall installation. The v2 engine creates only the capture cache and its age index; an existing pending table is left untouched."
     }
   ]
 }
