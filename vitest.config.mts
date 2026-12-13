@@ -13,5 +13,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/reference-projects/**', '**/.opencode/**', '**/release/**', '**/dist/**'],
     environment: 'node',
     reporters: ['default'],
+    // Engine tests build encrypted SQLCipher fixtures in beforeAll (256 000 KDF
+    // iterations per database); on a loaded CI runner that exceeds the 10 s default.
+    hookTimeout: 120_000,
   },
 })
