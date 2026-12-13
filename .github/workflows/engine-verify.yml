@@ -55,6 +55,10 @@ jobs:
         run: npm run engine:fixture-fidelity
       - name: IPC differential test
         run: npm run engine:diff
+      - name: Host replay of the v2 engine
+        run: npm run engine:replay
+      - name: Write compatibility with the legacy engine
+        run: npm run engine:write-compat
 
   unit:
     name: Unit tests ${{ matrix.os }}

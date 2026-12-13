@@ -40,7 +40,8 @@
     "engine:diff": "node scripts/engine/ipc-record.mjs --app . --out .cache/ipc-records/current.json && node scripts/engine/ipc-diff.mjs electron/engine/testing/golden/ipc-fixture.json .cache/ipc-records/current.json --allow docs/engine/differences.json",
     "engine:fixture-fidelity": "node scripts/engine/fixture-fidelity.mjs",
     "engine:replay": "node scripts/engine/host-replay.mjs electron/engine/testing/golden/host-trace.json && node scripts/engine/host-replay.mjs electron/engine/testing/golden/host-direct.json",
-    "engine:record-direct": "node scripts/engine/host-direct-record.mjs"
+    "engine:record-direct": "node scripts/engine/host-direct-record.mjs",
+    "engine:write-compat": "node scripts/engine/write-compat.mjs"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",
