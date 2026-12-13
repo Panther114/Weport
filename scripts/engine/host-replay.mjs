@@ -9,6 +9,9 @@
 //
 // Usage: node scripts/engine/host-replay.mjs [trace.json] [--type <name>] [--show <n>] [--allow docs/engine/differences.json]
 // Exit code 0 only when every request matches or is listed in the allow file.
+// The golden was recorded with TZ=Asia/Shanghai (ipc-record.mjs); date
+// grouping must use the same zone. Set before any Date is created.
+process.env.TZ = 'Asia/Shanghai'
 import { build } from 'esbuild'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -84,11 +87,21 @@ const trace = JSON.parse(fs.readFileSync(traceFile, 'utf8'))
 const core = engine.createEngine()
 const stats = new Map()
 const failures = []
+// Cursor ids are opaque handles. The recorded ids are mapped to the ids the
+// engine under test returns, and compared as placeholders.
+const cursorIds = new Map()
+const CURSOR_TYPES = new Set(['fetchMessageBatch', 'closeMessageCursor'])
 for (const [index, entry] of trace.entries()) {
-  const response = await engine.dispatch(core, entry.type, expand(entry.payload))
+  let payload = expand(entry.payload)
+  if (CURSOR_TYPES.has(entry.type) && payload && cursorIds.has(payload.cursor)) payload = { ...payload, cursor: cursorIds.get(payload.cursor) }
+  const response = await engine.dispatch(core, entry.type, payload)
+  if (entry.type === 'openMessageCursor' && entry.result?.cursor !== undefined && response.result?.cursor !== undefined) {
+    cursorIds.set(entry.result.cursor, response.result.cursor)
+  }
   if (onlyType && entry.type !== onlyType) continue
-  const expected = canonical('error' in entry ? { __error: entry.error } : entry.result)
-  const actual = canonical('error' in response ? { __error: response.error } : response.result)
+  const masked = (value) => (entry.type === 'openMessageCursor' && value && typeof value === 'object' && 'cursor' in value ? { ...value, cursor: '<CURSOR>' } : value)
+  const expected = canonical(masked('error' in entry ? { __error: entry.error } : entry.result))
+  const actual = canonical(masked('error' in response ? { __error: response.error } : response.result))
   const same = JSON.stringify(expected) === JSON.stringify(actual)
   const stat = stats.get(entry.type) || { pass: 0, fail: 0, missing: 0 }
   const missing = typeof response.error === 'string' && response.error.startsWith('engine method not implemented')
