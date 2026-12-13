@@ -42,6 +42,7 @@
     "@hicccc77/electron-liquid-glass": "^0.3.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@vscode/sudo-prompt": "^9.3.2",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.0.6",
     "electron-store": "^11.0.2",
