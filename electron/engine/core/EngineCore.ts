@@ -36,8 +36,59 @@ const fail = (error: unknown): { success: false; error: string } => ({
  * unchanged; the implementation reads WeChat's databases directly through
  * SQLite3 Multiple Ciphers.
  */
+/**
+ * What a domain module (sessions, contacts, statistics, ...) may use. Domain
+ * modules are separate classes registered with `EngineCore.register`, so each
+ * area can be developed and tested without touching the others.
+ */
+export interface EngineContext {
+  /** The open account; throws NotConnectedError when none is open. */
+  account(): OpenAccount
+  /** Read-only connection to a database of the open account. */
+  reader(file: string): Connection
+  /** Writable connection, for the explicit write operations only. */
+  writer(file: string): Connection
+  releaseWriter(file: string): void
+  /** Read query with rows in the legacy string encoding. */
+  legacyRows(file: string, sql: string, params?: unknown[]): Record<string, string>[]
+  /** Wraps a request: maps NotConnectedError and exceptions to `{ success: false, error }`. */
+  guard<T extends { success: boolean }>(run: () => T | Promise<T>): Promise<T | { success: false; error: string }>
+  log(line: string): void
+  /** Called whenever the account is closed or replaced; clear account-scoped caches here. */
+  onClose(listener: () => void): void
+}
+
+export type { OpenAccount }
+
 export class EngineCore {
   protected account: OpenAccount | null = null
+  private readonly domains: object[] = []
+  private readonly closeListeners: Array<() => void> = []
+  readonly context: EngineContext = {
+    account: () => this.requireAccount(),
+    reader: (file) => this.reader(file),
+    writer: (file) => this.writer(file),
+    releaseWriter: (file) => this.requireAccount().pool.releaseWriter(file),
+    legacyRows: (file, sql, params) => this.legacyRows(file, sql, params),
+    guard: (run) => this.guard(run),
+    log: (line) => this.log(line),
+    onClose: (listener) => { this.closeListeners.push(listener) },
+  }
+
+  /** Adds a domain module; its public methods become host request handlers. */
+  register(domain: object): this {
+    this.domains.push(domain)
+    return this
+  }
+
+  /** Finds the implementation of a host method on the core or a registered domain. */
+  resolve(method: string): ((...args: unknown[]) => unknown) | null {
+    for (const target of [this, ...this.domains] as Array<Record<string, unknown>>) {
+      const fn = target[method]
+      if (typeof fn === 'function' && method !== 'constructor') return (fn as (...a: unknown[]) => unknown).bind(target)
+    }
+    return null
+  }
   private lastInitError: string | null = null
   private logEnabled = false
   private readonly logs: string[] = []
@@ -158,8 +209,11 @@ export class EngineCore {
     this.onClosed()
   }
 
-  /** Hook for subclasses that keep per-account caches. */
-  protected onClosed(): void {}
+  private onClosed(): void {
+    for (const listener of this.closeListeners) {
+      try { listener() } catch { /* a cache reset must not block closing */ }
+    }
+  }
 
   async shutdown(): Promise<void> {
     await this.close()

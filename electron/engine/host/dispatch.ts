@@ -10,9 +10,9 @@ type Payload = Record<string, any>
 type Handler = (core: any, p: Payload) => unknown
 
 const call = (method: string, ...fields: string[]): Handler => (core, p) => {
-  const fn = core[method]
-  if (typeof fn !== 'function') throw new NotImplementedError(method)
-  return fn.apply(core, fields.map((field) => p?.[field]))
+  const fn = typeof core.resolve === 'function' ? core.resolve(method) : typeof core[method] === 'function' ? core[method].bind(core) : null
+  if (!fn) throw new NotImplementedError(method)
+  return fn(...fields.map((field) => p?.[field]))
 }
 
 const ok = (run?: (core: any, p: Payload) => unknown): Handler => async (core, p) => {
@@ -23,7 +23,7 @@ const ok = (run?: (core: any, p: Payload) => unknown): Handler => async (core, p
 export const HANDLERS: Record<string, Handler> = {
   setPaths: ok((core, p) => core.setPaths(p.resourcesPath, p.userDataPath)),
   setLogEnabled: ok((core, p) => core.setLogEnabled(p.enabled)),
-  setMonitor: (core, p) => (typeof core.setMonitor === 'function' ? core.setMonitor(p) : { success: true }),
+  setMonitor: (core, p) => (core.resolve?.('setMonitor') ? core.resolve('setMonitor')(p) : { success: true }),
   testConnection: call('testConnection', 'accountDir', 'hexKey'),
   open: call('open', 'accountDir', 'hexKey'),
   openScanned: call('openScanned', 'accountDir', 'keys'),
