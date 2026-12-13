@@ -162,6 +162,52 @@ function messageRow(chat: string, message: FixtureMessage, senderId: number, own
   }
 }
 
+const FTS_TABLES = 2
+const FTS_COLUMNS = 'acontent, message_local_id UNINDEXED, sort_seq UNINDEXED, local_type UNINDEXED, session_id UNINDEXED, sender_id UNINDEXED, create_time UNINDEXED'
+
+/** Searchable text WeChat indexes for a message, or null when it indexes none. */
+function ftsText(message: FixtureMessage): string | null {
+  if (message.type === 1) return message.content
+  if (message.type === 49) return /<title>([^<]*)<\/title>/.exec(message.content)?.[1] ?? null
+  return null
+}
+
+/**
+ * Writes `message_fts.db`. WeChat's FTS5 tables use its private MMFtsTokenizer,
+ * which SQLite here cannot load, so the fixture declares `unicode61` (SQLite's
+ * defensive mode forbids rewriting the schema afterwards). Readers use the
+ * `_content` shadow tables, whose layout does not depend on the tokenizer.
+ */
+function buildMessageFts(staging: string, account: FixtureAccount): void {
+  const db = openEncrypted(fileFor(staging, 'message/message_fts.db'), account.key)
+  db.exec('CREATE TABLE name2id(username TEXT PRIMARY KEY)')
+  for (let index = 0; index < FTS_TABLES; index += 1) {
+    db.exec(`CREATE VIRTUAL TABLE message_fts_v4_${index} USING fts5(tokenize = 'unicode61', ${FTS_COLUMNS})`)
+    db.exec(`CREATE TABLE message_fts_v4_aux_${index}(message_local_id INTEGER, sort_seq INTEGER, session_id INTEGER,
+      CONSTRAINT sessionId_localId_sortseq PRIMARY KEY(session_id, message_local_id, sort_seq))`)
+  }
+  const addName = db.prepare('INSERT OR IGNORE INTO name2id(username) VALUES (?)')
+  const idOf = (username: string): number => {
+    addName.run(username)
+    return (db.prepare('SELECT rowid AS id FROM name2id WHERE username = ?').get(username) as { id: number }).id
+  }
+  account.chats.forEach((chat, chatIndex) => {
+    const table = `message_fts_v4_${chatIndex % FTS_TABLES}`
+    const insert = db.prepare(`INSERT INTO ${table}(acontent, message_local_id, sort_seq, local_type, session_id, sender_id, create_time)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    const aux = db.prepare(`INSERT INTO message_fts_v4_aux_${chatIndex % FTS_TABLES}(message_local_id, sort_seq, session_id) VALUES (?, ?, ?)`)
+    for (const message of Object.values(chat.shards).flat()) {
+      const text = ftsText(message)
+      if (text === null) continue
+      const row = messageRow(chat.username, message, 0, account.wxid)
+      const session = idOf(chat.username)
+      insert.run(text, message.localId, row.sort_seq, row.local_type, session, idOf(message.sender), message.createTime)
+      aux.run(message.localId, row.sort_seq, session)
+    }
+  })
+  db.close()
+}
+
 /** Builds the account under `rootDir/<wxid>_<suffix>/db_storage`. Existing content is replaced. */
 export function buildFixtureAccount(rootDir: string, account: FixtureAccount, census = loadCensus()): BuiltFixture {
   const accountDir = join(rootDir, `${account.wxid}_${account.folderSuffix}`)
@@ -260,6 +306,10 @@ export function buildFixtureAccount(rootDir: string, account: FixtureAccount, ce
       db.close()
     }
   }
+
+  // Full-text index (message/message_fts.db): text messages and app-message
+  // titles, spread over two FTS tables as WeChat spreads chats over several.
+  buildMessageFts(staging, account)
 
   // Sessions.
   {

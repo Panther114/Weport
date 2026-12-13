@@ -52,5 +52,6 @@ export function copyAccount(accountDir, label) {
 }
 
 export function removePrivateCopy(accountCopyDir) {
-  fs.rmSync(path.dirname(accountCopyDir), { recursive: true, force: true })
+  // A process that just exited may still hold its files for a moment on Windows.
+  fs.rmSync(path.dirname(accountCopyDir), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
 }

@@ -97,6 +97,13 @@ const requests = [
   ['getMyFootprintStats', { options: { beginTimestamp: 0, endTimestamp: 0, myWxid: OWNER } }],
   ['searchMessages', { keyword: 'garden', limit: 20, offset: 0 }],
   ['searchMessages', { keyword: 'Pumpkins', sessionId: ALICE, limit: 20, offset: 0 }],
+  ['searchMessages', { keyword: 'GARDEN', limit: 50, offset: 0 }],
+  ['searchMessages', { keyword: 'the', limit: 3, offset: 0 }],
+  ['searchMessages', { keyword: 'the', limit: 3, offset: 3 }],
+  ['searchMessages', { keyword: 'the', limit: 50, offset: 0, beginTimestamp: 1765000000, endTimestamp: 1765090000 }],
+  ['searchMessages', { keyword: '', limit: 20, offset: 0 }],
+  ['searchMessages', { keyword: '%', limit: 20, offset: 0 }],
+  ['searchMessages', { keyword: 'garden', sessionId: 'wxid_not_a_contact', limit: 20, offset: 0 }],
   ['getVoiceData', { sessionId: BOB, createTime: voice.createTime, candidates: [BOB, OWNER], localId: voice.localId, svrId: String(voice.serverId) }],
   ['getVoiceData', { sessionId: BOB, createTime: 1, candidates: [BOB], localId: 0, svrId: 0 }],
   ['getVoiceDataBatch', { requests: [

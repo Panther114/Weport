@@ -76,6 +76,8 @@ const allow = differenceFile.hostDifferences || []
 // every differing path matches a rule of its type.
 const realAllow = differenceFile.realDifferences || []
 let detailFile = ''
+let oracle
+let engine
 try {
   // ---- choose real chats by message volume
   const storage = path.join(copyA, 'db_storage')
@@ -140,6 +142,10 @@ try {
       }
     }
   }
+  for (const [keyword, beginTimestamp, endTimestamp] of [['OK', 0, 0], ['', 0, 0], ['哈哈', 1735660800, 1767196799], ['哈哈', 1767196800, 0], ['ok', 0, 1767196799]]) {
+    extra.push({ type: 'searchMessages', payload: { keyword, sessionId: '', limit: 50, offset: 0, beginTimestamp, endTimestamp } })
+  }
+  extra.push({ type: 'searchMessages', payload: { keyword: '的', sessionId: 'wxid_not_a_contact', limit: 50, offset: 0, beginTimestamp: 0, endTimestamp: 0 } })
   for (const keyword of ['的', '好', '哈哈', 'ok', '1', 'http']) {
     extra.push({ type: 'searchMessages', payload: { keyword, sessionId: '', limit: 50, offset: 0, beginTimestamp: 0, endTimestamp: 0 } })
     extra.push({ type: 'searchMessages', payload: { keyword, sessionId: people[v2.ALICE], limit: 20, offset: 0, beginTimestamp: 0, endTimestamp: 0 } })
@@ -187,16 +193,16 @@ try {
   }
 
   // ---- lockstep run
-  const oracle = new LegacyOracle({ timeoutMs: 300_000 })
+  oracle = new LegacyOracle({ timeoutMs: 300_000 })
   await oracle.start()
-  const engine = v2.createEngine()
+  engine = v2.createEngine()
   const cursorA = new Map()
   const cursorB = new Map()
   const canonical = (value, account) => {
     const text = JSON.stringify(value === undefined ? null : value, (k, v) => (typeof v === 'bigint' ? v.toString() : v))
     return normalise(JSON.parse(text.split(JSON.stringify(account).slice(1, -1)).join('<ACCOUNT>').split(account.replace(/\\/g, '/')).join('<ACCOUNT>')))
   }
-  const record = (type, index, legacy, mine, request) => {
+  const record = (type, index, legacy, mine, request, searchAll) => {
     const masked = (value) => (type === 'openMessageCursor' && value && typeof value === 'object' && 'cursor' in value ? { ...value, cursor: '<CURSOR>' } : value)
     const a = canonical(masked(legacy), copyA)
     const b = canonical(masked(mine), copyB)
@@ -248,11 +254,25 @@ try {
       const paths = differences(va, vb, '$', [], 100000).map((entry) => entry.split(':')[0])
       return paths.length > 0 && paths.every((p) => pathRules.some((rule) => new RegExp(rule.path).test(p)))
     }
+    const searchOk = type === 'searchMessages' && Array.isArray(searchAll) && Array.isArray(a?.messages) && Array.isArray(b?.messages) && (() => {
+      const all = canonical(searchAll, copyB)
+      const keyOf = (row) => `${row._session_id}#${row.local_id}#${row.sort_seq}`
+      const byKey = new Map(all.map((row) => [keyOf(row), JSON.stringify(row)]))
+      // Order is checked on the raw values; the canonical form masks recent times.
+      const ordered = searchAll.every((row, i) => i === 0 || BigInt(searchAll[i - 1].sort_seq) >= BigInt(row.sort_seq))
+      const skip = Number(request?.payload?.offset || 0)
+      const take = Number(request?.payload?.limit || 50)
+      const slice = JSON.stringify(all.slice(skip, skip + take)) === JSON.stringify(b.messages)
+      const contained = a.messages.every((row) => byKey.get(keyOf(row)) === JSON.stringify(row))
+      // An exhausted legacy search (fewer rows than asked, first page) must equal v2's full list.
+      const complete = !(skip === 0 && a.messages.length < take) || all.length === a.messages.length
+      return ordered && slice && contained && complete && a.success === b.success
+    })()
     const phraseOk = phraseKeys.some((key) => a?.data?.[key] !== undefined) && phraseTies(a, b)
     const realAllowed = pathRules.length > 0 && (
       pathsAllowed(a, b) || (phraseOk && (withoutPhrases(a) === withoutPhrases(b) || pathsAllowed(JSON.parse(withoutPhrases(a)), JSON.parse(withoutPhrases(b)))))
     ) || (phraseOk && withoutPhrases(a) === withoutPhrases(b))
-    if (JSON.stringify(a) === JSON.stringify(b) || allowed || newMessagesPrefix || senderCountFix || tieOnly || realAllowed) stat.pass += 1
+    if (JSON.stringify(a) === JSON.stringify(b) || allowed || newMessagesPrefix || senderCountFix || tieOnly || realAllowed || searchOk) stat.pass += 1
     else if (typeof mine?.__error === 'string' && mine.__error.startsWith('engine method not implemented')) stat.missing += 1
     else {
       stat.fail += 1
@@ -281,11 +301,20 @@ try {
       payloadB = { ...payloadB, cursor: cursorB.get(request.payload.cursor) ?? request.payload.cursor }
     }
     const [legacy, mine] = await both(request.type, payloadA, payloadB)
+    // searchMessages: the legacy engine filled each page unevenly from its FTS
+    // tables, so its pages are not slices of one ordered list. v2's full list is
+    // fetched as well: every legacy row must occur in it unchanged, and v2's page
+    // must be the requested slice of it (docs/engine/specs/search.md).
+    let searchAll
+    if (request.type === 'searchMessages' && Array.isArray(mine?.messages)) {
+      const response = await v2.dispatch(engine, 'searchMessages', { ...payloadB, limit: 1_000_000, offset: 0 })
+      searchAll = response.result?.messages
+    }
     if (request.type === 'openMessageCursor' && request.recorded?.cursor !== undefined) {
       cursorA.set(request.recorded.cursor, legacy?.cursor)
       cursorB.set(request.recorded.cursor, mine?.cursor)
     }
-    if (!onlyType || onlyType === request.type) record(request.type, index, legacy, mine, request)
+    if (!onlyType || onlyType === request.type) record(request.type, index, legacy, mine, request, searchAll)
     if (request.walk && legacy?.cursor !== undefined && mine?.cursor !== undefined) {
       for (let batch = 0; batch < 400; batch += 1) {
         const [pageA, pageB] = await both('fetchMessageBatch', { cursor: legacy.cursor }, { cursor: mine.cursor })
@@ -303,10 +332,16 @@ try {
   fs.mkdirSync(path.join(ROOT, '.ui-probe', 'oracle'), { recursive: true })
   detailFile = path.join(ROOT, '.ui-probe', 'oracle', 'real-replay.json')
   fs.writeFileSync(detailFile, JSON.stringify({ recordedAt: new Date().toISOString(), failures }, null, 2))
+} catch (error) {
+  // Report the failure itself; cleanup errors below must not hide it.
+  console.error(`real replay failed: ${error?.stack || error}`)
+  process.exitCode = 1
 } finally {
-  await new Promise((resolve) => setTimeout(resolve, 1000))
+  // The legacy host and the v2 engine hold the copies open until they stop.
+  await engine?.close().catch(() => {})
+  await oracle?.stop().catch(() => {})
   removePrivateCopy(copyA)
-  fs.rmSync(path.dirname(copyB), { recursive: true, force: true })
+  removePrivateCopy(copyB)
 }
 
 function analyseWalks(pages, owner) {

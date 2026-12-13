@@ -48,6 +48,16 @@
       "type": "execQuery",
       "actual": "执行查询失败：数据库文件不存在",
       "reason": "For kind 'message' the legacy engine ignored the path and ran the SQL on another database, so a query on a missing shard returned rows from the wrong file (and queries on an existing shard failed with -3). v2 honours the path and reports a missing file."
+    },
+    {
+      "type": "searchMessages",
+      "payload": "\"keyword\":\"[^\"]*[%_]",
+      "reason": "The legacy engine passed the keyword into a LIKE pattern unescaped, so `%` and `_` acted as wildcards (searching for `%` returned every indexed message). v2 matches the keyword literally."
+    },
+    {
+      "type": "searchMessages",
+      "payload": "\"offset\":[1-9]",
+      "reason": "Legacy pages were filled unevenly from the FTS tables and were not slices of one ordered list. v2 pages the list ordered by sort_seq descending; the real-profile replay checks that every legacy row occurs unchanged in v2's full result."
     }
   ],
   "realDifferences": [

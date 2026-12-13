@@ -2397,7 +2397,7 @@
   "result": {
    "data": {
     "diagnostics": {
-     "elapsed_ms": 0,
+     "elapsed_ms": "<TIMING>",
      "mention_truncated": false,
      "private_truncated": false,
      "scanned_dbs": 4,
@@ -2430,7 +2430,7 @@
   "result": {
    "data": {
     "diagnostics": {
-     "elapsed_ms": 0,
+     "elapsed_ms": "<TIMING>",
      "mention_truncated": false,
      "private_truncated": false,
      "scanned_dbs": 4,
@@ -2459,7 +2459,56 @@
    "offset": 0
   },
   "result": {
-   "messages": [],
+   "messages": [
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "1",
+     "content": "garden-plan.pdf",
+     "create_time": "1765086580",
+     "is_send": "1",
+     "local_id": "8",
+     "local_type": "25769803825",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765086580008"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Garden volunteers",
+     "create_time": "1765004320",
+     "is_send": "0",
+     "local_id": "6",
+     "local_type": "81604378673",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004320006"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Garden Rain",
+     "create_time": "1765004200",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "12884901937",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004200004"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Good morning. The garden plan is ready for review.",
+     "create_time": "1765000000",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765000000001"
+    }
+   ],
    "success": true
   },
   "type": "searchMessages"
@@ -2470,6 +2519,579 @@
    "limit": 20,
    "offset": 0,
    "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "messages": [
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "1",
+     "content": "The 2024 harvest list is complete. Pumpkins go to the shed on Saturday.",
+     "create_time": "1726932000",
+     "is_send": "1",
+     "local_id": "10",
+     "local_type": "1",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1726932000010"
+    }
+   ],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "GARDEN",
+   "limit": 50,
+   "offset": 0
+  },
+  "result": {
+   "messages": [
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "1",
+     "content": "garden-plan.pdf",
+     "create_time": "1765086580",
+     "is_send": "1",
+     "local_id": "8",
+     "local_type": "25769803825",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765086580008"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Garden volunteers",
+     "create_time": "1765004320",
+     "is_send": "0",
+     "local_id": "6",
+     "local_type": "81604378673",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004320006"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Garden Rain",
+     "create_time": "1765004200",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "12884901937",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004200004"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Good morning. The garden plan is ready for review.",
+     "create_time": "1765000000",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765000000001"
+    }
+   ],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "the",
+   "limit": 3,
+   "offset": 0
+  },
+  "result": {
+   "messages": [
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "The seed swap is on Saturday [Smile] details at https://example.invalid/seed-swap [ThumbsUp]",
+     "create_time": "1765090420",
+     "is_send": "0",
+     "local_id": "18",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765090420018"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Did the delivery arrive on time?",
+     "create_time": "1765086400",
+     "is_send": "0",
+     "local_id": "5",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765086400005"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "The agenda is attached below.",
+     "create_time": "1765007380",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "1",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765007380004"
+    }
+   ],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "the",
+   "limit": 3,
+   "offset": 3
+  },
+  "result": {
+   "messages": [
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "1",
+     "content": "Welcome to the planning group.",
+     "create_time": "1765007200",
+     "is_send": "1",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765007200001"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "The second section lists the seedlings that arrive next week.",
+     "create_time": "1765000120",
+     "is_send": "0",
+     "local_id": "3",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765000120003"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Good morning. The garden plan is ready for review.",
+     "create_time": "1765000000",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765000000001"
+    }
+   ],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "beginTimestamp": 1765000000,
+   "endTimestamp": 1765090000,
+   "keyword": "the",
+   "limit": 50,
+   "offset": 0
+  },
+  "result": {
+   "messages": [
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Did the delivery arrive on time?",
+     "create_time": "1765086400",
+     "is_send": "0",
+     "local_id": "5",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765086400005"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "The agenda is attached below.",
+     "create_time": "1765007380",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "1",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765007380004"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "1",
+     "content": "Welcome to the planning group.",
+     "create_time": "1765007200",
+     "is_send": "1",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765007200001"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Evening tour of the greenhouse",
+     "create_time": "1765004500",
+     "is_send": "0",
+     "local_id": "9",
+     "local_type": "219043332145",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004500009"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Tour of the herb spiral",
+     "create_time": "1765004260",
+     "is_send": "0",
+     "local_id": "5",
+     "local_type": "17179869233",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765004260005"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "1",
+     "content": "Yes, in the small conference room.",
+     "create_time": "1765003660",
+     "is_send": "1",
+     "local_id": "2",
+     "local_type": "1",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765003660002"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Is the meeting still at three?",
+     "create_time": "1765003600",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765003600001"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "The second section lists the seedlings that arrive next week.",
+     "create_time": "1765000120",
+     "is_send": "0",
+     "local_id": "3",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765000120003"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Good morning. The garden plan is ready for review.",
+     "create_time": "1765000000",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765000000001"
+    }
+   ],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "",
+   "limit": 20,
+   "offset": 0
+  },
+  "result": {
+   "messages": [],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "%",
+   "limit": 20,
+   "offset": 0
+  },
+  "result": {
+   "messages": [
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "The seed swap is on Saturday [Smile] details at https://example.invalid/seed-swap [ThumbsUp]",
+     "create_time": "1765090420",
+     "is_send": "0",
+     "local_id": "18",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765090420018"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "1",
+     "content": "garden-plan.pdf",
+     "create_time": "1765086580",
+     "is_send": "1",
+     "local_id": "8",
+     "local_type": "25769803825",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765086580008"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Seasonal planting guide",
+     "create_time": "1765086520",
+     "is_send": "0",
+     "local_id": "7",
+     "local_type": "21474836529",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765086520007"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "1",
+     "content": "Yes, it arrived this morning.",
+     "create_time": "1765086460",
+     "is_send": "1",
+     "local_id": "6",
+     "local_type": "244813135921",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765086460006"
+    },
+    {
+     "_session_id": "wxid_fixture_alice",
+     "computed_is_send": "0",
+     "content": "Did the delivery arrive on time?",
+     "create_time": "1765086400",
+     "is_send": "0",
+     "local_id": "5",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765086400005"
+    },
+    {
+     "_session_id": "gh_fixture_news",
+     "computed_is_send": "0",
+     "content": "Winter pruning workshop",
+     "create_time": "1765012600",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "219043332145",
+     "real_sender_id": "6",
+     "sender_username": "gh_fixture_news",
+     "sort_seq": "1765012600002"
+    },
+    {
+     "_session_id": "gh_fixture_news",
+     "computed_is_send": "0",
+     "content": "Weekly bulletin",
+     "create_time": "1765012000",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "21474836529",
+     "real_sender_id": "6",
+     "sender_username": "gh_fixture_news",
+     "sort_seq": "1765012000001"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "Winter schedule",
+     "create_time": "1765007920",
+     "is_send": "0",
+     "local_id": "8",
+     "local_type": "373662154801",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765007920008"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "Bob Li patted Alice Chen",
+     "create_time": "1765007860",
+     "is_send": "0",
+     "local_id": "7",
+     "local_type": "266287972401",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765007860007"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "Weekend watering roster\n1. Alice Chen - Saturday morning\n2. Bob Li - Saturday evening",
+     "create_time": "1765007800",
+     "is_send": "0",
+     "local_id": "6",
+     "local_type": "227633266737",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765007800006"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "The agenda is attached below.",
+     "create_time": "1765007380",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "1",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765007380004"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "Hello everyone, nice to meet you.",
+     "create_time": "1765007320",
+     "is_send": "0",
+     "local_id": "3",
+     "local_type": "1",
+     "real_sender_id": "5",
+     "sender_username": "wxid_fixture_carol",
+     "sort_seq": "1765007320003"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "0",
+     "content": "Thank you for adding me.",
+     "create_time": "1765007260",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "1",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765007260002"
+    },
+    {
+     "_session_id": "20000000001@chatroom",
+     "computed_is_send": "1",
+     "content": "Welcome to the planning group.",
+     "create_time": "1765007200",
+     "is_send": "1",
+     "local_id": "1",
+     "local_type": "1",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixtureowner",
+     "sort_seq": "1765007200001"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Seed swap celebration",
+     "create_time": "1765004620",
+     "is_send": "0",
+     "local_id": "11",
+     "local_type": "8594229559345",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765004620011"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Community seed fund",
+     "create_time": "1765004560",
+     "is_send": "0",
+     "local_id": "10",
+     "local_type": "8589934592049",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004560010"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Evening tour of the greenhouse",
+     "create_time": "1765004500",
+     "is_send": "0",
+     "local_id": "9",
+     "local_type": "219043332145",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004500009"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Harvest Calendar",
+     "create_time": "1765004440",
+     "is_send": "0",
+     "local_id": "8",
+     "local_type": "154618822705",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixture_alice",
+     "sort_seq": "1765004440008"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Plot Planner",
+     "create_time": "1765004380",
+     "is_send": "0",
+     "local_id": "7",
+     "local_type": "141733920817",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004380007"
+    },
+    {
+     "_session_id": "wxid_fixture_bob",
+     "computed_is_send": "0",
+     "content": "Garden volunteers",
+     "create_time": "1765004320",
+     "is_send": "0",
+     "local_id": "6",
+     "local_type": "81604378673",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "sort_seq": "1765004320006"
+    }
+   ],
+   "success": true
+  },
+  "type": "searchMessages"
+ },
+ {
+  "payload": {
+   "keyword": "garden",
+   "limit": 20,
+   "offset": 0,
+   "sessionId": "wxid_not_a_contact"
   },
   "result": {
    "messages": [],
