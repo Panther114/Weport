@@ -35,7 +35,10 @@
     "package": "node scripts/build-desktop.cjs",
     "build:flash": "node scripts/build-desktop.cjs --win --dir && electron-builder --config electron-builder.flash.cjs --win portable --publish never",
     "provenance": "node scripts/provenance/check.mjs",
-    "provenance:gate": "node scripts/provenance/check.mjs --gate --quiet"
+    "provenance:gate": "node scripts/provenance/check.mjs --gate --quiet",
+    "engine:record": "node scripts/engine/ipc-record.mjs",
+    "engine:diff": "node scripts/engine/ipc-record.mjs --app . --out .cache/ipc-records/current.json && node scripts/engine/ipc-diff.mjs electron/engine/testing/golden/ipc-fixture.json .cache/ipc-records/current.json --allow docs/engine/differences.json",
+    "engine:fixture-fidelity": "node scripts/engine/fixture-fidelity.mjs"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",

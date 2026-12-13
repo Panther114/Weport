@@ -1,0 +1,151 @@
+// IPC-level recorder for differential testing.
+//
+// Launches a Weport build (the legacy oracle build or the current tree) against
+// a freshly generated synthetic account, calls a fixed matrix of engine-facing
+// window.electronAPI methods from the hidden renderer, exports every format,
+// normalises run-specific values and writes one JSON record. Two records (old
+// vs new) are compared by scripts/engine/ipc-diff.mjs.
+//
+// Usage: node scripts/engine/ipc-record.mjs --app <appDir> --out <record.json>
+//   <appDir> is a directory whose package.json "main" points at a built
+//   dist-electron/main.js, for example .cache/oracle-src or the repository root.
+import { _electron } from 'playwright-core'
+import { build } from 'esbuild'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import ExcelJS from 'exceljs'
+import { CALL_MATRIX, EXPORT_FORMATS } from './ipc-matrix.mjs'
+import { canonicaliseExports, normalise } from './ipc-normalise.mjs'
+
+const ROOT = path.resolve(import.meta.dirname, '..', '..')
+const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback }
+const appDir = path.resolve(arg('--app', ROOT))
+const outFile = path.resolve(arg('--out', path.join(ROOT, '.cache', 'ipc-records', 'record.json')))
+const only = arg('--only', '')
+
+// 1. Synthetic account.
+const bundle = path.join(ROOT, '.cache', 'fixture-build', 'fixture.cjs')
+await build({
+  stdin: { contents: `export * from './electron/engine/testing/fixture/builder'; export * from './electron/engine/testing/fixture/defaultAccount'`, resolveDir: ROOT, loader: 'ts' },
+  bundle: true, platform: 'node', format: 'cjs', outfile: bundle, logLevel: 'silent', external: ['better-sqlite3-multiple-ciphers'],
+  define: { __dirname: JSON.stringify(path.join(ROOT, 'electron', 'engine', 'testing', 'fixture')) },
+})
+const fx = await import(pathToFileURL(bundle).href + `?t=${Date.now()}`)
+// A fixed location keeps absolute paths (including URL-encoded message keys)
+// identical between the two builds being compared.
+const scratch = path.join(os.tmpdir(), 'weport-ipc-record')
+fs.rmSync(scratch, { recursive: true, force: true })
+fs.mkdirSync(scratch, { recursive: true })
+const fixtureRoot = path.join(scratch, 'wechat')
+const profile = path.join(scratch, 'profile')
+const exportRoot = path.join(scratch, 'exports')
+fs.mkdirSync(profile, { recursive: true })
+fs.mkdirSync(exportRoot, { recursive: true })
+const spec = fx.defaultFixtureAccount()
+const built = fx.buildFixtureAccount(fixtureRoot, spec)
+
+fs.writeFileSync(path.join(profile, 'Weport-config.json'), JSON.stringify({
+  dbPath: fixtureRoot, myWxid: spec.wxid, decryptKey: built.key,
+  wxidConfigs: { [spec.wxid]: { decryptKey: built.key, updatedAt: 1 } },
+  messagePushEnabled: false, mcpEnabled: false, httpApiEnabled: false, launchAtStartup: false,
+  cachePath: path.join(scratch, 'cache'),
+}))
+
+// 2. Launch hidden.
+// A fixed time zone keeps date strings in goldens independent of the machine.
+const env = { ...process.env, WEPORT_PROBE_OFFSCREEN: '1', TZ: 'Asia/Shanghai' }
+for (const name of Object.keys(env)) if (name === 'ELECTRON_RUN_AS_NODE' || name === 'WEPORT_UI_DEMO' || name === 'VITE_DEV_SERVER_URL' || name.startsWith('WEPORT_SCREENSHOT_')) delete env[name]
+const electronExe = path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
+const app = await _electron.launch({ executablePath: electronExe, args: [appDir, '--background', `--user-data-dir=${profile}`], env, cwd: appDir, timeout: 180000 })
+const record = { app: path.relative(ROOT, appDir) || '.', calls: {}, exports: {} }
+try {
+  const deadline = Date.now() + 90000
+  while (Date.now() < deadline && !(await app.evaluate(({ app }) => app.isReady() && app.listenerCount('activate') > 0))) await new Promise((r) => setTimeout(r, 50))
+  await app.evaluate(({ app: electronApp, BrowserWindow }) => {
+    const hide = BrowserWindow.prototype.hide
+    BrowserWindow.prototype.show = function () { hide.call(this) }
+    BrowserWindow.prototype.showInactive = function () { hide.call(this) }
+    BrowserWindow.prototype.maximize = function () { hide.call(this) }
+    BrowserWindow.prototype.focus = function () {}
+    electronApp.emit('activate')
+  })
+  const page = await app.firstWindow()
+  await page.locator('.rail-item').first().waitFor({ timeout: 180000 })
+  const connected = await page.evaluate(() => window.electronAPI.chat.connect())
+  record.calls['chat.connect'] = connected
+
+  // 3. Call matrix.
+  const context = { owner: spec.wxid, chats: spec.chats.map((c) => c.username), group: spec.groups[0].username, contacts: spec.contacts.map((c) => c.username) }
+  for (const entry of CALL_MATRIX(context)) {
+    if (only && !entry.id.startsWith(only)) continue
+    record.calls[entry.id] = await page.evaluate(async ({ method, args }) => {
+      const fn = method.split('.').reduce((obj, key) => obj?.[key], window.electronAPI)
+      if (typeof fn !== 'function') return { __missing: method }
+      try {
+        return await fn(...args)
+      } catch (error) {
+        return { __threw: String(error?.message || error) }
+      }
+    }, { method: entry.method, args: entry.args })
+  }
+
+  // 4. Exports.
+  for (const format of only && only !== 'export' ? [] : EXPORT_FORMATS) {
+    const out = path.join(exportRoot, format)
+    fs.mkdirSync(out, { recursive: true })
+    const options = { format, sessionIds: context.chats, exportMedia: false, exportAvatars: false, sessionLayout: 'per-session', exportConflictStrategy: 'overwrite' }
+    const result = await page.evaluate(({ out, options }) => window.electronAPI.export.exportSessions(out, options), { out, options })
+    const files = {}
+    const readWorkbook = async (file) => {
+      const workbook = new ExcelJS.Workbook()
+      await workbook.xlsx.readFile(file)
+      return workbook.worksheets.map((sheet) => ({
+        name: sheet.name,
+        rows: sheet.getSheetValues().filter(Boolean).map((row) => (Array.isArray(row) ? row.slice(1) : row)),
+      }))
+    }
+    const pendingWorkbooks = []
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) { walk(full); continue }
+        const rel = path.relative(out, full).replace(/\\/g, '/')
+        const buf = fs.readFileSync(full)
+        const isText = /\.(txt|json|jsonl|md|html|sql|csv|log)$/i.test(entry.name)
+        if (/\.xlsx$/i.test(entry.name)) pendingWorkbooks.push(readWorkbook(full).then((sheets) => { files[rel] = { sheets } }))
+        else files[rel] = isText ? buf.toString('utf8') : { sha256: createHash('sha256').update(buf).digest('hex'), bytes: buf.length }
+      }
+    }
+    walk(out)
+    await Promise.all(pendingWorkbooks)
+    record.exports[format] = { result, files }
+  }
+} finally {
+  await app.close().catch(() => undefined)
+}
+
+// 5. Normalise run-specific values.
+const variants = (p) => [p, p.replace(/\\/g, '/'), p.replace(/\\/g, '\\\\'), p.replace(/\\/g, '\\\\\\\\')]
+  .flatMap((v) => [v, encodeURIComponent(v)])
+const replacements = [
+  ...variants(fixtureRoot).map((v) => [v, '<FIXTURE>']),
+  ...variants(exportRoot).map((v) => [v, '<EXPORT>']),
+  ...variants(profile).map((v) => [v, '<PROFILE>']),
+  ...variants(scratch).map((v) => [v, '<SCRATCH>']),
+]
+let text = JSON.stringify(record, (key, value) => (typeof value === 'bigint' ? value.toString() : value))
+for (const [from, to] of replacements.sort((a, b) => b[0].length - a[0].length)) text = text.split(from).join(to)
+text = JSON.stringify(normalise(canonicaliseExports(JSON.parse(text))), null, 1)
+// Goldens are committed: refuse to write anything that still names this machine.
+const leaks = [os.homedir(), os.userInfo().username].flatMap((v) => [v, encodeURIComponent(v)]).filter((v) => v.length >= 3 && text.includes(v))
+if (leaks.length) {
+  fs.rmSync(scratch, { recursive: true, force: true })
+  throw new Error(`record still contains ${leaks.length} machine-specific value(s); extend the normalisation`)
+}
+fs.mkdirSync(path.dirname(outFile), { recursive: true })
+fs.writeFileSync(outFile, text)
+fs.rmSync(scratch, { recursive: true, force: true })
+console.log(`recorded ${Object.keys(record.calls).length} calls and ${Object.keys(record.exports).length} export formats -> ${path.relative(ROOT, outFile)}`)

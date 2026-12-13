@@ -1,0 +1,4 @@
+{
+  "$comment": "Intentional behaviour differences of the v2 engine relative to the pre-mit-baseline golden. Each entry: { \"path\": regular expression over the diff path, \"reason\": why the new behaviour is correct }. scripts/engine/ipc-diff.mjs fails on every difference not matched here.",
+  "differences": []
+}
