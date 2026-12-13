@@ -1,0 +1,229 @@
+process.env.TZ = 'Asia/Shanghai'
+
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createEngine } from '../core/createEngine'
+import type { EngineCore } from '../core/EngineCore'
+import { buildFixtureAccount, type BuiltFixture } from '../testing/fixture/builder'
+import { ALICE, BOB, defaultFixtureAccount, OWNER } from '../testing/fixture/defaultAccount'
+
+const JSON_ROW = '02232153494c4b5f5633' + '07'.repeat(64)
+const IMAGE_MD5 = '4f2a9c1d7e3b5086a1c2d3e4f5061728'
+const VIDEO_MD5 = '9b8c7d6e5f40312233445566778899aa'
+const EMOJI_MD5 = '7d6e5f4a3b2c19080716253443526170'
+const MOMENT_TIME = 882148742
+
+interface Fixture {
+  root: string
+  built: BuiltFixture
+  engine: EngineCore
+}
+
+const build = async (): Promise<Fixture> => {
+  const root = mkdtempSync(join(tmpdir(), 'weport-media-'))
+  const built = buildFixtureAccount(root, defaultFixtureAccount())
+  const engine = createEngine()
+  expect(await engine.open(built.accountDir, built.key)).toBe(true)
+  return { root, built, engine }
+}
+
+describe('media domain', () => {
+  let fixture: Fixture
+
+  const call = (method: string, ...args: unknown[]): Promise<any> => {
+    const handler = fixture.engine.resolve(method)
+    if (!handler) throw new Error(`missing ${method}`)
+    return Promise.resolve(handler(...args))
+  }
+  const mediaDb = (): string => join(fixture.built.storageDir, 'message', 'media_0.db')
+  const hardlinkDb = (): string => join(fixture.built.storageDir, 'hardlink', 'hardlink.db')
+  const emoticonDb = (): string => join(fixture.built.storageDir, 'emoticon', 'emoticon.db')
+
+  beforeAll(async () => { fixture = await build() })
+  afterAll(async () => {
+    await fixture.engine.close()
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
+  it('returns the voice blob for an exact server id', async () => {
+    const result = await call('getVoiceData', BOB, 1765003720, [BOB, OWNER], 3, '7000000000011000033')
+    expect(result).toEqual({ success: true, hex: JSON_ROW })
+  })
+
+  it('returns an empty success for an unknown voice', async () => {
+    expect(await call('getVoiceData', ALICE, 1, [ALICE], 1, 0)).toEqual({ success: true })
+    expect(await call('getVoiceData', 'wxid_unknown', 1, ['wxid_unknown'], 0, 0)).toEqual({ success: true })
+  })
+
+  it('keeps request order in the voice batch', async () => {
+    const result = await call('getVoiceDataBatch', [
+      { session_id: BOB, create_time: 1765003720, local_id: 3, svr_id: '7000000000011000033', candidates: [BOB] },
+      { session_id: ALICE, create_time: 1, local_id: 1, svr_id: 0, candidates: [ALICE] },
+    ])
+    expect(result).toEqual({ success: true, rows: [{ index: 0, hex: JSON_ROW }, { index: 1 }] })
+    expect(await call('getVoiceDataBatch', [])).toEqual({ success: true, rows: [] })
+    expect(await call('getVoiceDataBatch', 'not-an-array')).toEqual({ success: false, error: '参数错误: requests 必须是数组' })
+  })
+
+  it('summarises the media schema', async () => {
+    expect(await call('getMediaSchemaSummary', mediaDb())).toEqual({
+      success: true,
+      data: {
+        voice_table: 'VoiceInfo',
+        name2id_table: 'Name2Id',
+        data_col: 'voice_data',
+        chat_name_id_col: 'chat_name_id',
+        time_col: 'create_time',
+        local_id_col: 'local_id',
+        svr_id_col: 'svr_id',
+      },
+    })
+    expect(await call('getMediaSchemaSummary', '')).toEqual(await call('getMediaSchemaSummary', mediaDb()))
+    const missing = await call('getMediaSchemaSummary', join(fixture.built.storageDir, 'message', 'media_9.db'))
+    expect(missing).toEqual({ success: true, data: {} })
+  })
+
+  it('resolves image hardlinks only when a row and a file exist', async () => {
+    expect(await call('resolveImageHardlink', IMAGE_MD5, fixture.built.accountDir)).toEqual({ success: true, data: {} })
+    expect(await call('resolveImageHardlink', '00000000000000000000000000000000')).toEqual({ success: true, data: {} })
+    expect(await call('resolveImageHardlink', '', fixture.built.accountDir)).toEqual({ success: false, error: 'md5 为空' })
+    expect(await call('resolveImageHardlinkBatch', [
+      { md5: IMAGE_MD5, accountDir: fixture.built.accountDir },
+      { md5: '' },
+    ])).toEqual({
+      success: true,
+      rows: [
+        { index: 0, md5: IMAGE_MD5, success: true, data: {} },
+        { index: 1, md5: '', success: false, error: 'md5 为空' },
+      ],
+    })
+    expect(await call('resolveImageHardlinkBatch', null)).toEqual({ success: false, error: '参数错误: requests 必须是数组' })
+  })
+
+  it('resolves a video hardlink by md5', async () => {
+    const resolved = await call('resolveVideoHardlinkMd5', VIDEO_MD5, hardlinkDb())
+    expect(resolved).toEqual({
+      success: true,
+      data: { db_path: hardlinkDb(), file_name: `${VIDEO_MD5}.mp4`, resolved_md5: VIDEO_MD5 },
+    })
+    expect(await call('resolveVideoHardlinkMd5', IMAGE_MD5)).toEqual({ success: true, data: {} })
+    const batch = await call('resolveVideoHardlinkMd5Batch', [
+      { md5: VIDEO_MD5, dbPath: hardlinkDb() },
+      { md5: IMAGE_MD5 },
+    ])
+    expect(batch.rows[0].data.resolved_md5).toBe(VIDEO_MD5)
+    expect(batch.rows[1]).toEqual({ index: 1, md5: IMAGE_MD5, success: true, data: {} })
+  })
+
+  it('returns no emoticon values that are absent from the database', async () => {
+    expect(await call('getEmoticonCdnUrl', emoticonDb(), EMOJI_MD5)).toEqual({ success: true })
+    expect(await call('getEmoticonCaption', emoticonDb(), EMOJI_MD5)).toEqual({ success: true })
+    expect(await call('getEmoticonCaptionStrict', EMOJI_MD5)).toEqual({ success: true })
+    expect(await call('getEmoticonCdnUrl', '', EMOJI_MD5)).toEqual({ success: true })
+  })
+
+  it('orders the Moments timeline newest first', async () => {
+    const all = await call('getSnsTimeline', 20, 0)
+    expect(all.timeline.map((post: any) => post.id)).toEqual([
+      '7400000000000000003',
+      '7400000000000000002',
+      '7400000000000000001',
+    ])
+    expect(all.timeline.every((post: any) => post.createTime === MOMENT_TIME)).toBe(true)
+    const second = await call('getSnsTimeline', 1, 1, [], '', 0, 0)
+    expect(second.timeline.map((post: any) => post.id)).toEqual(['7400000000000000002'])
+  })
+
+  it('filters Moments by author and keyword', async () => {
+    const alice = await call('getSnsTimeline', 20, 0, [ALICE])
+    expect(alice.timeline.map((post: any) => post.username)).toEqual([ALICE])
+    expect((await call('getSnsTimeline', 20, 0, ['wxid_unknown'])).timeline).toEqual([])
+    const seeded = await call('getSnsTimeline', 20, 0, [], 'seed packets')
+    expect(seeded.timeline).toHaveLength(1)
+    expect((await call('getSnsTimeline', 20, 0, [], 'garden')).timeline).toEqual([])
+  })
+
+  it('applies inclusive Moments time bounds', async () => {
+    expect((await call('getSnsTimeline', 20, 0, [], '', MOMENT_TIME, MOMENT_TIME)).timeline).toHaveLength(3)
+    expect((await call('getSnsTimeline', 20, 0, [], '', MOMENT_TIME + 1, 0)).timeline).toEqual([])
+    expect((await call('getSnsTimeline', 20, 0, [], '', 0, MOMENT_TIME - 1)).timeline).toEqual([])
+  })
+
+  it('parses the Moment post shape', async () => {
+    const [first] = (await call('getSnsTimeline', 1, 0)).timeline
+    expect(Object.keys(first).sort()).toEqual([
+      'comments', 'contentDesc', 'createTime', 'id', 'likes', 'media', 'nickname', 'rawXml', 'tid', 'type', 'username',
+    ])
+    expect(first.tid).toBe('7400000000000000003')
+    expect(first.type).toBe(2)
+    expect(first.rawXml.startsWith('\n\t<id>7400000000000000003</id>')).toBe(true)
+    expect(first.rawXml.endsWith('</location>\n')).toBe(true)
+    expect(first.media).toEqual([{
+      url: '<img width="720" height="540" md5="0f1e2d3c4b5a69788796a5b4c3d2e1f0" url="https://example.invalid/sns/greenhouse-vent.jpg" />',
+      thumb: '<img width="720" height="540" md5="0f1e2d3c4b5a69788796a5b4c3d2e1f0" url="https://example.invalid/sns/greenhouse-vent.jpg" />',
+      md5: '',
+      token: '',
+      key: '',
+      encIdx: '',
+    }])
+    const owner = (await call('getSnsTimeline', 20, 0, [OWNER])).timeline[0]
+    expect(owner.type).toBe(0)
+    expect(owner.media).toEqual([])
+  })
+
+  it('lists Moments authors and export counts', async () => {
+    expect(await call('getSnsUsernames')).toEqual({ success: true, usernames: [ALICE, BOB, OWNER] })
+    expect(await call('getSnsExportStats', OWNER)).toEqual({
+      success: true,
+      data: { totalPosts: 3, totalFriends: 3, myPosts: 1 },
+    })
+    expect(await call('getSnsExportStats', 'wxid_fixture')).toEqual({
+      success: true,
+      data: { totalPosts: 3, totalFriends: 3, myPosts: 0 },
+    })
+    expect(await call('getSnsExportStats')).toEqual({
+      success: true,
+      data: { totalPosts: 3, totalFriends: 3, myPosts: null },
+    })
+  })
+
+  it('counts Moments annual statistics over the derived post time', async () => {
+    const empty = await call('getSnsAnnualStats', 1735660800, 1767196799)
+    expect(empty).toEqual({
+      success: true,
+      data: { totalPosts: 0, typeCounts: {}, topLikers: [], topLiked: [] },
+    })
+    const bounded = await call('getSnsAnnualStats', MOMENT_TIME, MOMENT_TIME)
+    expect(bounded).toEqual({
+      success: true,
+      data: { totalPosts: 3, typeCounts: { 0: 1, 2: 2 }, topLikers: [], topLiked: [] },
+    })
+  })
+})
+
+describe('Moments deletion', () => {
+  let fixture: Fixture
+
+  beforeAll(async () => { fixture = await build() })
+  afterAll(async () => {
+    await fixture.engine.close()
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
+  it('removes a post before the next timeline read', async () => {
+    const invoke = (method: string, ...args: unknown[]): Promise<any> => {
+      const handler = fixture.engine.resolve(method)
+      if (!handler) throw new Error(`missing ${method}`)
+      return Promise.resolve(handler(...args))
+    }
+    expect(await invoke('deleteSnsPost', '7400000000000000003')).toEqual({ success: true })
+    const timeline = await invoke('getSnsTimeline', 20, 0)
+    expect(timeline.timeline.map((post: any) => post.id)).toEqual([
+      '7400000000000000002',
+      '7400000000000000001',
+    ])
+    expect(await invoke('deleteSnsPost', 'not-a-tid')).toEqual({ success: true })
+  })
+})
