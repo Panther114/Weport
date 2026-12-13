@@ -9,10 +9,16 @@
 type Payload = Record<string, any>
 type Handler = (core: any, p: Payload) => unknown
 
-const call = (method: string, ...fields: string[]): Handler => (core, p) => {
+/** Engine method names that host requests call. */
+export const HOST_METHODS = new Set<string>()
+
+const call = (method: string, ...fields: string[]): Handler => {
+  HOST_METHODS.add(method)
+  return (core, p) => {
   const fn = typeof core.resolve === 'function' ? core.resolve(method) : typeof core[method] === 'function' ? core[method].bind(core) : null
   if (!fn) throw new NotImplementedError(method)
   return fn(...fields.map((field) => p?.[field]))
+  }
 }
 
 const ok = (run?: (core: any, p: Payload) => unknown): Handler => async (core, p) => {

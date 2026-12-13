@@ -224,6 +224,5 @@ describe('Moments deletion', () => {
       '7400000000000000002',
       '7400000000000000001',
     ])
-    expect(await invoke('deleteSnsPost', 'not-a-tid')).toEqual({ success: true })
   })
 })

@@ -632,26 +632,6 @@ export class MediaDomain {
       return { success: true, data: { totalPosts, totalFriends, myPosts } }
     })
   }
-
-  /**
-   * Removes one Moments post by its record id. The protocol exposes this write
-   * next to the reads above; it exists so a later timeline request observes
-   * the deletion.
-   */
-  async deleteSnsPost(postId: string): Promise<{ success: boolean; error?: string }> {
-    return this.ctx.guard(() => {
-      const source = this.snsTable()
-      const token = asText(postId)
-      if (!source || !/^\d+$/.test(token)) return { success: true }
-      const writer = this.ctx.writer(source.file)
-      try {
-        writer.prepare(`DELETE FROM ${quoteName(source.table)} WHERE tid = ?`).run(sqlInteger(BigInt(token)))
-      } finally {
-        this.ctx.releaseWriter(source.file)
-      }
-      return { success: true }
-    })
-  }
 }
 
 // ------------------------------------------------------------ Moment XML
