@@ -58,7 +58,12 @@ export interface EngineContext {
   log(line: string): void
   /** Called whenever the account is closed or replaced; clear account-scoped caches here. */
   onClose(listener: () => void): void
+  /** Sends an unsolicited event (for example `monitor`) to the host's client; dropped when no sink is set. */
+  emit(type: string, payload: unknown): void
 }
+
+/** Receives engine events; the host forwards them as `{ id: -1, type, payload }`. */
+export type EventSink = (type: string, payload: unknown) => void
 
 export type { OpenAccount }
 
@@ -76,6 +81,13 @@ export class EngineCore {
     guard: (run) => this.guard(run),
     log: (line) => this.log(line),
     onClose: (listener) => { this.closeListeners.push(listener) },
+    emit: (type, payload) => { this.eventSink?.(type, payload) },
+  }
+  private eventSink: EventSink | null = null
+
+  /** Installs the receiver of engine events (set by the host process, not a host request). */
+  setEventSink(sink: EventSink | null): void {
+    this.eventSink = sink
   }
 
   /** Adds a domain module; its public methods become host request handlers. */

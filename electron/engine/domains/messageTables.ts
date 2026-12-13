@@ -65,6 +65,11 @@ export class MessageTables {
     return entry.names
   }
 
+  /** Every message table of one shard; empty for a missing file. */
+  tablesIn(dbPath: string): string[] {
+    return existsSync(dbPath) ? [...this.tableSet(dbPath)] : []
+  }
+
   /** Tables that hold messages of `username`, in shard file-name order. */
   tablesFor(username: string): MessageTable[] {
     const tableName = messageTableName(String(username || ''))

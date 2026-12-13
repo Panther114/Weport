@@ -31,6 +31,8 @@ export class LegacyOracle {
     this.nextId = 1
     this.pending = new Map()
     this.child = null
+    /** Receives `{ id: -1, type, payload }` events, for example `monitor`. */
+    this.onEvent = null
   }
 
   start() {
@@ -45,6 +47,8 @@ export class LegacyOracle {
     this.stderr = ''
     this.child.stderr.on('data', (chunk) => { this.stderr = (this.stderr + chunk).slice(-4000) })
     this.child.on('message', (msg) => {
+      // Unsolicited host events (id -1), such as database monitor notifications.
+      if (msg && msg.id === -1) { this.onEvent?.(msg); return }
       if (!msg || typeof msg.id !== 'number' || msg.id < 0) return
       const entry = this.pending.get(msg.id)
       if (!entry) return

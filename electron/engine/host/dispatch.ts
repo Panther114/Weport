@@ -29,7 +29,7 @@ const ok = (run?: (core: any, p: Payload) => unknown): Handler => async (core, p
 export const HANDLERS: Record<string, Handler> = {
   setPaths: ok((core, p) => core.setPaths(p.resourcesPath, p.userDataPath)),
   setLogEnabled: ok((core, p) => core.setLogEnabled(p.enabled)),
-  setMonitor: (core, p) => (core.resolve?.('setMonitor') ? core.resolve('setMonitor')(p) : { success: true }),
+  setMonitor: call('setMonitor'),
   testConnection: call('testConnection', 'accountDir', 'hexKey'),
   open: call('open', 'accountDir', 'hexKey'),
   openScanned: call('openScanned', 'accountDir', 'keys'),
