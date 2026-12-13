@@ -9,6 +9,19 @@ This specification describes the request/response protocol between `wcdbService`
 - Request: `{ id, type, payload }`. Response: `{ id, result }` or `{ id, error }`.
 - Payload field names per type are listed in `electron/engine/host/dispatch.ts`.
 - Most results are envelopes `{ success: true, ... }` or `{ success: false, error }`. Exceptions: `open` and `isConnected` return a boolean; `getLastInitError` returns a string or `null`.
+- Unsolicited events are `{ id: -1, type, payload }`; the only event type is `monitor` (see `monitor.md`). `{ id: -2, type: 'shutdown' }` closes the account and ends the process.
+
+## Engine Process and Selection
+
+`WEPORT_ENGINE` selects the host that `wcdbService` talks to (`electron/services/engineHostClient.ts`):
+
+| Value | Host |
+|---|---|
+| `legacy` (default, also any other value) | The legacy WCDB host (`WeFlow` executable, Node IPC with JSON). |
+| `v2` | `dist-electron/engineHost.js` in an Electron `utilityProcess`. From a worker thread, where `utilityProcess` is unavailable (report workers), the same script runs as a Node-mode child of the app executable over the Node IPC channel. |
+| `shadow` | Legacy answers every request. Read requests are also sent to v2, and the results are compared with object keys sorted. Writes, cursors, `execQuery`, table snapshots, `setMonitor` and `verifyUser` are never mirrored. The log carries request types, counts and timings only (`[engine-shadow]` lines). |
+
+The v2 process transport is structured clone. All results are plain JSON values, which `scripts/engine/host-replay.mjs` checks for every recorded request; with `--process` it replays through the built engine script as a separate process.
 
 ## Value Encoding
 

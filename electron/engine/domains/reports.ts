@@ -261,9 +261,14 @@ function numberRecord(map: Map<number, number>): Record<string, number> {
   return out
 }
 
+/**
+ * A count map as a plain object with keys in code-unit order. The legacy engine
+ * kept these maps sorted, and callers that stable-sort the entries by count
+ * (the group message ranking) rely on that order to break ties.
+ */
 function stringRecord(map: Map<string, number>): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const [key, count] of map) out[key] = count
+  for (const key of [...map.keys()].sort()) out[key] = map.get(key)!
   return out
 }
 

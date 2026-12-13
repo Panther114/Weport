@@ -1,4 +1,13 @@
 import { WcdbHostClient } from './wcdbHostClient'
+import { EngineHostClient, ShadowHostClient, engineMode, type HostClient } from './engineHostClient'
+
+/** The database host selected by WEPORT_ENGINE (legacy WCDB host, v2 engine, or both in shadow mode). */
+function createHostClient(): HostClient {
+  const mode = engineMode()
+  if (mode === 'v2') return new EngineHostClient()
+  if (mode === 'shadow') return new ShadowHostClient(new WcdbHostClient(), new EngineHostClient())
+  return new WcdbHostClient()
+}
 
 /**
  * Worker 消息接口
@@ -16,7 +25,7 @@ interface WorkerMessage {
  * 宿主进程协议与 worker_threads 完全一致，因此本文件其余逻辑保持不变。
  */
 export class WcdbService {
-  private worker: WcdbHostClient | null = null
+  private worker: HostClient | null = null
   private messageId = 0
   private pending = new Map<number, { resolve: (val: any) => void; reject: (err: any) => void; timer?: NodeJS.Timeout }>()
   private resourcesPath: string | null = null
@@ -62,7 +71,7 @@ export class WcdbService {
     this.lastSpawnAt = now
 
     try {
-      this.worker = new WcdbHostClient()
+      this.worker = createHostClient()
       this.hostGeneration++
 
       const child = this.worker

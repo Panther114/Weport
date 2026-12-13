@@ -62,6 +62,13 @@ for (const name of Object.keys(env)) if (name === 'ELECTRON_RUN_AS_NODE' || name
 const electronExe = path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
 const app = await _electron.launch({ executablePath: electronExe, args: [appDir, '--background', `--user-data-dir=${profile}`], env, cwd: appDir, timeout: 180000 })
 const record = { app: path.relative(ROOT, appDir) || '.', calls: {}, exports: {} }
+// Engine host lines (spawn route, shadow comparisons) from the main process;
+// they carry request types, counts and timings only.
+for (const stream of [app.process().stdout, app.process().stderr]) {
+  stream?.on('data', (chunk) => {
+    for (const line of String(chunk).split(/\r?\n/)) if (/\[engine-(host|shadow)\]/.test(line)) console.log(line.trim())
+  })
+}
 try {
   const deadline = Date.now() + 90000
   while (Date.now() < deadline && !(await app.evaluate(({ app }) => app.isReady() && app.listenerCount('activate') > 0))) await new Promise((r) => setTimeout(r, 50))

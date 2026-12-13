@@ -121,6 +121,24 @@ export default defineConfig(({ mode }) => ({
         }
       },
       {
+        // v2 data engine, run by utilityProcess.fork (electron/services/engineHostClient.ts)
+        entry: 'electron/engineHost.ts',
+        onstart: handleElectronOnStart,
+        vite: {
+          build: {
+            outDir: 'dist-electron', emptyOutDir: false,
+            rolldownOptions: {
+              // The SQLite driver loads its native prebuild at runtime (asarUnpack).
+              external: ['better-sqlite3-multiple-ciphers', 'electron'],
+              output: {
+                entryFileNames: 'engineHost.js',
+                codeSplitting: false
+              }
+            }
+          }
+        }
+      },
+      {
         entry: 'electron/imageDecryptWorker.ts',
         onstart: handleElectronOnStart,
         vite: {

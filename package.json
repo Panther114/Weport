@@ -310,6 +310,7 @@
     "asarUnpack": [
       "node_modules/@hicccc77/electron-liquid-glass/**/*",
       "node_modules/koffi/**/*",
+      "node_modules/better-sqlite3-multiple-ciphers/**/*",
       "node_modules/@koromix/**/*",
       "node_modules/silk-wasm/**/*",
       "resources/wedecrypt/**/*.node"
