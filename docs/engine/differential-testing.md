@@ -31,7 +31,7 @@ node scripts/engine/ipc-record.mjs --app .cache/oracle-src --out electron/engine
 
 ## Determinism
 
-Two consecutive legacy recordings compare with zero differences. The recorder pins the time zone to `Asia/Shanghai`, uses a fixed scratch location so that message keys (which embed absolute database paths) are stable, and refuses to write a record that still contains the home directory or user name of the recording machine.
+Two consecutive legacy recordings compare with zero differences. The recorder pins the time zone to `UTC`, the only zone that the legacy DLL's C runtime and Node interpret alike (the runtime reads an IANA name such as `Asia/Shanghai` as UTC without an error), uses a fixed scratch location so that message keys (which embed absolute database paths) are stable, and refuses to write a record that still contains the home directory or user name of the recording machine.
 
 ## Intentional Differences
 

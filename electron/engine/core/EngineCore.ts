@@ -295,6 +295,7 @@ export class EngineCore {
 
   async getMessageTableColumns(dbPath: string, tableName: string): Promise<{ success: boolean; columns?: string[]; error?: string }> {
     return this.guard(() => {
+      if (!dbPath || !existsSync(dbPath)) return { success: true, columns: [] }
       const columns = this.reader(dbPath)
         .prepare('SELECT name FROM pragma_table_info(?) ORDER BY cid')
         .pluck()
@@ -314,7 +315,8 @@ export class EngineCore {
       const decision = wcdbReadOnlyGuard.assertSqlAllowed(sql, { operation: 'execQuery', table: kind, path: path || null })
       if (!decision.allowed) return { success: false, error: `只读上下文拒绝写语句：${decision.reason || decision.kind}` }
       const file = this.resolveKindPath(kind, path)
-      if (!file || !existsSync(file)) return { success: true, rows: [] }
+      // A missing database is an error, as in the legacy engine, rather than an empty result.
+      if (!file || !existsSync(file)) return { success: false, error: '执行查询失败：数据库文件不存在' }
       try {
         return { success: true, rows: this.legacyRows(file, sql, Array.isArray(params) ? params : []) }
       } catch (error) {

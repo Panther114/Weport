@@ -197,6 +197,10 @@ export interface CompactContact {
   local_type: number
   flag: number
   quan_pin: string
+  /** Hex of `contact.extra_buffer`; present only when the buffer is non-empty. */
+  extra_buffer?: string
+  /** Personal signature (extension field 4, trimmed); present only when non-empty. */
+  signature?: string
 }
 
 export interface ContactState {
@@ -231,7 +235,7 @@ interface Envelope<T> {
   nicknames?: Record<string, string>
 }
 
-const COMPACT_SELECT = 'SELECT rowid AS list_index, username, encrypt_username, remark, nick_name, alias, local_type, flag, quan_pin FROM contact'
+const COMPACT_SELECT = 'SELECT rowid AS list_index, username, remark, nick_name, alias, local_type, flag, quan_pin, extra_buffer FROM contact'
 const COMPACT_FILTER = " WHERE username IS NOT NULL AND username <> ''"
 
 const TYPE_COUNT_SQL = `SELECT
@@ -578,13 +582,13 @@ export class ContactsDomain {
 /** One compact contact row in the order the legacy protocol listed the keys. */
 function compactContactOf(row: Record<string, unknown>): CompactContact & { list_index: number } {
   const username = textOf(row.username)
-  const encrypted = textOf(row.encrypt_username)
-  return {
+  const contact: CompactContact & { list_index: number } = {
     list_index: integerOf(row.list_index),
     username,
     user_name: username,
-    encrypt_username: encrypted,
-    encrypt_user_name: encrypted,
+    // Always empty in the compact list, as in the legacy engine (measured on a real profile).
+    encrypt_username: '',
+    encrypt_user_name: '',
     remark: textOf(row.remark),
     nick_name: textOf(row.nick_name),
     alias: textOf(row.alias),
@@ -592,4 +596,19 @@ function compactContactOf(row: Record<string, unknown>): CompactContact & { list
     flag: integerOf(row.flag),
     quan_pin: textOf(row.quan_pin),
   }
+  const extra = bytesOf(row.extra_buffer)
+  if (extra && extra.length > 0) {
+    contact.extra_buffer = Buffer.from(extra).toString('hex')
+    const signature = signatureFromExtraBuffer(extra)
+    if (signature) contact.signature = signature
+  }
+  return contact
+}
+
+const SIGNATURE_FIELD = 4
+
+/** Personal signature: length-delimited field 4 of the extension buffer, trimmed. */
+function signatureFromExtraBuffer(bytes: Uint8Array): string {
+  const field = protoFields(bytes)?.find((entry) => entry.id === SIGNATURE_FIELD && entry.wire === 2)
+  return field?.bytes ? Buffer.from(field.bytes).toString('utf8').trim() : ''
 }

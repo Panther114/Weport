@@ -110,8 +110,13 @@ Edge cases: a table that is unknown to the database's `sqlite_master` yields
 Input: `dbPath`, `tableName`.
 
 Output: `data` with `column: 'create_time'`, `first_ts` (minimum
-`create_time`) and `last_ts` (maximum `create_time`). Empty tables and unknown
-table names yield zero for both bounds.
+`create_time`) and `last_ts` (maximum `create_time`). An empty table yields
+zero for both bounds. An unknown table, or a database file that does not exist,
+yields `column: ''` with zero bounds, as in the legacy engine.
+
+`getMessageMeta` and `getMessageTableColumns` return empty lists for an unknown
+table or a missing database file, and `execQuery` reports a missing database
+file as an error instead of an empty result.
 
 ## getTableSchema
 
@@ -120,7 +125,7 @@ Input: `kind`, `dbPath`, `tableName`.
 Output: `schema`, the `CREATE` statement stored in `sqlite_master` for the
 table. When `dbPath` is empty the database is selected by kind (`contact`,
 `session`, `emoticon`); other kinds without a path resolve to no database.
-An unknown table or database yields `schema: ''`.
+An unknown table, or a database file that does not exist, yields `{ success: false, error: 'table_not_found' }`, as in the legacy engine (measured on a real profile).
 
 ## getMediaStream
 
@@ -180,9 +185,16 @@ the inclusive timestamp bounds:
 
 Group sessions (ids ending in `@chatroom`) additionally count
 `group_sender_count`, the number of distinct resolved senders
-(`real_sender_id` mapped through the shard's `Name2Id`), and
-`group_my_messages`, the number of group rows with no sender identity
-(`real_sender_id` NULL or zero). For other sessions both are zero.
+(`real_sender_id` mapped through each shard's `Name2Id`, then deduplicated by
+username across shards), and `group_my_messages`, the number of group rows sent
+by the account owner (`real_sender_id` equal to the owner's `Name2Id` row). For
+other sessions both are zero.
+
+Difference from the legacy engine: it summed distinct `real_sender_id` values
+per shard. Sender ids are local to a shard, so a member who appears in several
+shards was counted once per shard. On the ten busiest groups of a real profile
+the legacy value exceeded the true number of speakers in eight cases (for
+example 23 against 13).
 
 Edge cases: an unknown session, an empty range, or an empty table yields all
 counters zero, `first_timestamp: 0` and `last_timestamp: 0`. A begin after the

@@ -67,12 +67,126 @@ const VIDEO_THUMB_MD5 = '0c1d2e3f4a5b69788796a5b4c3d2e1f0'
 const EMOJI_MD5 = '7d6e5f4a3b2c19080716253443526170'
 const MUSIC_COVER_MD5 = '1a2b3c4d5e6f708192a3b4c5d6e7f809'
 
-const snsImage = (id: string, md5: string, width: number, height: number, url: string) =>
-  `\n\t\t\t<media>\n\t\t\t\t<id>${id}</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n` +
-  '\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n' +
-  `\t\t\t\t<thumb type="1"><img width="${width}" height="${height}" md5="${md5}" url="${url}" /></thumb>\n` +
-  `\t\t\t\t<url type="1"><img width="${width}" height="${height}" md5="${md5}" url="${url}" /></url>\n` +
-  '\t\t\t</media>'
+interface SnsMediaSpec {
+  id: string
+  md5: string
+  width: number
+  height: number
+  path: string
+  /** Clip of a live photo, stored as LivePhoto>liveMedia. */
+  livePath?: string
+}
+
+/**
+ * One <media> entry in WeChat 4.x layout. URLs carry an escaped query string,
+ * as real records do, and the CDN attributes sit on <url>/<thumb>.
+ */
+const snsMedia = (media: SnsMediaSpec): string => {
+  const cdn = (path: string, kind: string, md5: string) =>
+    `<${kind} type="1" md5="${md5}" token="tok_${media.id}" key="key_${media.id}" enc_idx="1">` +
+    `https://example.invalid/sns/${path}?idx=1&amp;token=tok_${media.id}</${kind}>`
+  // Live photo: <LivePhoto><liveMedia>…</liveMedia></LivePhoto>, the clip's <url> with type and md5 only.
+  const live = media.livePath
+    ? '\n\t\t\t\t<LivePhoto><liveMedia><id>' + media.id + '1</id><type>2</type><title></title><description></description>' +
+      '<private>0</private><userData></userData><subType>0</subType>' +
+      `<videoSize width="${media.width}" height="${media.height}" />` +
+      `<url type="1" md5="${media.md5.split('').reverse().join('')}">https://example.invalid/sns/${media.livePath}?idx=1&amp;clip=1</url>` +
+      `<thumb type="1">https://example.invalid/sns/${media.livePath}-thumb?idx=1&amp;clip=1</thumb>` +
+      `<size width="${media.width}" height="${media.height}" totalSize="1048576" /><videoDuration>2.5</videoDuration>` +
+      `<liveStillImageTimeMs>1200</liveStillImageTimeMs><enc key="live_${media.id}" /></liveMedia></LivePhoto>`
+    : ''
+  return `\n\t\t\t<media>\n\t\t\t\t<id>${media.id}</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n` +
+    `\t\t\t\t${cdn(`${media.path}-thumb`, 'thumb', '')}\n\t\t\t\t${cdn(media.path, 'url', media.md5)}\n` +
+    `\t\t\t\t<size width="${media.width}" height="${media.height}" totalSize="${media.width * media.height}"></size>` +
+    `${live}\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n` +
+    '\t\t\t\t<userData></userData>\n\t\t\t</media>'
+}
+
+interface SnsEmojiSpec { md5: string; width: number; height: number; externUrl: string; encryptUrl: string; aesKey: string }
+
+interface SnsCommentSpec {
+  id: number
+  username: string
+  nickname: string
+  content: string
+  createTime: number
+  /** Comment id this one replies to, with the replied-to user. */
+  replyTo?: { id: number; username: string }
+  emoji?: SnsEmojiSpec
+}
+
+/** One <user_comment> of a like, comment or mention list. */
+const snsUserComment = (entry: SnsCommentSpec, kind: 'like' | 'comment'): string => {
+  const emoji = entry.emoji
+    ? `<emojiinfo><desc></desc><expired_time>0</expired_time><height>${entry.emoji.height}</height>` +
+      `<md5>${entry.emoji.md5}</md5><ret>0</ret><size>2048</size>` +
+      `<sns_emoji_data><emoji><url>${entry.emoji.externUrl}&amp;fallback=1</url><extern_url>${entry.emoji.externUrl}</extern_url>` +
+      `<encrypt_url>${entry.emoji.encryptUrl}</encrypt_url><aes_key>${entry.emoji.aesKey}</aes_key></emoji></sns_emoji_data>` +
+      `<width>${entry.emoji.width}</width></emojiinfo>`
+    : ''
+  return '<user_comment>' +
+    `<username>${entry.username}</username><nickname>${entry.nickname}</nickname><source>0</source>` +
+    `<type>${kind === 'like' ? 1 : 2}</type><comment_id>${kind === 'like' ? 0 : entry.id}</comment_id>` +
+    `<comment_64id>${kind === 'like' ? 0 : entry.id + 9_000_000}</comment_64id>` +
+    (kind === 'comment' ? `<content>${entry.content}</content>` : '') +
+    `<create_time>${entry.createTime}</create_time><is_rich_text>0</is_rich_text><comment_flag>0</comment_flag>` +
+    `<ref_comment_id>${entry.replyTo?.id ?? 0}</ref_comment_id><ref_comment_64id>${entry.replyTo ? entry.replyTo.id + 9_000_000 : 0}</ref_comment_64id>` +
+    (entry.replyTo ? `<ref_username>${entry.replyTo.username}</ref_username>` : '') +
+    `<comment_content_type>${entry.emoji ? 1 : 0}</comment_content_type><comment_emojiinfo_count>${entry.emoji ? 1 : 0}</comment_emojiinfo_count>` +
+    `<comment_imageinfo_count>0</comment_imageinfo_count><emojilist>${emoji}</emojilist><imagelist></imagelist>` +
+    '<b_deleted>0</b_deleted><is_local_added>0</is_local_added></user_comment>'
+}
+
+interface SnsPostSpec {
+  id: bigint
+  username: string
+  nickname: string
+  createTime: number
+  /** Stored (escaped) description text. */
+  contentDesc: string
+  /** ContentObject type: 1 photos, 2 text, 28 Channels (finder) feed. */
+  type: number
+  media?: SnsMediaSpec[]
+  /** Channels feed: <mediaList/> stays empty and the cover sits under <finderFeed>. */
+  finderCover?: SnsMediaSpec
+  likes?: SnsCommentSpec[]
+  comments?: SnsCommentSpec[]
+}
+
+/**
+ * A Moments record as WeChat 4.x stores it in SnsTimeLine.content: the post in
+ * <TimelineObject>, the owner-side state (nickname, likes, comments) in
+ * <LocalExtraInfo>, both inside <SnsDataItem> (layout census of a real profile,
+ * 1,320 records).
+ */
+const snsDataItem = (post: SnsPostSpec): string => {
+  const mediaList = post.finderCover
+    ? '<mediaList />'
+    : `<mediaList>${(post.media ?? []).map(snsMedia).join('')}</mediaList>`
+  const finder = post.finderCover
+    ? `\n\t\t<finderFeed><objectId>finder_${post.id}</objectId><nickname>Fixture Channel</nickname>` +
+      `<mediaCount>1</mediaCount><mediaList>${snsMedia(post.finderCover)}</mediaList></finderFeed>`
+    : ''
+  const timeline = `<TimelineObject>\n\t<id>${post.id}</id>\n\t<username>${post.username}</username>\n` +
+    `\t<createTime>${post.createTime}</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n` +
+    `\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n` +
+    `\t<showFlag>0</showFlag>\n\t<contentDesc>${post.contentDesc}</contentDesc>\n` +
+    `\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n` +
+    `\t\t<type>${post.type}</type>\n\t\t<contentUrl></contentUrl>\n\t\t${mediaList}${finder}\n\t</ContentObject>\n` +
+    '\t<location poiClassifyId="" poiName="" poiAddress="" poiClassifyType="0" city=""></location>\n' +
+    '\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n' +
+    '\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n' +
+    '\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n' +
+    '\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n' +
+    '\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n</TimelineObject>'
+  const list = (name: string, entries: SnsCommentSpec[] | undefined, kind: 'like' | 'comment') =>
+    entries && entries.length > 0 ? `<${name}>${entries.map((entry) => snsUserComment(entry, kind)).join('')}</${name}>` : ''
+  const extra = `<LocalExtraInfo><tid>${post.id}</tid><nickname>${post.nickname}</nickname><ext_flag>0</ext_flag>` +
+    `<like_flag>${(post.likes ?? []).some((like) => like.username === OWNER) ? 1 : 0}</like_flag><is_bidirectional_fan>1</is_bidirectional_fan>` +
+    `<is_rich_text>0</is_rich_text><no_change>0</no_change>` +
+    `${list('like_user_list', post.likes, 'like')}${list('comment_user_list', post.comments, 'comment')}</LocalExtraInfo>`
+  return `<SnsDataItem>${timeline}${extra}</SnsDataItem>`
+}
 
 /**
  * Moments record id in WeChat's encoding: the creation time in milliseconds
@@ -89,18 +203,6 @@ export const MOMENT_IDS = [
   momentId(1_765_267_200, 2),
   momentId(1_765_391_400, 3),
 ] as const
-
-const snsTimeline = (id: bigint, username: string, createTime: number, contentDesc: string, media: string) =>
-  `<?xml version="1.0"?>\n<TimelineObject>\n\t<id>${id}</id>\n\t<username>${username}</username>\n` +
-  `\t<createTime>${createTime}</createTime>\n\t<contentDesc>${contentDesc}</contentDesc>\n` +
-  '\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n' +
-  '\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n' +
-  `\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>${contentDesc}</description>\n` +
-  `\t\t<mediaList>${media}</mediaList>\n\t</ContentObject>\n` +
-  '\t<appInfo><id></id><version></version></appInfo>\n' +
-  '\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n' +
-  '\t<location poiClassifyId="" poiName="" poiAddress="" poiClassifyType="0" city=""></location>\n' +
-  '</TimelineObject>'
 
 export function defaultFixtureAccount(): FixtureAccount {
   serverSeed = 7_000_000_000_000_000_000n
@@ -308,26 +410,50 @@ export function defaultFixtureAccount(): FixtureAccount {
     ],
     moments: [
       {
+        // The owner's text post: one liker, a comment with an emoji, a reply and
+        // stored text with an escaped ampersand and trailing whitespace.
         tid: MOMENT_IDS[0],
         userName: OWNER,
-        content: snsTimeline(MOMENT_IDS[0], OWNER, 1_765_188_000,
-          'The first frost arrived early this year. The raised beds are covered and the taps are drained.', ''),
+        content: snsDataItem({
+          id: MOMENT_IDS[0], username: OWNER, nickname: 'Fixture Owner ', createTime: 1_765_188_000, type: 2,
+          contentDesc: 'The first frost arrived early this year. Beds covered &amp; taps drained. ',
+          likes: [{ id: 0, username: ALICE, nickname: 'Alice Chen', content: '', createTime: 1_765_188_600 }],
+          comments: [
+            { id: 11, username: ALICE, nickname: 'Alice Chen', content: '', createTime: 1_765_188_700,
+              emoji: { md5: '5a6b7c8d9e0f11223344556677889900', width: 120, height: 96,
+                externUrl: 'https://example.invalid/emoji/frost.gif?m=5a6b', encryptUrl: 'https://example.invalid/emoji/frost.enc?m=5a6b',
+                aesKey: '00112233445566778899aabbccddeeff' } },
+            { id: 12, username: OWNER, nickname: 'Fixture Owner ', content: 'Thank you &amp; see you on Saturday.',
+              createTime: 1_765_188_800, replyTo: { id: 11, username: ALICE } },
+            { id: 13, username: BOB, nickname: 'Bob Li\n', content: 'Same here, the pond froze overnight.  ', createTime: 1_765_188_900 },
+          ],
+        }),
       },
       {
+        // Alice's photo post with a live photo, liked by the owner.
         tid: MOMENT_IDS[1],
         userName: ALICE,
-        content: snsTimeline(MOMENT_IDS[1], ALICE, 1_765_267_200,
-          'Collected the last of the seed packets for the swap. Twelve varieties, all labelled.',
-          snsImage('fixture_sns_media_0001', '8e9f0a1b2c3d4e5f60718293a4b5c6d7', 720, 480,
-            'https://example.invalid/sns/seed-packets.jpg')),
+        content: snsDataItem({
+          id: MOMENT_IDS[1], username: ALICE, nickname: 'Alice Chen', createTime: 1_765_267_200, type: 1,
+          contentDesc: 'Collected the last of the seed packets for the swap. Twelve varieties, all labelled.',
+          media: [
+            { id: '14808134558356078595', md5: '8e9f0a1b2c3d4e5f60718293a4b5c6d7', width: 720, height: 480, path: 'seed-packets.jpg' },
+            { id: '14808134558356078596', md5: '1a2b3c4d5e6f708192a3b4c5d6e7f809', width: 1080, height: 1440, path: 'seed-tray.jpg', livePath: 'seed-tray-live.mp4' },
+          ],
+          likes: [{ id: 0, username: OWNER, nickname: 'Fixture Owner ', content: '', createTime: 1_765_268_000 }],
+          comments: [{ id: 21, username: OWNER, nickname: 'Fixture Owner ', content: 'Saving two packets of the tomatoes for me?', createTime: 1_765_268_100 }],
+        }),
       },
       {
+        // Bob's Channels feed share: an empty mediaList and the cover under finderFeed.
         tid: MOMENT_IDS[2],
         userName: BOB,
-        content: snsTimeline(MOMENT_IDS[2], BOB, 1_765_391_400,
-          'Repaired the greenhouse vent after the storm. The seedlings are back under cover.',
-          snsImage('fixture_sns_media_0002', '0f1e2d3c4b5a69788796a5b4c3d2e1f0', 720, 540,
-            'https://example.invalid/sns/greenhouse-vent.jpg')),
+        content: snsDataItem({
+          id: MOMENT_IDS[2], username: BOB, nickname: 'Bob Li', createTime: 1_765_391_400, type: 28,
+          contentDesc: 'Repaired the greenhouse vent after the storm. The seedlings are back under cover.',
+          finderCover: { id: '14809176424618917892', md5: '0f1e2d3c4b5a69788796a5b4c3d2e1f0', width: 720, height: 540, path: 'greenhouse-vent.jpg' },
+          likes: [{ id: 0, username: CAROL, nickname: 'Carol Lin', content: '', createTime: 1_765_392_000 }],
+        }),
       },
     ],
     walTail: 1,

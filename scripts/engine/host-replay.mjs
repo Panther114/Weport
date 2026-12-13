@@ -7,11 +7,12 @@
 // same requests in the same order to electron/engine (in-process, plain Node)
 // and compares each response after normalisation.
 //
-// Usage: node scripts/engine/host-replay.mjs [trace.json] [--type <name>] [--show <n>] [--allow docs/engine/differences.json]
+// Usage: node scripts/engine/host-replay.mjs [trace.json] [--type <name>] [--show <n>] [--paths] [--allow docs/engine/differences.json]
 // Exit code 0 only when every request matches or is listed in the allow file.
-// The golden was recorded with TZ=Asia/Shanghai (ipc-record.mjs); date
-// grouping must use the same zone. Set before any Date is created.
-process.env.TZ = 'Asia/Shanghai'
+// The goldens were recorded with TZ=UTC (ipc-record.mjs, host-direct-record.mjs):
+// the legacy DLL reads IANA zone names as UTC, so UTC is the only zone in which
+// both engines compute the same calendar days.
+process.env.TZ = 'UTC'
 import { build } from 'esbuild'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -122,13 +123,35 @@ for (const [index, entry] of trace.entries()) {
 await core.close()
 fs.rmSync(scratch, { recursive: true, force: true })
 
-const clip = (value, n = 600) => { const t = JSON.stringify(value); return t.length > n ? `${t.slice(0, n)}…` : t }
+// --paths: print the differing JSON paths with both values instead of clipped documents.
+const paths = process.argv.includes('--paths')
+function pathDiffs(a, b, at = '$', out = []) {
+  if (out.length >= 12) return out
+  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) pathDiffs(a[key], b[key], `${at}${Array.isArray(a) ? `[${key}]` : `.${key}`}`, out)
+    return out
+  }
+  if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`${at}: expected ${clip(a, 160)} actual ${clip(b, 160)}`)
+  if (at === '$' && out.length === 0) {
+    // Same values: the difference is in key order or encoding; show where the texts part.
+    const x = JSON.stringify(a); const y = JSON.stringify(b)
+    let i = 0
+    while (i < x.length && x[i] === y[i]) i += 1
+    out.push(`texts differ at ${i}: expected …${x.slice(Math.max(0, i - 80), i + 80)}… actual …${y.slice(Math.max(0, i - 80), i + 80)}…`)
+  }
+  return out
+}
+const clip = (value, n = 600) => { const t = String(JSON.stringify(value)); return t.length > n ? `${t.slice(0, n)}…` : t }
 const shownPerType = new Map()
 for (const failure of failures) {
   const count = shownPerType.get(failure.type) || 0
   if (count >= show) continue
   shownPerType.set(failure.type, count + 1)
   console.log(`\nFAIL #${failure.index} ${failure.type} ${clip(failure.payload, 200)}`)
+  if (paths) {
+    for (const line of pathDiffs(failure.expected, failure.actual)) console.log(`  ${line}`)
+    continue
+  }
   console.log(`  expected: ${clip(failure.expected)}`)
   console.log(`  actual:   ${clip(failure.actual)}`)
 }

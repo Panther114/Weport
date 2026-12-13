@@ -121,10 +121,19 @@ Returns `contacts`, an array ordered by `contact.rowid`. Rows with a NULL or emp
 are excluded. When `usernames` is absent or empty, every contact row is returned; otherwise
 only rows whose username equals one of the requested values.
 
-Each element has exactly the keys `username`, `user_name` (both the username),
-`encrypt_username`, `encrypt_user_name` (both `contact.encrypt_username`), `remark`,
+Each element has the keys `username`, `user_name` (both the username),
+`encrypt_username`, `encrypt_user_name` (both always the empty string), `remark`,
 `nick_name`, `alias`, `local_type` (integer), `flag` (integer) and `quan_pin`. Text values
-default to the empty string and integers to `0`.
+default to the empty string and integers to `0`. Two keys are conditional:
+
+- `extra_buffer`: lowercase hex of `contact.extra_buffer`, present only when the buffer is
+  non-empty;
+- `signature`: the personal signature, length-delimited field 4 of that buffer with
+  surrounding whitespace trimmed, present only when non-empty.
+
+These rules were measured against the legacy engine on a real profile (1,076 contacts:
+encrypted usernames never returned; 466 rows with an extension buffer; 262 signatures,
+seven of them with trailing whitespace or line breaks in the stored field).
 
 ## getContactAliasMap
 

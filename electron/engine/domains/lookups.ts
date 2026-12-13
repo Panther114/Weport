@@ -103,7 +103,8 @@ export class LookupsDomain {
     return this.ctx.guard(() => {
       const file = String(dbPath ?? '')
       const table = String(tableName ?? '')
-      const empty = { column: 'create_time', first_ts: 0, last_ts: 0 }
+      // An absent table or shard reports no column, as the legacy engine did.
+      const empty = { column: '', first_ts: 0, last_ts: 0 }
       if (!file || !table || !this.hasTable(file, table)) return { success: true, data: empty }
       const bounds = this.ctx.reader(file)
         .prepare(`SELECT min(create_time), max(create_time) FROM ${quoted(table)}`)
@@ -117,12 +118,12 @@ export class LookupsDomain {
     return this.ctx.guard(() => {
       const file = this.databaseFor(kind, dbPath)
       const table = String(tableName ?? '')
-      if (!file || !table || !existsSync(file)) return { success: true, schema: '' }
+      if (!file || !table || !existsSync(file)) return { success: false, error: 'table_not_found' }
       const sql = this.ctx.reader(file)
         .prepare(`SELECT sql FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?`)
         .pluck()
         .get(table) as string | null
-      return { success: true, schema: typeof sql === 'string' ? sql : '' }
+      return typeof sql === 'string' ? { success: true, schema: sql } : { success: false, error: 'table_not_found' }
     })
   }
 
@@ -344,7 +345,9 @@ export class LookupsDomain {
     return merged.slice(offset, end).map((entry) => sortKeys(entry.row))
   }
 
+  /** False for an absent table and for a shard file that does not exist. */
   private hasTable(file: string, table: string): boolean {
+    if (!existsSync(file)) return false
     const found = this.ctx.reader(file).prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(table)
     return found !== undefined
   }
@@ -411,7 +414,13 @@ function mediaItem(row: MediaCandidate, names: Map<string, string>): MediaItem {
   const isVideo = lowType === 43
   const text = decodeContent(row.compress, row.content)
   const packed = printable(row.packed)
-  const md5 = (hexFrom(packed) || (isVideo ? videoDigest(text) : imageDigest(text))) || ''
+  const packedMd5 = hexFrom(packed)
+  const md5 = (packedMd5 || (isVideo ? videoDigest(text) : imageDigest(text))) || ''
+  // Video text is returned only when it was needed for the digest or is stored
+  // as plain XML; compressed bodies stay out of the page (legacy behaviour).
+  const rawText = typeof row.content === 'string' ? row.content : ''
+  const plainXml = rawText !== '' && (rawText.includes('<') || rawText.includes('md5') || rawText.includes('videomsg'))
+  const videoText = packedMd5 ? (plainXml ? rawText : '') : text
   const item: MediaItem = {
     sessionId: row.sessionId,
     sessionDisplayName: names.get(row.sessionId) || row.sessionId,
@@ -423,9 +432,9 @@ function mediaItem(row: MediaCandidate, names: Map<string, string>): MediaItem {
     senderUsername: row.senderId === null || row.senderId === undefined || row.senderId === '' ? undefined : String(row.senderId),
     isSend: null,
     imageMd5: isVideo ? undefined : md5 || undefined,
-    imageDatName: isVideo ? undefined : (imageName(text) || datName(packed)) || undefined,
+    imageDatName: isVideo ? undefined : (imageName(text) || datName(packed) || firstHexRun(packed)) || undefined,
     videoMd5: isVideo ? md5 || undefined : undefined,
-    content: isVideo ? text || undefined : undefined,
+    content: isVideo ? videoText || undefined : undefined,
   }
   return item
 }
@@ -572,6 +581,11 @@ function hexFrom(packed: string): string {
   const runs = packed.match(/[0-9a-fA-F]{16,64}/g) ?? []
   const chosen = runs.find((run) => run.length === 32) ?? runs[0]
   return chosen ? chosen.toLowerCase() : ''
+}
+
+/** First 16-64 character hexadecimal run of packed-info text, lowercased. */
+function firstHexRun(packed: string): string {
+  return (/([0-9a-fA-F]{16,64})/.exec(packed)?.[1] || '').toLowerCase()
 }
 
 /** Media file name stored in packed-info text as `<name>[.t].dat`. */

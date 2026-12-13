@@ -537,7 +537,9 @@ export class MediaDomain {
       const skip = Math.max(0, asInt(offset))
       const begin = asInt(startTime)
       const end = asInt(endTime)
-      const needle = asText(keyword).toLowerCase()
+      // Case-sensitive match on the stored description text, as in the legacy engine
+      // (measured on a real profile with ten keywords).
+      const needle = asText(keyword)
       const cursor = this.connection(source.file)
         .prepare(`SELECT tid, user_name, content FROM ${quoteName(source.table)} ORDER BY tid DESC`)
         .raw(true)
@@ -552,7 +554,7 @@ export class MediaDomain {
         const author = asText(values[1])
         if (wanted.size > 0 && !wanted.has(author)) continue
         const post = parseMoment(asText(values[2]), tid, time, author).post
-        if (needle && !String(post.contentDesc).toLowerCase().includes(needle)) continue
+        if (needle && !String(post.contentDesc).includes(needle)) continue
         if (matched++ < skip) continue
         timeline.push(post)
         if (timeline.length >= max) break
@@ -566,6 +568,7 @@ export class MediaDomain {
       const source = this.snsTable()
       const begin = asInt(beginTimestamp)
       const end = asInt(endTimestamp)
+      const owner = this.ctx.account().wxid
       const typeCounts: Record<string, number> = {}
       const likers = new Map<string, number>()
       const liked = new Map<string, number>()
@@ -578,18 +581,22 @@ export class MediaDomain {
         for (const values of cursor) {
           const tid = toBig(values[0])
           const time = momentTime(tid)
-          if (begin > 0 && time < begin) break
-          if (end > 0 && time > end) continue
+          // Inclusive bounds with no open end: (0, 0) selects nothing, as in the legacy engine.
+          if (time < begin) break
+          if (time > end) continue
           const author = asText(values[1])
-          // Annual statistics describe the owner's own posts only.
-          if (author !== this.ctx.account().wxid) continue
           const { post, likerUsernames } = parseMoment(asText(values[2]), tid, time, author)
-          total += 1
-          const type = String(post.type ?? 0)
-          typeCounts[type] = (typeCounts[type] ?? 0) + 1
-          if (author && likerUsernames.length > 0) liked.set(author, (liked.get(author) ?? 0) + likerUsernames.length)
-          for (const liker of likerUsernames) {
-            if (liker) likers.set(liker, (likers.get(liker) ?? 0) + 1)
+          if (author === owner) {
+            // The owner's own posts: count, types, and who liked them.
+            total += 1
+            const type = String(post.type ?? 0)
+            typeCounts[type] = (typeCounts[type] ?? 0) + 1
+            for (const liker of likerUsernames) {
+              if (liker) likers.set(liker, (likers.get(liker) ?? 0) + 1)
+            }
+          } else if (author && likerUsernames.includes(owner)) {
+            // Other people's posts the owner liked, counted once per post.
+            liked.set(author, (liked.get(author) ?? 0) + 1)
           }
         }
       }
@@ -772,6 +779,30 @@ const child = (node: XmlElement | undefined, name: string): XmlElement | undefin
 
 const childText = (node: XmlElement | undefined, name: string): string => asText(child(node, name)?.text)
 
+/** Inner source text of an element, without entity decoding or trimming. */
+const rawInner = (source: string, node: XmlElement | undefined): string =>
+  node ? source.slice(node.innerStart, node.innerEnd) : ''
+
+/** First descendant element with the given name, depth first. */
+const descendant = (node: XmlElement | undefined, name: string): XmlElement | undefined => {
+  if (!node) return undefined
+  for (const entry of node.children) {
+    if (entry.name.toLowerCase() === name.toLowerCase()) return entry
+    const found = descendant(entry, name)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** Every descendant element with the given name, in document order. */
+const descendants = (node: XmlElement | undefined, name: string, out: XmlElement[] = []): XmlElement[] => {
+  for (const entry of node?.children ?? []) {
+    if (entry.name.toLowerCase() === name.toLowerCase()) out.push(entry)
+    else descendants(entry, name, out)
+  }
+  return out
+}
+
 const attr = (node: XmlElement | undefined, name: string): string =>
   node ? asText(node.attributes.get(name.toLowerCase())) : ''
 
@@ -785,28 +816,33 @@ interface MediaItem {
   livePhoto?: Omit<MediaItem, 'livePhoto'>
 }
 
+/**
+ * One media entry. URLs are entity-decoded source text; a live photo reads its
+ * liveMedia element, with md5 from the url attribute and no CDN token or key.
+ * These rules were measured against the legacy engine on a real profile.
+ */
 const readMediaItem = (source: string, node: XmlElement): MediaItem => {
   const urlNode = child(node, 'url')
   const thumbNode = child(node, 'thumb')
   const item: MediaItem = {
-    url: source.slice(urlNode?.innerStart ?? 0, urlNode?.innerEnd ?? 0),
-    thumb: source.slice(thumbNode?.innerStart ?? 0, thumbNode?.innerEnd ?? 0),
+    url: decodeEntities(rawInner(source, urlNode)),
+    thumb: decodeEntities(rawInner(source, thumbNode)),
     md5: attr(urlNode, 'md5') || attr(thumbNode, 'md5'),
     token: attr(urlNode, 'token') || attr(thumbNode, 'token'),
     key: attr(urlNode, 'key') || attr(thumbNode, 'key'),
     encIdx: attr(urlNode, 'enc_idx') || attr(thumbNode, 'enc_idx'),
   }
-  const live = child(node, 'livePhoto') ?? child(node, 'liveMedia')
+  // Live photos: <LivePhoto><liveMedia>…</liveMedia></LivePhoto> (real-profile census, 527 entries).
+  const live = descendant(node, 'liveMedia')
   if (live) {
     const liveUrl = child(live, 'url')
-    const liveThumb = child(live, 'thumb')
     item.livePhoto = {
-      url: source.slice(liveUrl?.innerStart ?? 0, liveUrl?.innerEnd ?? 0),
-      thumb: source.slice(liveThumb?.innerStart ?? 0, liveThumb?.innerEnd ?? 0),
-      md5: attr(liveUrl, 'md5') || attr(liveThumb, 'md5'),
-      token: attr(liveUrl, 'token') || attr(liveThumb, 'token'),
-      key: attr(liveUrl, 'key') || attr(liveThumb, 'key'),
-      encIdx: attr(liveUrl, 'enc_idx') || attr(liveThumb, 'enc_idx'),
+      url: decodeEntities(rawInner(source, liveUrl)),
+      thumb: decodeEntities(rawInner(source, child(live, 'thumb'))),
+      md5: attr(liveUrl, 'md5'),
+      token: '',
+      key: '',
+      encIdx: '',
     }
   }
   return item
@@ -841,56 +877,63 @@ const parseMoment = (content: string, tid: bigint, time: number, columnAuthor: s
       likerUsernames: [],
     }
   }
-  const mediaNode = child(child(root, 'ContentObject'), 'mediaList')
-  const mediaNodes = mediaNode ? children(mediaNode, 'media') : []
+  // WeChat stores <SnsDataItem><TimelineObject>…</TimelineObject><LocalExtraInfo>…</LocalExtraInfo></SnsDataItem>:
+  // the post in TimelineObject, nickname, likes and comments in LocalExtraInfo.
+  // A bare TimelineObject document holds everything in one element.
+  const timelineNode = root.name.toLowerCase() === 'timelineobject' ? root : child(root, 'TimelineObject') ?? root
+  const extraNode = child(root, 'LocalExtraInfo') ?? timelineNode
+  const contentObject = child(timelineNode, 'ContentObject')
+  const mediaList = child(contentObject, 'mediaList')
+  // Finder feeds and lives leave <mediaList/> empty and carry their cover as a
+  // <media> element deeper in ContentObject.
+  const listed = children(mediaList, 'media')
+  const mediaNodes = listed.length > 0 ? listed : descendants(contentObject, 'media')
   const media = mediaNodes.map((node) => readMediaItem(content, node))
-  const typeNode = child(mediaNodes[0], 'type')
-  const likeNodes = userComments(root, 'like_user_list')
-  const likes = likeNodes.map((node) => childText(node, 'nickname')).filter(Boolean)
+  const likeNodes = userComments(extraNode, 'like_user_list')
+  // Text fields of likes and comments are the stored text, not decoded or trimmed.
+  const likes = likeNodes.map((node) => rawInner(content, child(node, 'nickname')))
   const likerUsernames = likeNodes.map((node) => childText(node, 'username') || childText(node, 'nickname')).filter(Boolean)
-  const commentNodes = userComments(root, 'comment_user_list')
+  const commentNodes = userComments(extraNode, 'comment_user_list')
   const nicknames = new Map<string, string>()
   for (const node of commentNodes) {
     const username = childText(node, 'username')
-    const nickname = childText(node, 'nickname')
+    const nickname = rawInner(content, child(node, 'nickname'))
     if (username && nickname) nicknames.set(username, nickname)
   }
-  const comments = commentNodes.map((node) => {
-    const username = childText(node, 'username')
-    const refUsername = childText(node, 'ref_username')
-    const refId = childText(node, 'ref_comment_id') || childText(node, 'comment_id')
-    const comment: Record<string, unknown> = {
-      id: childText(node, 'comment_id') || childText(node, 'cmtid'),
-      nickname: childText(node, 'nickname'),
-      content: childText(node, 'content'),
-      refCommentId: refId === '0' ? '' : refId,
-      refNickname: childText(node, 'ref_nickname') || nicknames.get(refUsername) || '',
-    }
-    const emojis = children(node, 'emojiinfo').map((emoji) => ({
-      url: childText(emoji, 'extern_url') || childText(emoji, 'cdn_url') || childText(emoji, 'url'),
-      md5: childText(emoji, 'md5'),
-      width: asInt(childText(emoji, 'width')),
-      height: asInt(childText(emoji, 'height')),
-      encryptUrl: childText(emoji, 'encrypt_url'),
-      aesKey: childText(emoji, 'aes_key'),
-    }))
-    if (emojis.length > 0) comment.emojis = emojis
-    return comment
-  })
-  const id = childText(root, 'id')
+  const comments = commentNodes.map((node) => ({
+    // The legacy engine never filled comment ids; replies point at ref_comment_id ('0' for none).
+    id: '',
+    nickname: rawInner(content, child(node, 'nickname')),
+    content: rawInner(content, child(node, 'content')),
+    refCommentId: rawInner(content, child(node, 'ref_comment_id')),
+    refNickname: nicknames.get(childText(node, 'ref_username')) ?? '',
+    emojis: children(child(node, 'emojilist'), 'emojiinfo').map((emoji) => {
+      const data = child(emoji, 'sns_emoji_data')
+      const raw = (name: string): string => rawInner(content, descendant(data, name))
+      return {
+        url: raw('extern_url') || raw('url'),
+        md5: childText(emoji, 'md5'),
+        width: asInt(childText(emoji, 'width')),
+        height: asInt(childText(emoji, 'height')),
+        encryptUrl: raw('encrypt_url'),
+        aesKey: raw('aes_key'),
+      }
+    }),
+  }))
+  const id = childText(timelineNode, 'id')
   return {
     post: {
       id: id || fallbackId,
       tid: fallbackId,
-      username: asText(columnAuthor) || childText(root, 'username'),
-      nickname: childText(root, 'nickname'),
+      username: asText(columnAuthor) || childText(timelineNode, 'username'),
+      nickname: rawInner(content, child(extraNode, 'nickname') ?? child(timelineNode, 'nickname')),
       createTime: time,
-      contentDesc: childText(root, 'contentDesc'),
-      type: asInt(typeNode?.text),
+      contentDesc: rawInner(content, child(timelineNode, 'contentDesc')),
+      type: asInt(childText(contentObject, 'type')),
       media,
       likes,
       comments,
-      rawXml: content.slice(root.innerStart, root.innerEnd),
+      rawXml: content.slice(timelineNode.innerStart, timelineNode.innerEnd),
     },
     likerUsernames,
   }
@@ -899,6 +942,7 @@ const parseMoment = (content: string, tid: bigint, time: number, columnAuthor: s
 const rank = (counts: Map<string, number>): Array<{ username: string; count: number }> =>
   [...counts.entries()]
     .filter(([username, count]) => Boolean(username) && count > 0)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 5)
+    // Ties by username in code-unit order; the legacy engine left them in hash order.
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .slice(0, 3)
     .map(([username, count]) => ({ username, count }))

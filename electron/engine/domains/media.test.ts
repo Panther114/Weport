@@ -152,27 +152,59 @@ describe('media domain', () => {
     expect((await call('getSnsTimeline', 20, 0, [], '', 0, first - 1)).timeline).toEqual([])
   })
 
-  it('parses the Moment post shape', async () => {
-    const [first] = (await call('getSnsTimeline', 1, 0)).timeline
-    expect(Object.keys(first).sort()).toEqual([
+  it('parses the Moment post shape from the SnsDataItem layout', async () => {
+    const [finder, photos, text] = (await call('getSnsTimeline', 20, 0)).timeline
+    expect(Object.keys(finder).sort()).toEqual([
       'comments', 'contentDesc', 'createTime', 'id', 'likes', 'media', 'nickname', 'rawXml', 'tid', 'type', 'username',
     ])
-    expect(first.id).toBe(POST_3)
-    expect(first.tid).toBe(String(BigInt.asIntN(64, MOMENT_IDS[2])))
-    expect(first.type).toBe(2)
-    expect(first.rawXml.startsWith(`\n\t<id>${POST_3}</id>`)).toBe(true)
-    expect(first.rawXml.endsWith('</location>\n')).toBe(true)
-    expect(first.media).toEqual([{
-      url: '<img width="720" height="540" md5="0f1e2d3c4b5a69788796a5b4c3d2e1f0" url="https://example.invalid/sns/greenhouse-vent.jpg" />',
-      thumb: '<img width="720" height="540" md5="0f1e2d3c4b5a69788796a5b4c3d2e1f0" url="https://example.invalid/sns/greenhouse-vent.jpg" />',
-      md5: '',
+    expect(finder.id).toBe(POST_3)
+    expect(finder.tid).toBe(String(BigInt.asIntN(64, MOMENT_IDS[2])))
+    expect(finder.rawXml.startsWith(`\n\t<id>${POST_3}</id>`)).toBe(true)
+    expect(finder.rawXml.endsWith('</streamvideo>\n')).toBe(true)
+    // A Channels feed leaves <mediaList /> empty; its cover is nested under finderFeed.
+    expect(finder.type).toBe(28)
+    expect(finder.media).toHaveLength(1)
+    expect(finder.media[0].url).toBe('https://example.invalid/sns/greenhouse-vent.jpg?idx=1&token=tok_14809176424618917892')
+    expect(finder.likes).toEqual(['Carol Lin'])
+    // Photos with a live photo: URLs decoded, the clip without CDN token or key.
+    expect(photos.type).toBe(1)
+    expect(photos.media[0]).toEqual({
+      url: 'https://example.invalid/sns/seed-packets.jpg?idx=1&token=tok_14808134558356078595',
+      thumb: 'https://example.invalid/sns/seed-packets.jpg-thumb?idx=1&token=tok_14808134558356078595',
+      md5: '8e9f0a1b2c3d4e5f60718293a4b5c6d7',
+      token: 'tok_14808134558356078595',
+      key: 'key_14808134558356078595',
+      encIdx: '1',
+    })
+    expect(photos.media[1].livePhoto).toEqual({
+      url: 'https://example.invalid/sns/seed-tray-live.mp4?idx=1&clip=1',
+      thumb: 'https://example.invalid/sns/seed-tray-live.mp4-thumb?idx=1&clip=1',
+      md5: '908f7e6d5c4b3a291807f6e5d4c3b2a1',
       token: '',
       key: '',
       encIdx: '',
-    }])
-    const owner = (await call('getSnsTimeline', 20, 0, [OWNER])).timeline[0]
-    expect(owner.type).toBe(0)
-    expect(owner.media).toEqual([])
+    })
+    // Stored text is neither decoded nor trimmed; comments carry emojis and replies.
+    expect(text.type).toBe(2)
+    expect(text.media).toEqual([])
+    expect(text.nickname).toBe('Fixture Owner ')
+    expect(text.contentDesc).toBe('The first frost arrived early this year. Beds covered &amp; taps drained. ')
+    expect(text.likes).toEqual(['Alice Chen'])
+    expect(text.comments).toEqual([
+      { id: '', nickname: 'Alice Chen', content: '', refCommentId: '0', refNickname: '', emojis: [{
+        url: 'https://example.invalid/emoji/frost.gif?m=5a6b', md5: '5a6b7c8d9e0f11223344556677889900', width: 120, height: 96,
+        encryptUrl: 'https://example.invalid/emoji/frost.enc?m=5a6b', aesKey: '00112233445566778899aabbccddeeff',
+      }] },
+      { id: '', nickname: 'Fixture Owner ', content: 'Thank you &amp; see you on Saturday.', refCommentId: '11', refNickname: 'Alice Chen', emojis: [] },
+      { id: '', nickname: 'Bob Li\n', content: 'Same here, the pond froze overnight.  ', refCommentId: '0', refNickname: '', emojis: [] },
+    ])
+  })
+
+  it('matches Moments keywords case-sensitively in the stored description', async () => {
+    expect((await call('getSnsTimeline', 20, 0, [], 'frost')).timeline.map((post: any) => post.id)).toEqual([POST_1])
+    expect((await call('getSnsTimeline', 20, 0, [], 'Frost')).timeline).toEqual([])
+    expect((await call('getSnsTimeline', 20, 0, [], '&amp;')).timeline.map((post: any) => post.id)).toEqual([POST_1])
+    expect((await call('getSnsTimeline', 20, 0, [], 'Saturday')).timeline).toEqual([])
   })
 
   it('lists Moments authors and export counts', async () => {
@@ -191,18 +223,21 @@ describe('media domain', () => {
     })
   })
 
-  it('counts the owner\'s Moments over the derived post time', async () => {
-    // Only the owner's post (the first, without media) is counted.
+  it('counts the owner\'s Moments, their likers and the authors the owner liked', async () => {
     const year = await call('getSnsAnnualStats', 1735660800, 1767196799)
     expect(year).toEqual({
       success: true,
-      data: { totalPosts: 1, typeCounts: { 0: 1 }, topLikers: [], topLiked: [] },
+      data: {
+        totalPosts: 1,
+        typeCounts: { 2: 1 },
+        topLikers: [{ username: ALICE, count: 1 }],
+        topLiked: [{ username: ALICE, count: 1 }],
+      },
     })
+    // Inclusive bounds without an open end: (0, 0) selects nothing.
+    expect((await call('getSnsAnnualStats', 0, 0)).data).toEqual({ totalPosts: 0, typeCounts: {}, topLikers: [], topLiked: [] })
     const others = await call('getSnsAnnualStats', MOMENT_TIMES[1], MOMENT_TIMES[2])
-    expect(others).toEqual({
-      success: true,
-      data: { totalPosts: 0, typeCounts: {}, topLikers: [], topLiked: [] },
-    })
+    expect(others.data).toEqual({ totalPosts: 0, typeCounts: {}, topLikers: [], topLiked: [{ username: ALICE, count: 1 }] })
   })
 })
 

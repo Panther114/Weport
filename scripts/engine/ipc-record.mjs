@@ -57,7 +57,7 @@ fs.writeFileSync(path.join(profile, 'Weport-config.json'), JSON.stringify({
 
 // 2. Launch hidden.
 // A fixed time zone keeps date strings in goldens independent of the machine.
-const env = { ...process.env, WEPORT_PROBE_OFFSCREEN: '1', TZ: 'Asia/Shanghai' }
+const env = { ...process.env, WEPORT_PROBE_OFFSCREEN: '1', TZ: 'UTC' } // see host-direct-record.mjs: the only zone the legacy DLL and Node read alike
 for (const name of Object.keys(env)) if (name === 'ELECTRON_RUN_AS_NODE' || name === 'WEPORT_UI_DEMO' || name === 'VITE_DEV_SERVER_URL' || name.startsWith('WEPORT_SCREENSHOT_')) delete env[name]
 const electronExe = path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
 const app = await _electron.launch({ executablePath: electronExe, args: [appDir, '--background', `--user-data-dir=${profile}`], env, cwd: appDir, timeout: 180000 })

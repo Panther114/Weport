@@ -6,14 +6,25 @@ type Row = Record<string, string>
 
 interface TableCursorState {
   table: MessageTable
-  /** Keyset position: the (create_time, sort_seq, local_id) of the last row returned from this table. */
+  /** Keyset position: the (sort_seq, local_id, create_time) of the last row returned from this table. */
   after: MessageKey | null
   exhausted: boolean
 }
 
+/**
+ * Page sizes of a message cursor, measured on the legacy engine against a real
+ * profile: the first page is short so the chat view paints at once, and later
+ * pages use the requested size clamped to a sane range.
+ */
+export const FIRST_PAGE_ROWS = 20
+export const PAGE_ROWS_MIN = 50
+export const PAGE_ROWS_MAX = 1000
+
 interface MessageCursor {
   ascending: boolean
   batchSize: number
+  /** Pages already returned; the first one uses FIRST_PAGE_ROWS. */
+  pages: number
   begin: number
   end: number
   tables: TableCursorState[]
@@ -121,14 +132,19 @@ export class MessagesDomain {
 
   // ------------------------------------------------------------ recent messages
 
-  /** Messages with `create_time >= minTime`, oldest first, at most `limit`. */
+  /**
+   * Messages with `create_time >= minTime` in cursor order, at most `limit`.
+   * The legacy engine returned only the cursor's 20-row first page whatever
+   * the limit, so a push poll after a burst lost all but 20 messages.
+   */
   async getNewMessages(sessionId: string, minTime: number, limit = 1000): Promise<{ success: boolean; messages?: Row[]; error?: string }> {
     return this.ctx.guard(() => {
       const max = Math.max(1, toInt(limit) || 1000)
       const merged: Array<{ row: Row; key: MessageKey }> = []
       for (const table of this.tables.tablesFor(sessionId)) {
-        const { rows, keys } = this.tables.readRows(table, 'WHERE create_time >= ?', [toInt(minTime)], 'ORDER BY create_time ASC, sort_seq ASC, local_id ASC', max, 0, 'both')
-        rows.forEach((row, i) => merged.push({ row, key: keys[i] }))
+        // Cursor order (sort_seq, local_id), as the legacy engine read new messages through a cursor.
+        const { rows, keys } = this.tables.readRows(table, 'WHERE create_time >= ?', [toInt(minTime)], 'ORDER BY sort_seq ASC, local_id ASC', max, 0, 'both')
+        rows.forEach((row, i) => merged.push({ row, key: [keys[i][1], keys[i][2], keys[i][0]] }))
       }
       merged.sort((a, b) => compareKeys(a.key, b.key))
       return { success: true, messages: merged.slice(0, max).map((entry) => entry.row) }
@@ -141,7 +157,8 @@ export class MessagesDomain {
     return this.ctx.guard(() => {
       const cursor: MessageCursor = {
         ascending: Boolean(ascending),
-        batchSize: Math.max(1, toInt(batchSize) || 100),
+        batchSize: Math.min(PAGE_ROWS_MAX, Math.max(PAGE_ROWS_MIN, toInt(batchSize) || 100)),
+        pages: 0,
         begin: toInt(beginTimestamp),
         end: toInt(endTimestamp),
         tables: this.tables.tablesFor(sessionId).map((table) => ({ table, after: null, exhausted: false })),
@@ -156,6 +173,8 @@ export class MessagesDomain {
     return this.ctx.guard(() => {
       const cursor = this.cursors.get(toInt(cursorId))
       if (!cursor) return { success: false, error: '游标不存在或已关闭' }
+      const pageSize = cursor.pages === 0 ? FIRST_PAGE_ROWS : cursor.batchSize
+      cursor.pages += 1
       const direction = cursor.ascending ? 'ASC' : 'DESC'
       const comparison = cursor.ascending ? '>' : '<'
       const candidates: Array<{ state: TableCursorState; row: Row; key: MessageKey }> = []
@@ -166,17 +185,19 @@ export class MessagesDomain {
         if (cursor.begin > 0) { conditions.push('create_time >= ?'); params.push(cursor.begin) }
         if (cursor.end > 0) { conditions.push('create_time <= ?'); params.push(cursor.end) }
         if (state.after) {
-          conditions.push(`(create_time, sort_seq, local_id) ${comparison} (?, ?, ?)`)
-          params.push(...state.after)
+          conditions.push(`(sort_seq, local_id) ${comparison} (?, ?)`)
+          params.push(state.after[0], state.after[1])
         }
         const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
         const { rows, keys } = this.tables.readRows(state.table, where, params,
-          `ORDER BY create_time ${direction}, sort_seq ${direction}, local_id ${direction}`, cursor.batchSize + 1, 0, 'both')
+          `ORDER BY sort_seq ${direction}, local_id ${direction}`, pageSize + 1, 0, 'both')
         if (rows.length === 0) state.exhausted = true
-        rows.forEach((row, i) => candidates.push({ state, row, key: keys[i] }))
+        // Cursor order is WeChat's display order, sort_seq, as the legacy engine
+        // returned it; create_time can run backwards for edited or delayed rows.
+        rows.forEach((row, i) => candidates.push({ state, row, key: [keys[i][1], keys[i][2], keys[i][0]] }))
       }
       candidates.sort((a, b) => (cursor.ascending ? compareKeys(a.key, b.key) : compareKeys(b.key, a.key)))
-      const taken = candidates.slice(0, cursor.batchSize)
+      const taken = candidates.slice(0, pageSize)
       for (const entry of taken) entry.state.after = entry.key
       const hasMore = candidates.length > taken.length
       if (!hasMore) for (const state of cursor.tables) state.exhausted = true

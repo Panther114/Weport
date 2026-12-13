@@ -126,13 +126,16 @@ describe('table metadata', () => {
   it('reports the table time range and empty bounds', async () => {
     const range = (await call('getMessageTableTimeRange', db(), table)).data as Row
     expect(range).toEqual({ column: 'create_time', first_ts: 1765086400, last_ts: 1765090420 })
-    expect((await call('getMessageTableTimeRange', db(), 'Msg_absent')).data).toEqual({ column: 'create_time', first_ts: 0, last_ts: 0 })
+    expect((await call('getMessageTableTimeRange', db(), 'Msg_absent')).data).toEqual({ column: '', first_ts: 0, last_ts: 0 })
+    expect((await call('getMessageTableTimeRange', db().replace('message_2.db', 'message_97.db'), table)).data).toEqual({ column: '', first_ts: 0, last_ts: 0 })
+    expect((await call('getMessageMeta', db().replace('message_2.db', 'message_97.db'), table, 2, 0)).rows).toEqual([])
   })
 
   it('returns the stored schema and an empty string when absent', async () => {
     const schema = (await call('getTableSchema', 'message', db(), table)).schema as string
     expect(schema).toMatch(/^CREATE TABLE Msg_6762a7f92300e1619009be7220e65213\(/)
-    expect((await call('getTableSchema', 'message', db(), 'Msg_absent')).schema).toBe('')
+    expect(await call('getTableSchema', 'message', db(), 'Msg_absent')).toEqual({ success: false, error: 'table_not_found' })
+    expect(await call('getTableSchema', 'message', db().replace('message_2.db', 'message_97.db'), table)).toEqual({ success: false, error: 'table_not_found' })
     expect((await call('getTableSchema', 'contact', '', 'contact')).schema).toMatch(/^CREATE TABLE contact/)
   })
 })

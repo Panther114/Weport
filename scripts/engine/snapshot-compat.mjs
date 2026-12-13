@@ -21,7 +21,10 @@ import { build } from 'esbuild'
 import { LegacyOracle } from './legacy-oracle.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-process.env.TZ = 'Asia/Shanghai'
+// UTC: the legacy DLL's C runtime cannot parse IANA names such as
+// Asia/Shanghai and silently uses UTC, while Node honours them; UTC is the one
+// zone both engines read the same way.
+process.env.TZ = 'UTC'
 const Database = createRequire(path.join(ROOT, 'package.json'))('better-sqlite3-multiple-ciphers')
 
 const buildDir = path.join(ROOT, '.cache', 'engine-build')

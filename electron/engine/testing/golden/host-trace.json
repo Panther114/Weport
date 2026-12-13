@@ -2840,56 +2840,121 @@
      "contentDesc": "Repaired the greenhouse vent after the storm. The seedlings are back under cover.",
      "createTime": 1765391400,
      "id": "14809176424618917891",
-     "likes": [],
+     "likes": [
+      "Carol Lin"
+     ],
      "media": [
       {
-       "encIdx": "",
-       "key": "",
-       "md5": "",
-       "thumb": "<img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" />",
-       "token": "",
-       "url": "<img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" />"
+       "encIdx": "1",
+       "key": "key_14809176424618917892",
+       "md5": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+       "thumb": "https://example.invalid/sns/greenhouse-vent.jpg-thumb?idx=1&token=tok_14809176424618917892",
+       "token": "tok_14809176424618917892",
+       "url": "https://example.invalid/sns/greenhouse-vent.jpg?idx=1&token=tok_14809176424618917892"
       }
      ],
-     "nickname": "",
-     "rawXml": "\n\t<id>14809176424618917891</id>\n\t<username>wxid_fixture_bob</username>\n\t<createTime>1765391400</createTime>\n\t<contentDesc>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0002</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "nickname": "Bob Li",
+     "rawXml": "\n\t<id>14809176424618917891</id>\n\t<username>wxid_fixture_bob</username>\n\t<createTime>1765391400</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<contentDesc>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</contentDesc>\n\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n\t\t<type>28</type>\n\t\t<contentUrl></contentUrl>\n\t\t<mediaList />\n\t\t<finderFeed><objectId>finder_14809176424618917891</objectId><nickname>Fixture Channel</nickname><mediaCount>1</mediaCount><mediaList>\n\t\t\t<media>\n\t\t\t\t<id>14809176424618917892</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n\t\t\t\t<thumb type=\"1\" md5=\"\" token=\"tok_14809176424618917892\" key=\"key_14809176424618917892\" enc_idx=\"1\">https://example.invalid/sns/greenhouse-vent.jpg-thumb?idx=1&amp;token=tok_14809176424618917892</thumb>\n\t\t\t\t<url type=\"1\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" token=\"tok_14809176424618917892\" key=\"key_14809176424618917892\" enc_idx=\"1\">https://example.invalid/sns/greenhouse-vent.jpg?idx=1&amp;token=tok_14809176424618917892</url>\n\t\t\t\t<size width=\"720\" height=\"540\" totalSize=\"388800\"></size>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t</media></mediaList></finderFeed>\n\t</ContentObject>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n",
      "tid": "-3637567649090633725",
-     "type": 2,
+     "type": 28,
      "username": "wxid_fixture_bob"
     },
     {
-     "comments": [],
+     "comments": [
+      {
+       "content": "Saving two packets of the tomatoes for me?",
+       "emojis": [],
+       "id": "",
+       "nickname": "Fixture Owner ",
+       "refCommentId": "0",
+       "refNickname": ""
+      }
+     ],
      "contentDesc": "Collected the last of the seed packets for the swap. Twelve varieties, all labelled.",
      "createTime": 1765267200,
      "id": "14808134558356078594",
-     "likes": [],
+     "likes": [
+      "Fixture Owner "
+     ],
      "media": [
       {
-       "encIdx": "",
-       "key": "",
-       "md5": "",
-       "thumb": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />",
-       "token": "",
-       "url": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />"
+       "encIdx": "1",
+       "key": "key_14808134558356078595",
+       "md5": "8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+       "thumb": "https://example.invalid/sns/seed-packets.jpg-thumb?idx=1&token=tok_14808134558356078595",
+       "token": "tok_14808134558356078595",
+       "url": "https://example.invalid/sns/seed-packets.jpg?idx=1&token=tok_14808134558356078595"
+      },
+      {
+       "encIdx": "1",
+       "key": "key_14808134558356078596",
+       "livePhoto": {
+        "encIdx": "",
+        "key": "",
+        "md5": "908f7e6d5c4b3a291807f6e5d4c3b2a1",
+        "thumb": "https://example.invalid/sns/seed-tray-live.mp4-thumb?idx=1&clip=1",
+        "token": "",
+        "url": "https://example.invalid/sns/seed-tray-live.mp4?idx=1&clip=1"
+       },
+       "md5": "1a2b3c4d5e6f708192a3b4c5d6e7f809",
+       "thumb": "https://example.invalid/sns/seed-tray.jpg-thumb?idx=1&token=tok_14808134558356078596",
+       "token": "tok_14808134558356078596",
+       "url": "https://example.invalid/sns/seed-tray.jpg?idx=1&token=tok_14808134558356078596"
       }
      ],
-     "nickname": "",
-     "rawXml": "\n\t<id>14808134558356078594</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0001</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "nickname": "Alice Chen",
+     "rawXml": "\n\t<id>14808134558356078594</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n\t\t<type>1</type>\n\t\t<contentUrl></contentUrl>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>14808134558356078595</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n\t\t\t\t<thumb type=\"1\" md5=\"\" token=\"tok_14808134558356078595\" key=\"key_14808134558356078595\" enc_idx=\"1\">https://example.invalid/sns/seed-packets.jpg-thumb?idx=1&amp;token=tok_14808134558356078595</thumb>\n\t\t\t\t<url type=\"1\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" token=\"tok_14808134558356078595\" key=\"key_14808134558356078595\" enc_idx=\"1\">https://example.invalid/sns/seed-packets.jpg?idx=1&amp;token=tok_14808134558356078595</url>\n\t\t\t\t<size width=\"720\" height=\"480\" totalSize=\"345600\"></size>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t</media>\n\t\t\t<media>\n\t\t\t\t<id>14808134558356078596</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n\t\t\t\t<thumb type=\"1\" md5=\"\" token=\"tok_14808134558356078596\" key=\"key_14808134558356078596\" enc_idx=\"1\">https://example.invalid/sns/seed-tray.jpg-thumb?idx=1&amp;token=tok_14808134558356078596</thumb>\n\t\t\t\t<url type=\"1\" md5=\"1a2b3c4d5e6f708192a3b4c5d6e7f809\" token=\"tok_14808134558356078596\" key=\"key_14808134558356078596\" enc_idx=\"1\">https://example.invalid/sns/seed-tray.jpg?idx=1&amp;token=tok_14808134558356078596</url>\n\t\t\t\t<size width=\"1080\" height=\"1440\" totalSize=\"1555200\"></size>\n\t\t\t\t<LivePhoto><liveMedia><id>148081345583560785961</id><type>2</type><title></title><description></description><private>0</private><userData></userData><subType>0</subType><videoSize width=\"1080\" height=\"1440\" /><url type=\"1\" md5=\"908f7e6d5c4b3a291807f6e5d4c3b2a1\">https://example.invalid/sns/seed-tray-live.mp4?idx=1&amp;clip=1</url><thumb type=\"1\">https://example.invalid/sns/seed-tray-live.mp4-thumb?idx=1&amp;clip=1</thumb><size width=\"1080\" height=\"1440\" totalSize=\"1048576\" /><videoDuration>2.5</videoDuration><liveStillImageTimeMs>1200</liveStillImageTimeMs><enc key=\"live_14808134558356078596\" /></liveMedia></LivePhoto>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n",
      "tid": "-3638609515353473022",
-     "type": 2,
+     "type": 1,
      "username": "wxid_fixture_alice"
     },
     {
-     "comments": [],
-     "contentDesc": "The first frost arrived early this year. The raised beds are covered and the taps are drained.",
+     "comments": [
+      {
+       "content": "",
+       "emojis": [
+        {
+         "aesKey": "00112233445566778899aabbccddeeff",
+         "encryptUrl": "https://example.invalid/emoji/frost.enc?m=5a6b",
+         "height": 96,
+         "md5": "5a6b7c8d9e0f11223344556677889900",
+         "url": "https://example.invalid/emoji/frost.gif?m=5a6b",
+         "width": 120
+        }
+       ],
+       "id": "",
+       "nickname": "Alice Chen",
+       "refCommentId": "0",
+       "refNickname": ""
+      },
+      {
+       "content": "Thank you &amp; see you on Saturday.",
+       "emojis": [],
+       "id": "",
+       "nickname": "Fixture Owner ",
+       "refCommentId": "11",
+       "refNickname": "Alice Chen"
+      },
+      {
+       "content": "Same here, the pond froze overnight.  ",
+       "emojis": [],
+       "id": "",
+       "nickname": "Bob Li\n",
+       "refCommentId": "0",
+       "refNickname": ""
+      }
+     ],
+     "contentDesc": "The first frost arrived early this year. Beds covered &amp; taps drained. ",
      "createTime": 1765188000,
      "id": "14807470179453239297",
-     "likes": [],
+     "likes": [
+      "Alice Chen"
+     ],
      "media": [],
-     "nickname": "",
-     "rawXml": "\n\t<id>14807470179453239297</id>\n\t<username>wxid_fixtureowner</username>\n\t<createTime>1765188000</createTime>\n\t<contentDesc>The first frost arrived early this year. The raised beds are covered and the taps are drained.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>The first frost arrived early this year. The raised beds are covered and the taps are drained.</description>\n\t\t<mediaList></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "nickname": "Fixture Owner ",
+     "rawXml": "\n\t<id>14807470179453239297</id>\n\t<username>wxid_fixtureowner</username>\n\t<createTime>1765188000</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<contentDesc>The first frost arrived early this year. Beds covered &amp; taps drained. </contentDesc>\n\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n\t\t<type>2</type>\n\t\t<contentUrl></contentUrl>\n\t\t<mediaList></mediaList>\n\t</ContentObject>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n",
      "tid": "-3639273894256312319",
-     "type": 0,
+     "type": 2,
      "username": "wxid_fixtureowner"
     }
    ]
@@ -6819,8 +6884,8 @@
      "5": 8,
      "6": 15,
      "7": 12,
-     "10": 1,
-     "16": 1
+     "9": 1,
+     "15": 1
     },
     "idMap": {
      "1": "wxid_fixtureowner",
@@ -6936,8 +7001,8 @@
      "5": 8,
      "6": 15,
      "7": 4,
-     "10": 1,
-     "16": 1
+     "9": 1,
+     "15": 1
     },
     "idMap": {
      "1": "wxid_fixtureowner",
@@ -8147,56 +8212,121 @@
      "contentDesc": "Repaired the greenhouse vent after the storm. The seedlings are back under cover.",
      "createTime": 1765391400,
      "id": "14809176424618917891",
-     "likes": [],
+     "likes": [
+      "Carol Lin"
+     ],
      "media": [
       {
-       "encIdx": "",
-       "key": "",
-       "md5": "",
-       "thumb": "<img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" />",
-       "token": "",
-       "url": "<img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" />"
+       "encIdx": "1",
+       "key": "key_14809176424618917892",
+       "md5": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+       "thumb": "https://example.invalid/sns/greenhouse-vent.jpg-thumb?idx=1&token=tok_14809176424618917892",
+       "token": "tok_14809176424618917892",
+       "url": "https://example.invalid/sns/greenhouse-vent.jpg?idx=1&token=tok_14809176424618917892"
       }
      ],
-     "nickname": "",
-     "rawXml": "\n\t<id>14809176424618917891</id>\n\t<username>wxid_fixture_bob</username>\n\t<createTime>1765391400</createTime>\n\t<contentDesc>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0002</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"540\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" url=\"https://example.invalid/sns/greenhouse-vent.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "nickname": "Bob Li",
+     "rawXml": "\n\t<id>14809176424618917891</id>\n\t<username>wxid_fixture_bob</username>\n\t<createTime>1765391400</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<contentDesc>Repaired the greenhouse vent after the storm. The seedlings are back under cover.</contentDesc>\n\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n\t\t<type>28</type>\n\t\t<contentUrl></contentUrl>\n\t\t<mediaList />\n\t\t<finderFeed><objectId>finder_14809176424618917891</objectId><nickname>Fixture Channel</nickname><mediaCount>1</mediaCount><mediaList>\n\t\t\t<media>\n\t\t\t\t<id>14809176424618917892</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n\t\t\t\t<thumb type=\"1\" md5=\"\" token=\"tok_14809176424618917892\" key=\"key_14809176424618917892\" enc_idx=\"1\">https://example.invalid/sns/greenhouse-vent.jpg-thumb?idx=1&amp;token=tok_14809176424618917892</thumb>\n\t\t\t\t<url type=\"1\" md5=\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\" token=\"tok_14809176424618917892\" key=\"key_14809176424618917892\" enc_idx=\"1\">https://example.invalid/sns/greenhouse-vent.jpg?idx=1&amp;token=tok_14809176424618917892</url>\n\t\t\t\t<size width=\"720\" height=\"540\" totalSize=\"388800\"></size>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t</media></mediaList></finderFeed>\n\t</ContentObject>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n",
      "tid": "-3637567649090633725",
-     "type": 2,
+     "type": 28,
      "username": "wxid_fixture_bob"
     },
     {
-     "comments": [],
+     "comments": [
+      {
+       "content": "Saving two packets of the tomatoes for me?",
+       "emojis": [],
+       "id": "",
+       "nickname": "Fixture Owner ",
+       "refCommentId": "0",
+       "refNickname": ""
+      }
+     ],
      "contentDesc": "Collected the last of the seed packets for the swap. Twelve varieties, all labelled.",
      "createTime": 1765267200,
      "id": "14808134558356078594",
-     "likes": [],
+     "likes": [
+      "Fixture Owner "
+     ],
      "media": [
       {
-       "encIdx": "",
-       "key": "",
-       "md5": "",
-       "thumb": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />",
-       "token": "",
-       "url": "<img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" />"
+       "encIdx": "1",
+       "key": "key_14808134558356078595",
+       "md5": "8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+       "thumb": "https://example.invalid/sns/seed-packets.jpg-thumb?idx=1&token=tok_14808134558356078595",
+       "token": "tok_14808134558356078595",
+       "url": "https://example.invalid/sns/seed-packets.jpg?idx=1&token=tok_14808134558356078595"
+      },
+      {
+       "encIdx": "1",
+       "key": "key_14808134558356078596",
+       "livePhoto": {
+        "encIdx": "",
+        "key": "",
+        "md5": "908f7e6d5c4b3a291807f6e5d4c3b2a1",
+        "thumb": "https://example.invalid/sns/seed-tray-live.mp4-thumb?idx=1&clip=1",
+        "token": "",
+        "url": "https://example.invalid/sns/seed-tray-live.mp4?idx=1&clip=1"
+       },
+       "md5": "1a2b3c4d5e6f708192a3b4c5d6e7f809",
+       "thumb": "https://example.invalid/sns/seed-tray.jpg-thumb?idx=1&token=tok_14808134558356078596",
+       "token": "tok_14808134558356078596",
+       "url": "https://example.invalid/sns/seed-tray.jpg?idx=1&token=tok_14808134558356078596"
       }
      ],
-     "nickname": "",
-     "rawXml": "\n\t<id>14808134558356078594</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</description>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>fixture_sns_media_0001</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t\t<thumb type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></thumb>\n\t\t\t\t<url type=\"1\"><img width=\"720\" height=\"480\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" url=\"https://example.invalid/sns/seed-packets.jpg\" /></url>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "nickname": "Alice Chen",
+     "rawXml": "\n\t<id>14808134558356078594</id>\n\t<username>wxid_fixture_alice</username>\n\t<createTime>1765267200</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<contentDesc>Collected the last of the seed packets for the swap. Twelve varieties, all labelled.</contentDesc>\n\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n\t\t<type>1</type>\n\t\t<contentUrl></contentUrl>\n\t\t<mediaList>\n\t\t\t<media>\n\t\t\t\t<id>14808134558356078595</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n\t\t\t\t<thumb type=\"1\" md5=\"\" token=\"tok_14808134558356078595\" key=\"key_14808134558356078595\" enc_idx=\"1\">https://example.invalid/sns/seed-packets.jpg-thumb?idx=1&amp;token=tok_14808134558356078595</thumb>\n\t\t\t\t<url type=\"1\" md5=\"8e9f0a1b2c3d4e5f60718293a4b5c6d7\" token=\"tok_14808134558356078595\" key=\"key_14808134558356078595\" enc_idx=\"1\">https://example.invalid/sns/seed-packets.jpg?idx=1&amp;token=tok_14808134558356078595</url>\n\t\t\t\t<size width=\"720\" height=\"480\" totalSize=\"345600\"></size>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t</media>\n\t\t\t<media>\n\t\t\t\t<id>14808134558356078596</id>\n\t\t\t\t<type>2</type>\n\t\t\t\t<sub_type>0</sub_type>\n\t\t\t\t<thumb type=\"1\" md5=\"\" token=\"tok_14808134558356078596\" key=\"key_14808134558356078596\" enc_idx=\"1\">https://example.invalid/sns/seed-tray.jpg-thumb?idx=1&amp;token=tok_14808134558356078596</thumb>\n\t\t\t\t<url type=\"1\" md5=\"1a2b3c4d5e6f708192a3b4c5d6e7f809\" token=\"tok_14808134558356078596\" key=\"key_14808134558356078596\" enc_idx=\"1\">https://example.invalid/sns/seed-tray.jpg?idx=1&amp;token=tok_14808134558356078596</url>\n\t\t\t\t<size width=\"1080\" height=\"1440\" totalSize=\"1555200\"></size>\n\t\t\t\t<LivePhoto><liveMedia><id>148081345583560785961</id><type>2</type><title></title><description></description><private>0</private><userData></userData><subType>0</subType><videoSize width=\"1080\" height=\"1440\" /><url type=\"1\" md5=\"908f7e6d5c4b3a291807f6e5d4c3b2a1\">https://example.invalid/sns/seed-tray-live.mp4?idx=1&amp;clip=1</url><thumb type=\"1\">https://example.invalid/sns/seed-tray-live.mp4-thumb?idx=1&amp;clip=1</thumb><size width=\"1080\" height=\"1440\" totalSize=\"1048576\" /><videoDuration>2.5</videoDuration><liveStillImageTimeMs>1200</liveStillImageTimeMs><enc key=\"live_14808134558356078596\" /></liveMedia></LivePhoto>\n\t\t\t\t<title></title>\n\t\t\t\t<description></description>\n\t\t\t\t<private>0</private>\n\t\t\t\t<userData></userData>\n\t\t\t</media></mediaList>\n\t</ContentObject>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n",
      "tid": "-3638609515353473022",
-     "type": 2,
+     "type": 1,
      "username": "wxid_fixture_alice"
     },
     {
-     "comments": [],
-     "contentDesc": "The first frost arrived early this year. The raised beds are covered and the taps are drained.",
+     "comments": [
+      {
+       "content": "",
+       "emojis": [
+        {
+         "aesKey": "00112233445566778899aabbccddeeff",
+         "encryptUrl": "https://example.invalid/emoji/frost.enc?m=5a6b",
+         "height": 96,
+         "md5": "5a6b7c8d9e0f11223344556677889900",
+         "url": "https://example.invalid/emoji/frost.gif?m=5a6b",
+         "width": 120
+        }
+       ],
+       "id": "",
+       "nickname": "Alice Chen",
+       "refCommentId": "0",
+       "refNickname": ""
+      },
+      {
+       "content": "Thank you &amp; see you on Saturday.",
+       "emojis": [],
+       "id": "",
+       "nickname": "Fixture Owner ",
+       "refCommentId": "11",
+       "refNickname": "Alice Chen"
+      },
+      {
+       "content": "Same here, the pond froze overnight.  ",
+       "emojis": [],
+       "id": "",
+       "nickname": "Bob Li\n",
+       "refCommentId": "0",
+       "refNickname": ""
+      }
+     ],
+     "contentDesc": "The first frost arrived early this year. Beds covered &amp; taps drained. ",
      "createTime": 1765188000,
      "id": "14807470179453239297",
-     "likes": [],
+     "likes": [
+      "Alice Chen"
+     ],
      "media": [],
-     "nickname": "",
-     "rawXml": "\n\t<id>14807470179453239297</id>\n\t<username>wxid_fixtureowner</username>\n\t<createTime>1765188000</createTime>\n\t<contentDesc>The first frost arrived early this year. The raised beds are covered and the taps are drained.</contentDesc>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>0</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<ContentObject>\n\t\t<contentStyle>2</contentStyle>\n\t\t<title></title>\n\t\t<description>The first frost arrived early this year. The raised beds are covered and the taps are drained.</description>\n\t\t<mediaList></mediaList>\n\t</ContentObject>\n\t<appInfo><id></id><version></version></appInfo>\n\t<actionInfo><appMsg><messageAction>0</messageAction></appMsg></actionInfo>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n",
+     "nickname": "Fixture Owner ",
+     "rawXml": "\n\t<id>14807470179453239297</id>\n\t<username>wxid_fixtureowner</username>\n\t<createTime>1765188000</createTime>\n\t<contentDescShowType>0</contentDescShowType>\n\t<contentDescScene>3</contentDescScene>\n\t<private>0</private>\n\t<sightFolded>0</sightFolded>\n\t<showFlag>0</showFlag>\n\t<contentDesc>The first frost arrived early this year. Beds covered &amp; taps drained. </contentDesc>\n\t<ContentObject>\n\t\t<contentSubStyle>0</contentSubStyle>\n\t\t<title></title>\n\t\t<description></description>\n\t\t<type>2</type>\n\t\t<contentUrl></contentUrl>\n\t\t<mediaList></mediaList>\n\t</ContentObject>\n\t<location poiClassifyId=\"\" poiName=\"\" poiAddress=\"\" poiClassifyType=\"0\" city=\"\"></location>\n\t<appInfo><id></id><version></version><appName></appName><isForceUpdate>0</isForceUpdate><clickable>0</clickable></appInfo>\n\t<actionInfo><scene>0</scene><type>0</type><installedWording></installedWording><uninstalledWording></uninstalledWording></actionInfo>\n\t<publicUserName></publicUserName>\n\t<sourceUserName></sourceUserName>\n\t<sourceNickName></sourceNickName>\n\t<statisticsData></statisticsData>\n\t<statExtStr></statExtStr>\n\t<canvasInfoXml></canvasInfoXml>\n\t<streamvideo><streamvideototaltime>0</streamvideototaltime></streamvideo>\n",
      "tid": "-3639273894256312319",
-     "type": 0,
+     "type": 2,
      "username": "wxid_fixtureowner"
     }
    ]
@@ -8810,7 +8940,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "gh_fixture_news"
+   "sessionId": "20000000001@chatroom"
   },
   "result": {
    "cursor": 32,
@@ -8824,7 +8954,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "20000000001@chatroom"
+   "sessionId": "gh_fixture_news"
   },
   "result": {
    "cursor": 33,
@@ -8865,66 +8995,6 @@
  {
   "payload": {
    "cursor": 32
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "2",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000039000117",
-     "server_seq": "0",
-     "sort_seq": "1765012600002",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012000",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "21474836529",
-     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000017000051",
-     "server_seq": "0",
-     "sort_seq": "1765012000001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 33
   },
   "result": {
    "hasMore": false,
@@ -9119,6 +9189,66 @@
      "source": "",
      "status": "2",
      "table_name": "Msg_cd07cee28ba34e7cc6a151aa612ed07a",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "fetchMessageBatch"
+ },
+ {
+  "payload": {
+   "cursor": 33
+  },
+  "result": {
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000039000117",
+     "server_seq": "0",
+     "sort_seq": "1765012600002",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012000",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "21474836529",
+     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000017000051",
+     "server_seq": "0",
+     "sort_seq": "1765012000001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
      "upload_status": "0"
     }
    ],
@@ -9660,7 +9790,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "20000000001@chatroom"
+   "sessionId": "gh_fixture_news"
   },
   "result": {
    "cursor": 35,
@@ -9674,7 +9804,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "gh_fixture_news"
+   "sessionId": "20000000001@chatroom"
   },
   "result": {
    "cursor": 36,
@@ -9684,7 +9814,81 @@
  },
  {
   "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "cursor": 37,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
    "cursor": 35
+  },
+  "result": {
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000039000117",
+     "server_seq": "0",
+     "sort_seq": "1765012600002",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012000",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "21474836529",
+     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000017000051",
+     "server_seq": "0",
+     "sort_seq": "1765012000001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "fetchMessageBatch"
+ },
+ {
+  "payload": {
+   "cursor": 36
   },
   "result": {
    "hasMore": false,
@@ -9885,98 +10089,6 @@
    "success": true
   },
   "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 36
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "2",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000039000117",
-     "server_seq": "0",
-     "sort_seq": "1765012600002",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012000",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "21474836529",
-     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000017000051",
-     "server_seq": "0",
-     "sort_seq": "1765012000001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_alice"
-  },
-  "result": {
-   "cursor": 37,
-   "success": true
-  },
-  "type": "openMessageCursor"
- },
- {
-  "payload": {
-   "cursor": 35
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
- },
- {
-  "payload": {
-   "cursor": 36
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -10435,6 +10547,24 @@
    "success": true
   },
   "type": "openMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 35
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 36
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -11024,34 +11154,6 @@
  },
  {
   "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_alice"
-  },
-  "result": {
-   "cursor": 41,
-   "success": true
-  },
-  "type": "openMessageCursor"
- },
- {
-  "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_bob"
-  },
-  "result": {
-   "cursor": 42,
-   "success": true
-  },
-  "type": "openMessageCursor"
- },
- {
-  "payload": {
    "cursor": 39
   },
   "result": {
@@ -11070,7 +11172,311 @@
  },
  {
   "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "cursor": 41,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_alice"
+  },
+  "result": {
+   "cursor": 42,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
    "cursor": 41
+  },
+  "result": {
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004620",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "11",
+     "local_type": "8594229559345",
+     "message_content": "28b52ffd60b7011d0b00a6154120504bab0308dbd4efcaa843663f89a554e554d1898c8a2b0ba4245899f9c033433900360038008fc98d89b72b0a57d1bafe04f526994c867128e48020e29d86d58a2088c5205c65da41b8c93814d32e1d8a0039240108821feb78479b5b10a44d3385cabe41fce27732dec2ec59a828500a381c04d4e123514a9e5dca3093bc0d2abb29e72e4f3bfe92677b8ebe911a1f82ea2f9438030da56c548b339e9925b0bdd138dfa30ac9a2f33d000dbc8dd4d6d6b516a024fb4edce6790c7ce0b02b8f2825665394bfe232eec545fb018a6987d281d215d676e171ca055b16165b28d4dd727c4f948c23a13b4c2ea30457d100eb6ff436c1f06bd0626d1d66c91b74bb3842012620204283309d07919cab4a806f005d0ec902e0a9e804791c68306c0b1847f1364097065d09bcde88ae3f9808ecf6821a203fe26ef7c42966b63890e4c90a4d4c25bc80087f256dc9401e6c7765c0b6ff1bdcaf5621a306d3c0d0cf",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000035000105",
+     "server_seq": "0",
+     "sort_seq": "1765004620011",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004560",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "10",
+     "local_type": "8589934592049",
+     "message_content": "28b52ffd607b018d0a0006d33a1f6067f4c52fc92d29b4067f93b01a0c4b387d224d2c950b5bbaf602a2070a0e330030003100117558df8b086e873a5dc338185988e1fb3968332188a1b9942c35f349c9d638b8996f0f3e202b5110038c3ebf9fe43ce8b00111936b44073d6232b150bbd62270cb88aa4dbedbc706facb995a41d3479760745a197f0a23826737b50d56975af74c014fa137cda8fd868bf87827fa99c82cfd9542ee96e6d082fb31f83debf25dc0f1f55b9202211910203831bb753bb50a5367dccca7f678f19d5ae30068eeb0077ad28e7c0c6aa506a6a454c1ced755db5cadb2d65ab8b9da55081050b89fd36f37210b2a203002622056db420e802241e60b8c88246501fab8e02b30b1818bfa703d6099980d01a0c84c04980b84e338b6fe0480f06ccf01c5856d8190017dcdd90fdc34f86880048d0510b013c044d47745e602176393435be69e77c12b8ec344db85f9f0a2",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000034000102",
+     "server_seq": "0",
+     "sort_seq": "1765004560010",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004500",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "9",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd609901350a000652381f5067ec88472960bbab2aa04f06b6aa344ec489dacc88288c8082a36a80124230002c002e001c173258fb9e5f19c6b1100531f4428ae68a2086c67332750ee764ca389673a88e754094a48018a264ef85f4c1e8a00233e1934adc457e6dd7b5f7232f741d09992a1e5be8b7745c0b966f4b6afd914edc6da7ebbc3652fb91af2e06fc181439d937218b3625029fffce7afd30f071def725821e28101c97ede7236e96b590c55e7f7a5be426a982c0dacb394cea488a914ce36801653749194741519465598d1fb10946263510b0a2e467fdb466cf2096949b89a417920880d402292050a25196cd034247c3b210592af20c2048839c0ac821d18dc1710f5b26722fda00bc7e991b9f019807501a00975b7d41000ddc039b8093000294f4b72f90cf02a9803ba9a8ba5c02daa0dd815ffc104c15c62227195be226707633bbc634c028",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000033000099",
+     "server_seq": "0",
+     "sort_seq": "1765004500009",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004440",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "8",
+     "local_type": "154618822705",
+     "message_content": "28b52ffd60bd00fd0700c2cf2f1e6067eb8466d4165bc2cb6f08858c603d5d39b6c0a12626f260aa823da0e0697d4b455259d16c13fc18187b91501d1b89dbbac7cfb4e52d0e2475394f101aa3c0d4c8ca75e62705aef35a4f35180ab19114004aba6fbb6ea99a6de33a61e66d236712bc43a824f698d40181c49e0053937fac5c377e0c45fb516ecf72dd58fe243005bae5203dabd4b7ca31db82039f9bb70689196ca8c78124544087c70d43fd41e8a0da7dcffae6be7a20697d5324215021094007b7f43f6e0e6b11a1011800217abe6d1314ac6121b4128b397d6a05a19a2381304bdc5101f41c087e04b4832018646501145c8499af1980e5ce2a034e59fac5a6286bd50ef30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000032000096",
+     "server_seq": "0",
+     "sort_seq": "1765004440008",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004380",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "7",
+     "local_type": "141733920817",
+     "message_content": "28b52ffd60aa00b50700624f2e1d6035760c8324e697e2881d8923a5a54807504a256afc34bca2012f94138ac9a76be82ecd52e8e8fc6c86c26a13a1fa318c2d9dd7444361e832e8c7f21ce675672fd8542ae6d99bb1eb26093211ca01be71aeeedc607bba9ae307b6a39d3f9ead1a20fd9f512e3aba02816a4fbceeb17a4189e5213b470b3262b0c57e46a0c3004701257be9c686901d017de308aaddb7dfa23054429212fb392c895252567367c4e473e72d0cc5e45b430d12722449814d93b11fe4de1c6c17000b3dceb509fcd0b057adf430a14cd9f0b3e094312c714705d07320f891cd1c746550d502090c55cdb02c77541960ca0e30cd83b210dd30cd",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000031000093",
+     "server_seq": "0",
+     "sort_seq": "1765004380007",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004320",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "6",
+     "local_type": "81604378673",
+     "message_content": "28b52ffd60cf010d0b00e6933e225087e801c07f16549646a6ffc3cf0806a8cc281c2882cc41d666a5c32dad99942f84350034003400555270562bfb5157d01a56af9c244a5bcb72685708ef772de7f934b98d3e4e93e34469d147561a622d06663972fad3ae16c6088203ee717b9e3621c9482c12040a0600b7d8d51f9d4f53c6014ceb29a132363cd754aadb52dd3829b4df91fbefb813b268df8ff1d3eefbbe09b42b87fdb6fe9ce27cb6a5861158983d2c8586291c9aa5691dbd32962d29b61f8789d6d1c97e28359fdb6296b3f51dba1a2dfac85861fc980f4753aa461c723c8f40683fc538511a0dc65abadceab6ab8b644f732174c81a2c8d1fec630e30ee481d92f30928202042a49cd90e840bacbf7421162e0bee64e8bb018c36ead6b0a736f13948cc44f06a246563c702ec888a92000f1e42bf300be1281f8073006e20c363330752c33163a07b80af503197d178f16a1dc104eeb96601268719001a50933bc6d62c1ec219",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000030000090",
+     "server_seq": "0",
+     "sort_seq": "1765004320006",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004260",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "5",
+     "local_type": "17179869233",
+     "message_content": "28b52ffd606800dd0600228e2b1d6067eb865fe135ad09976d26a4485801882a7aeeb834e464c410c7f7ac49916ef92c77813775e838bff1e4b0bc49a4766a892da77b31592eceb2020d0cc44df6847dbd9cd9e54d318b1bdda0534def0a48f8cf528b733920353cf86543ae4698325f64af88a612da3f17778497781d48b2d77253d1a1542436d366afc9d3381f41eaf6fe5c1427a1023a6233882515a16339844a15e920545c9ca448c7271950c10040c7f25cc666b4b9c6c001100021eade1580c31a64aba2f895a9561b522d80bf1a987d9a0bac08671521aa60e26a9d290b9c189419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000029000087",
+     "server_seq": "0",
+     "sort_seq": "1765004260005",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004200",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "12884901937",
+     "message_content": "28b52ffd606a02ad0b0016d43f213087ca03406cd665a95b593a8af20ee9c9923b2832be918aefd846380d0cc0cf303700330035008f351abbb1a8bfdb01cee5c76fc781b8644916d727838757922c5eb4b617c4d3da6e07e2209e0d718c64519864416bc4d7a72567c568010c8a384ff6a2ec8946c5a59d5d396300d8fe4b4edecc5ae3dc1e3c6bca73092f48e37fb5cba55fb746ebf6c70cd77bcc020e7b86379f99a5a70f6a8704f57fb356e3ebc6a2aa9471c0f96c6a6db3066d81727daa1061e64736a4155355b2d6d8a9f4f7a3aabc04180ee2c91ac2da531f02bff9ab1811bc5851d7719ef5464ea239304e7a485d2a964484f0c33340ced37441c12416447470c373a0e62934e30230202042c2a4b50344b8c0206f704c6ed4ac798dac0d98b59065a0c4961cc4015068fb8a03883958ce01f9180a57151d907c232dd8d7d031809236a0a38045008a8f24653b8605fd08c918081e0291c638008d280619012ca8bb807e8cd6400a031a5e5f795201f6f1c402165680d6201bd419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000028000084",
+     "server_seq": "0",
+     "sort_seq": "1765004200004",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765003720",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "3",
+     "local_type": "34",
+     "message_content": "28b52ffd2064c502007245131770270f3158d26a5a89a5b2fd7f5fa456a2e26b96fe9b17a8df87414377c5955812b3702d31571cf6b02b28f9098fb2e9125202ba0301297b0ab3213f5dc09e56af31c8daef4c70d16050bf9b02003609c45caa0c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000011000033",
+     "server_seq": "0",
+     "sort_seq": "1765003720003",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "1",
+     "create_time": "1765003660",
+     "download_status": "0",
+     "is_send": "1",
+     "local_id": "2",
+     "local_type": "1",
+     "message_content": "Yes, in the small conference room.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixtureowner",
+     "server_id": "7000000000010000030",
+     "server_seq": "0",
+     "sort_seq": "1765003660002",
+     "source": "",
+     "status": "2",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765003600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "message_content": "Is the meeting still at three?",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000009000027",
+     "server_seq": "0",
+     "sort_seq": "1765003600001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "fetchMessageBatch"
+ },
+ {
+  "payload": {
+   "cursor": 42
   },
   "result": {
    "hasMore": false,
@@ -11505,282 +11911,6 @@
      "source": "",
      "status": "3",
      "table_name": "Msg_6762a7f92300e1619009be7220e65213",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 42
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004620",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "11",
-     "local_type": "8594229559345",
-     "message_content": "28b52ffd60b7011d0b00a6154120504bab0308dbd4efcaa843663f89a554e554d1898c8a2b0ba4245899f9c033433900360038008fc98d89b72b0a57d1bafe04f526994c867128e48020e29d86d58a2088c5205c65da41b8c93814d32e1d8a0039240108821feb78479b5b10a44d3385cabe41fce27732dec2ec59a828500a381c04d4e123514a9e5dca3093bc0d2abb29e72e4f3bfe92677b8ebe911a1f82ea2f9438030da56c548b339e9925b0bdd138dfa30ac9a2f33d000dbc8dd4d6d6b516a024fb4edce6790c7ce0b02b8f2825665394bfe232eec545fb018a6987d281d215d676e171ca055b16165b28d4dd727c4f948c23a13b4c2ea30457d100eb6ff436c1f06bd0626d1d66c91b74bb3842012620204283309d07919cab4a806f005d0ec902e0a9e804791c68306c0b1847f1364097065d09bcde88ae3f9808ecf6821a203fe26ef7c42966b63890e4c90a4d4c25bc80087f256dc9401e6c7765c0b6ff1bdcaf5621a306d3c0d0cf",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "2",
-     "sender_username": "wxid_fixture_alice",
-     "server_id": "7000000000035000105",
-     "server_seq": "0",
-     "sort_seq": "1765004620011",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004560",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "10",
-     "local_type": "8589934592049",
-     "message_content": "28b52ffd607b018d0a0006d33a1f6067f4c52fc92d29b4067f93b01a0c4b387d224d2c950b5bbaf602a2070a0e330030003100117558df8b086e873a5dc338185988e1fb3968332188a1b9942c35f349c9d638b8996f0f3e202b5110038c3ebf9fe43ce8b00111936b44073d6232b150bbd62270cb88aa4dbedbc706facb995a41d3479760745a197f0a23826737b50d56975af74c014fa137cda8fd868bf87827fa99c82cfd9542ee96e6d082fb31f83debf25dc0f1f55b9202211910203831bb753bb50a5367dccca7f678f19d5ae30068eeb0077ad28e7c0c6aa506a6a454c1ced755db5cadb2d65ab8b9da55081050b89fd36f37210b2a203002622056db420e802241e60b8c88246501fab8e02b30b1818bfa703d6099980d01a0c84c04980b84e338b6fe0480f06ccf01c5856d8190017dcdd90fdc34f86880048d0510b013c044d47745e602176393435be69e77c12b8ec344db85f9f0a2",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000034000102",
-     "server_seq": "0",
-     "sort_seq": "1765004560010",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004500",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "9",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd609901350a000652381f5067ec88472960bbab2aa04f06b6aa344ec489dacc88288c8082a36a80124230002c002e001c173258fb9e5f19c6b1100531f4428ae68a2086c67332750ee764ca389673a88e754094a48018a264ef85f4c1e8a00233e1934adc457e6dd7b5f7232f741d09992a1e5be8b7745c0b966f4b6afd914edc6da7ebbc3652fb91af2e06fc181439d937218b3625029fffce7afd30f071def725821e28101c97ede7236e96b590c55e7f7a5be426a982c0dacb394cea488a914ce36801653749194741519465598d1fb10946263510b0a2e467fdb466cf2096949b89a417920880d402292050a25196cd034247c3b210592af20c2048839c0ac821d18dc1710f5b26722fda00bc7e991b9f019807501a00975b7d41000ddc039b8093000294f4b72f90cf02a9803ba9a8ba5c02daa0dd815ffc104c15c62227195be226707633bbc634c028",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000033000099",
-     "server_seq": "0",
-     "sort_seq": "1765004500009",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004440",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "8",
-     "local_type": "154618822705",
-     "message_content": "28b52ffd60bd00fd0700c2cf2f1e6067eb8466d4165bc2cb6f08858c603d5d39b6c0a12626f260aa823da0e0697d4b455259d16c13fc18187b91501d1b89dbbac7cfb4e52d0e2475394f101aa3c0d4c8ca75e62705aef35a4f35180ab19114004aba6fbb6ea99a6de33a61e66d236712bc43a824f698d40181c49e0053937fac5c377e0c45fb516ecf72dd58fe243005bae5203dabd4b7ca31db82039f9bb70689196ca8c78124544087c70d43fd41e8a0da7dcffae6be7a20697d5324215021094007b7f43f6e0e6b11a1011800217abe6d1314ac6121b4128b397d6a05a19a2381304bdc5101f41c087e04b4832018646501145c8499af1980e5ce2a034e59fac5a6286bd50ef30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "2",
-     "sender_username": "wxid_fixture_alice",
-     "server_id": "7000000000032000096",
-     "server_seq": "0",
-     "sort_seq": "1765004440008",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004380",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "7",
-     "local_type": "141733920817",
-     "message_content": "28b52ffd60aa00b50700624f2e1d6035760c8324e697e2881d8923a5a54807504a256afc34bca2012f94138ac9a76be82ecd52e8e8fc6c86c26a13a1fa318c2d9dd7444361e832e8c7f21ce675672fd8542ae6d99bb1eb26093211ca01be71aeeedc607bba9ae307b6a39d3f9ead1a20fd9f512e3aba02816a4fbceeb17a4189e5213b470b3262b0c57e46a0c3004701257be9c686901d017de308aaddb7dfa23054429212fb392c895252567367c4e473e72d0cc5e45b430d12722449814d93b11fe4de1c6c17000b3dceb509fcd0b057adf430a14cd9f0b3e094312c714705d07320f891cd1c746550d502090c55cdb02c77541960ca0e30cd83b210dd30cd",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000031000093",
-     "server_seq": "0",
-     "sort_seq": "1765004380007",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004320",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "6",
-     "local_type": "81604378673",
-     "message_content": "28b52ffd60cf010d0b00e6933e225087e801c07f16549646a6ffc3cf0806a8cc281c2882cc41d666a5c32dad99942f84350034003400555270562bfb5157d01a56af9c244a5bcb72685708ef772de7f934b98d3e4e93e34469d147561a622d06663972fad3ae16c6088203ee717b9e3621c9482c12040a0600b7d8d51f9d4f53c6014ceb29a132363cd754aadb52dd3829b4df91fbefb813b268df8ff1d3eefbbe09b42b87fdb6fe9ce27cb6a5861158983d2c8586291c9aa5691dbd32962d29b61f8789d6d1c97e28359fdb6296b3f51dba1a2dfac85861fc980f4753aa461c723c8f40683fc538511a0dc65abadceab6ab8b644f732174c81a2c8d1fec630e30ee481d92f30928202042a49cd90e840bacbf7421162e0bee64e8bb018c36ead6b0a736f13948cc44f06a246563c702ec888a92000f1e42bf300be1281f8073006e20c363330752c33163a07b80af503197d178f16a1dc104eeb96601268719001a50933bc6d62c1ec219",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000030000090",
-     "server_seq": "0",
-     "sort_seq": "1765004320006",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004260",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "5",
-     "local_type": "17179869233",
-     "message_content": "28b52ffd606800dd0600228e2b1d6067eb865fe135ad09976d26a4485801882a7aeeb834e464c410c7f7ac49916ef92c77813775e838bff1e4b0bc49a4766a892da77b31592eceb2020d0cc44df6847dbd9cd9e54d318b1bdda0534def0a48f8cf528b733920353cf86543ae4698325f64af88a612da3f17778497781d48b2d77253d1a1542436d366afc9d3381f41eaf6fe5c1427a1023a6233882515a16339844a15e920545c9ca448c7271950c10040c7f25cc666b4b9c6c001100021eade1580c31a64aba2f895a9561b522d80bf1a987d9a0bac08671521aa60e26a9d290b9c189419",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "2",
-     "sender_username": "wxid_fixture_alice",
-     "server_id": "7000000000029000087",
-     "server_seq": "0",
-     "sort_seq": "1765004260005",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004200",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "4",
-     "local_type": "12884901937",
-     "message_content": "28b52ffd606a02ad0b0016d43f213087ca03406cd665a95b593a8af20ee9c9923b2832be918aefd846380d0cc0cf303700330035008f351abbb1a8bfdb01cee5c76fc781b8644916d727838757922c5eb4b617c4d3da6e07e2209e0d718c64519864416bc4d7a72567c568010c8a384ff6a2ec8946c5a59d5d396300d8fe4b4edecc5ae3dc1e3c6bca73092f48e37fb5cba55fb746ebf6c70cd77bcc020e7b86379f99a5a70f6a8704f57fb356e3ebc6a2aa9471c0f96c6a6db3066d81727daa1061e64736a4155355b2d6d8a9f4f7a3aabc04180ee2c91ac2da531f02bff9ab1811bc5851d7719ef5464ea239304e7a485d2a964484f0c33340ced37441c12416447470c373a0e62934e30230202042c2a4b50344b8c0206f704c6ed4ac798dac0d98b59065a0c4961cc4015068fb8a03883958ce01f9180a57151d907c232dd8d7d031809236a0a38045008a8f24653b8605fd08c918081e0291c638008d280619012ca8bb807e8cd6400a031a5e5f795201f6f1c402165680d6201bd419",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000028000084",
-     "server_seq": "0",
-     "sort_seq": "1765004200004",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765003720",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "3",
-     "local_type": "34",
-     "message_content": "28b52ffd2064c502007245131770270f3158d26a5a89a5b2fd7f5fa456a2e26b96fe9b17a8df87414377c5955812b3702d31571cf6b02b28f9098fb2e9125202ba0301297b0ab3213f5dc09e56af31c8daef4c70d16050bf9b02003609c45caa0c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000011000033",
-     "server_seq": "0",
-     "sort_seq": "1765003720003",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "0",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "1",
-     "create_time": "1765003660",
-     "download_status": "0",
-     "is_send": "1",
-     "local_id": "2",
-     "local_type": "1",
-     "message_content": "Yes, in the small conference room.",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "1",
-     "sender_username": "wxid_fixtureowner",
-     "server_id": "7000000000010000030",
-     "server_seq": "0",
-     "sort_seq": "1765003660002",
-     "source": "",
-     "status": "2",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "0",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765003600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "1",
-     "message_content": "Is the meeting still at three?",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000009000027",
-     "server_seq": "0",
-     "sort_seq": "1765003600001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
      "upload_status": "0"
     }
    ],
@@ -13198,15 +13328,6 @@
  },
  {
   "payload": {
-   "cursor": 47
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
- },
- {
-  "payload": {
    "ascending": false,
    "batchSize": 2000,
    "beginTimestamp": 0,
@@ -13221,17 +13342,12 @@
  },
  {
   "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_bob"
+   "cursor": 47
   },
   "result": {
-   "cursor": 50,
    "success": true
   },
-  "type": "openMessageCursor"
+  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -13688,6 +13804,29 @@
  },
  {
   "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "cursor": 50,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 49
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
+ },
+ {
+  "payload": {
    "cursor": 50
   },
   "result": {
@@ -13961,15 +14100,6 @@
    "success": true
   },
   "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 49
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -14274,24 +14404,6 @@
  },
  {
   "payload": {
-   "cursor": 51
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
- },
- {
-  "payload": {
-   "cursor": 52
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
- },
- {
-  "payload": {
    "ascending": false,
    "batchSize": 2000,
    "beginTimestamp": 0,
@@ -14317,6 +14429,24 @@
    "success": true
   },
   "type": "openMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 51
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 52
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -15062,7 +15192,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "20000000001@chatroom"
+   "sessionId": "gh_fixture_news"
   },
   "result": {
    "cursor": 55,
@@ -15076,7 +15206,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "gh_fixture_news"
+   "sessionId": "20000000001@chatroom"
   },
   "result": {
    "cursor": 56,
@@ -15087,6 +15217,66 @@
  {
   "payload": {
    "cursor": 55
+  },
+  "result": {
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000039000117",
+     "server_seq": "0",
+     "sort_seq": "1765012600002",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012000",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "21474836529",
+     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000017000051",
+     "server_seq": "0",
+     "sort_seq": "1765012000001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "fetchMessageBatch"
+ },
+ {
+  "payload": {
+   "cursor": 56
   },
   "result": {
    "hasMore": false,
@@ -15290,66 +15480,6 @@
  },
  {
   "payload": {
-   "cursor": 56
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "2",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000039000117",
-     "server_seq": "0",
-     "sort_seq": "1765012600002",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012000",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "21474836529",
-     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000017000051",
-     "server_seq": "0",
-     "sort_seq": "1765012000001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
    "ascending": false,
    "batchSize": 2000,
    "beginTimestamp": 0,
@@ -15358,20 +15488,6 @@
   },
   "result": {
    "cursor": 57,
-   "success": true
-  },
-  "type": "openMessageCursor"
- },
- {
-  "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_bob"
-  },
-  "result": {
-   "cursor": 58,
    "success": true
   },
   "type": "openMessageCursor"
@@ -15837,6 +15953,29 @@
    "success": true
   },
   "type": "fetchMessageBatch"
+ },
+ {
+  "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "cursor": 58,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 57
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -16113,15 +16252,6 @@
    "success": true
   },
   "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 57
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
  },
  {
   "payload": {
@@ -16462,20 +16592,6 @@
  },
  {
   "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_bob"
-  },
-  "result": {
-   "cursor": 62,
-   "success": true
-  },
-  "type": "openMessageCursor"
- },
- {
-  "payload": {
    "cursor": 59
   },
   "result": {
@@ -16938,6 +17054,29 @@
  },
  {
   "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "cursor": 62,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 61
+  },
+  "result": {
+   "success": true
+  },
+  "type": "closeMessageCursor"
+ },
+ {
+  "payload": {
    "cursor": 62
   },
   "result": {
@@ -17214,15 +17353,6 @@
  },
  {
   "payload": {
-   "cursor": 61
-  },
-  "result": {
-   "success": true
-  },
-  "type": "closeMessageCursor"
- },
- {
-  "payload": {
    "cursor": 62
   },
   "result": {
@@ -17236,7 +17366,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "gh_fixture_news"
+   "sessionId": "20000000001@chatroom"
   },
   "result": {
    "cursor": 63,
@@ -17250,7 +17380,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "20000000001@chatroom"
+   "sessionId": "gh_fixture_news"
   },
   "result": {
    "cursor": 64,
@@ -17261,66 +17391,6 @@
  {
   "payload": {
    "cursor": 63
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "2",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000039000117",
-     "server_seq": "0",
-     "sort_seq": "1765012600002",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012000",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "21474836529",
-     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000017000051",
-     "server_seq": "0",
-     "sort_seq": "1765012000001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 64
   },
   "result": {
    "hasMore": false,
@@ -17524,17 +17594,63 @@
  },
  {
   "payload": {
-   "ascending": false,
-   "batchSize": 2000,
-   "beginTimestamp": 0,
-   "endTimestamp": 0,
-   "sessionId": "wxid_fixture_bob"
+   "cursor": 64
   },
   "result": {
-   "cursor": 65,
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000039000117",
+     "server_seq": "0",
+     "sort_seq": "1765012600002",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012000",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "21474836529",
+     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000017000051",
+     "server_seq": "0",
+     "sort_seq": "1765012000001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    }
+   ],
    "success": true
   },
-  "type": "openMessageCursor"
+  "type": "fetchMessageBatch"
  },
  {
   "payload": {
@@ -17545,7 +17661,7 @@
    "sessionId": "wxid_fixture_alice"
   },
   "result": {
-   "cursor": 66,
+   "cursor": 65,
    "success": true
   },
   "type": "openMessageCursor"
@@ -17571,282 +17687,6 @@
  {
   "payload": {
    "cursor": 65
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004620",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "11",
-     "local_type": "8594229559345",
-     "message_content": "28b52ffd60b7011d0b00a6154120504bab0308dbd4efcaa843663f89a554e554d1898c8a2b0ba4245899f9c033433900360038008fc98d89b72b0a57d1bafe04f526994c867128e48020e29d86d58a2088c5205c65da41b8c93814d32e1d8a0039240108821feb78479b5b10a44d3385cabe41fce27732dec2ec59a828500a381c04d4e123514a9e5dca3093bc0d2abb29e72e4f3bfe92677b8ebe911a1f82ea2f9438030da56c548b339e9925b0bdd138dfa30ac9a2f33d000dbc8dd4d6d6b516a024fb4edce6790c7ce0b02b8f2825665394bfe232eec545fb018a6987d281d215d676e171ca055b16165b28d4dd727c4f948c23a13b4c2ea30457d100eb6ff436c1f06bd0626d1d66c91b74bb3842012620204283309d07919cab4a806f005d0ec902e0a9e804791c68306c0b1847f1364097065d09bcde88ae3f9808ecf6821a203fe26ef7c42966b63890e4c90a4d4c25bc80087f256dc9401e6c7765c0b6ff1bdcaf5621a306d3c0d0cf",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "2",
-     "sender_username": "wxid_fixture_alice",
-     "server_id": "7000000000035000105",
-     "server_seq": "0",
-     "sort_seq": "1765004620011",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004560",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "10",
-     "local_type": "8589934592049",
-     "message_content": "28b52ffd607b018d0a0006d33a1f6067f4c52fc92d29b4067f93b01a0c4b387d224d2c950b5bbaf602a2070a0e330030003100117558df8b086e873a5dc338185988e1fb3968332188a1b9942c35f349c9d638b8996f0f3e202b5110038c3ebf9fe43ce8b00111936b44073d6232b150bbd62270cb88aa4dbedbc706facb995a41d3479760745a197f0a23826737b50d56975af74c014fa137cda8fd868bf87827fa99c82cfd9542ee96e6d082fb31f83debf25dc0f1f55b9202211910203831bb753bb50a5367dccca7f678f19d5ae30068eeb0077ad28e7c0c6aa506a6a454c1ced755db5cadb2d65ab8b9da55081050b89fd36f37210b2a203002622056db420e802241e60b8c88246501fab8e02b30b1818bfa703d6099980d01a0c84c04980b84e338b6fe0480f06ccf01c5856d8190017dcdd90fdc34f86880048d0510b013c044d47745e602176393435be69e77c12b8ec344db85f9f0a2",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000034000102",
-     "server_seq": "0",
-     "sort_seq": "1765004560010",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004500",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "9",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd609901350a000652381f5067ec88472960bbab2aa04f06b6aa344ec489dacc88288c8082a36a80124230002c002e001c173258fb9e5f19c6b1100531f4428ae68a2086c67332750ee764ca389673a88e754094a48018a264ef85f4c1e8a00233e1934adc457e6dd7b5f7232f741d09992a1e5be8b7745c0b966f4b6afd914edc6da7ebbc3652fb91af2e06fc181439d937218b3625029fffce7afd30f071def725821e28101c97ede7236e96b590c55e7f7a5be426a982c0dacb394cea488a914ce36801653749194741519465598d1fb10946263510b0a2e467fdb466cf2096949b89a417920880d402292050a25196cd034247c3b210592af20c2048839c0ac821d18dc1710f5b26722fda00bc7e991b9f019807501a00975b7d41000ddc039b8093000294f4b72f90cf02a9803ba9a8ba5c02daa0dd815ffc104c15c62227195be226707633bbc634c028",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000033000099",
-     "server_seq": "0",
-     "sort_seq": "1765004500009",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004440",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "8",
-     "local_type": "154618822705",
-     "message_content": "28b52ffd60bd00fd0700c2cf2f1e6067eb8466d4165bc2cb6f08858c603d5d39b6c0a12626f260aa823da0e0697d4b455259d16c13fc18187b91501d1b89dbbac7cfb4e52d0e2475394f101aa3c0d4c8ca75e62705aef35a4f35180ab19114004aba6fbb6ea99a6de33a61e66d236712bc43a824f698d40181c49e0053937fac5c377e0c45fb516ecf72dd58fe243005bae5203dabd4b7ca31db82039f9bb70689196ca8c78124544087c70d43fd41e8a0da7dcffae6be7a20697d5324215021094007b7f43f6e0e6b11a1011800217abe6d1314ac6121b4128b397d6a05a19a2381304bdc5101f41c087e04b4832018646501145c8499af1980e5ce2a034e59fac5a6286bd50ef30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "2",
-     "sender_username": "wxid_fixture_alice",
-     "server_id": "7000000000032000096",
-     "server_seq": "0",
-     "sort_seq": "1765004440008",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004380",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "7",
-     "local_type": "141733920817",
-     "message_content": "28b52ffd60aa00b50700624f2e1d6035760c8324e697e2881d8923a5a54807504a256afc34bca2012f94138ac9a76be82ecd52e8e8fc6c86c26a13a1fa318c2d9dd7444361e832e8c7f21ce675672fd8542ae6d99bb1eb26093211ca01be71aeeedc607bba9ae307b6a39d3f9ead1a20fd9f512e3aba02816a4fbceeb17a4189e5213b470b3262b0c57e46a0c3004701257be9c686901d017de308aaddb7dfa23054429212fb392c895252567367c4e473e72d0cc5e45b430d12722449814d93b11fe4de1c6c17000b3dceb509fcd0b057adf430a14cd9f0b3e094312c714705d07320f891cd1c746550d502090c55cdb02c77541960ca0e30cd83b210dd30cd",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000031000093",
-     "server_seq": "0",
-     "sort_seq": "1765004380007",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004320",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "6",
-     "local_type": "81604378673",
-     "message_content": "28b52ffd60cf010d0b00e6933e225087e801c07f16549646a6ffc3cf0806a8cc281c2882cc41d666a5c32dad99942f84350034003400555270562bfb5157d01a56af9c244a5bcb72685708ef772de7f934b98d3e4e93e34469d147561a622d06663972fad3ae16c6088203ee717b9e3621c9482c12040a0600b7d8d51f9d4f53c6014ceb29a132363cd754aadb52dd3829b4df91fbefb813b268df8ff1d3eefbbe09b42b87fdb6fe9ce27cb6a5861158983d2c8586291c9aa5691dbd32962d29b61f8789d6d1c97e28359fdb6296b3f51dba1a2dfac85861fc980f4753aa461c723c8f40683fc538511a0dc65abadceab6ab8b644f732174c81a2c8d1fec630e30ee481d92f30928202042a49cd90e840bacbf7421162e0bee64e8bb018c36ead6b0a736f13948cc44f06a246563c702ec888a92000f1e42bf300be1281f8073006e20c363330752c33163a07b80af503197d178f16a1dc104eeb96601268719001a50933bc6d62c1ec219",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000030000090",
-     "server_seq": "0",
-     "sort_seq": "1765004320006",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004260",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "5",
-     "local_type": "17179869233",
-     "message_content": "28b52ffd606800dd0600228e2b1d6067eb865fe135ad09976d26a4485801882a7aeeb834e464c410c7f7ac49916ef92c77813775e838bff1e4b0bc49a4766a892da77b31592eceb2020d0cc44df6847dbd9cd9e54d318b1bdda0534def0a48f8cf528b733920353cf86543ae4698325f64af88a612da3f17778497781d48b2d77253d1a1542436d366afc9d3381f41eaf6fe5c1427a1023a6233882515a16339844a15e920545c9ca448c7271950c10040c7f25cc666b4b9c6c001100021eade1580c31a64aba2f895a9561b522d80bf1a987d9a0bac08671521aa60e26a9d290b9c189419",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "2",
-     "sender_username": "wxid_fixture_alice",
-     "server_id": "7000000000029000087",
-     "server_seq": "0",
-     "sort_seq": "1765004260005",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765004200",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "4",
-     "local_type": "12884901937",
-     "message_content": "28b52ffd606a02ad0b0016d43f213087ca03406cd665a95b593a8af20ee9c9923b2832be918aefd846380d0cc0cf303700330035008f351abbb1a8bfdb01cee5c76fc781b8644916d727838757922c5eb4b617c4d3da6e07e2209e0d718c64519864416bc4d7a72567c568010c8a384ff6a2ec8946c5a59d5d396300d8fe4b4edecc5ae3dc1e3c6bca73092f48e37fb5cba55fb746ebf6c70cd77bcc020e7b86379f99a5a70f6a8704f57fb356e3ebc6a2aa9471c0f96c6a6db3066d81727daa1061e64736a4155355b2d6d8a9f4f7a3aabc04180ee2c91ac2da531f02bff9ab1811bc5851d7719ef5464ea239304e7a485d2a964484f0c33340ced37441c12416447470c373a0e62934e30230202042c2a4b50344b8c0206f704c6ed4ac798dac0d98b59065a0c4961cc4015068fb8a03883958ce01f9180a57151d907c232dd8d7d031809236a0a38045008a8f24653b8605fd08c918081e0291c638008d280619012ca8bb807e8cd6400a031a5e5f795201f6f1c402165680d6201bd419",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000028000084",
-     "server_seq": "0",
-     "sort_seq": "1765004200004",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765003720",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "3",
-     "local_type": "34",
-     "message_content": "28b52ffd2064c502007245131770270f3158d26a5a89a5b2fd7f5fa456a2e26b96fe9b17a8df87414377c5955812b3702d31571cf6b02b28f9098fb2e9125202ba0301297b0ab3213f5dc09e56af31c8daef4c70d16050bf9b02003609c45caa0c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000011000033",
-     "server_seq": "0",
-     "sort_seq": "1765003720003",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "0",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "1",
-     "create_time": "1765003660",
-     "download_status": "0",
-     "is_send": "1",
-     "local_id": "2",
-     "local_type": "1",
-     "message_content": "Yes, in the small conference room.",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "1",
-     "sender_username": "wxid_fixtureowner",
-     "server_id": "7000000000010000030",
-     "server_seq": "0",
-     "sort_seq": "1765003660002",
-     "source": "",
-     "status": "2",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "0",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765003600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "1",
-     "message_content": "Is the meeting still at three?",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "3",
-     "sender_username": "wxid_fixture_bob",
-     "server_id": "7000000000009000027",
-     "server_seq": "0",
-     "sort_seq": "1765003600001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 66
   },
   "result": {
    "hasMore": false,
@@ -18290,12 +18130,302 @@
  },
  {
   "payload": {
+   "ascending": false,
+   "batchSize": 2000,
+   "beginTimestamp": 0,
+   "endTimestamp": 0,
+   "sessionId": "wxid_fixture_bob"
+  },
+  "result": {
+   "cursor": 66,
+   "success": true
+  },
+  "type": "openMessageCursor"
+ },
+ {
+  "payload": {
    "cursor": 65
   },
   "result": {
    "success": true
   },
   "type": "closeMessageCursor"
+ },
+ {
+  "payload": {
+   "cursor": 66
+  },
+  "result": {
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004620",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "11",
+     "local_type": "8594229559345",
+     "message_content": "28b52ffd60b7011d0b00a6154120504bab0308dbd4efcaa843663f89a554e554d1898c8a2b0ba4245899f9c033433900360038008fc98d89b72b0a57d1bafe04f526994c867128e48020e29d86d58a2088c5205c65da41b8c93814d32e1d8a0039240108821feb78479b5b10a44d3385cabe41fce27732dec2ec59a828500a381c04d4e123514a9e5dca3093bc0d2abb29e72e4f3bfe92677b8ebe911a1f82ea2f9438030da56c548b339e9925b0bdd138dfa30ac9a2f33d000dbc8dd4d6d6b516a024fb4edce6790c7ce0b02b8f2825665394bfe232eec545fb018a6987d281d215d676e171ca055b16165b28d4dd727c4f948c23a13b4c2ea30457d100eb6ff436c1f06bd0626d1d66c91b74bb3842012620204283309d07919cab4a806f005d0ec902e0a9e804791c68306c0b1847f1364097065d09bcde88ae3f9808ecf6821a203fe26ef7c42966b63890e4c90a4d4c25bc80087f256dc9401e6c7765c0b6ff1bdcaf5621a306d3c0d0cf",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000035000105",
+     "server_seq": "0",
+     "sort_seq": "1765004620011",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004560",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "10",
+     "local_type": "8589934592049",
+     "message_content": "28b52ffd607b018d0a0006d33a1f6067f4c52fc92d29b4067f93b01a0c4b387d224d2c950b5bbaf602a2070a0e330030003100117558df8b086e873a5dc338185988e1fb3968332188a1b9942c35f349c9d638b8996f0f3e202b5110038c3ebf9fe43ce8b00111936b44073d6232b150bbd62270cb88aa4dbedbc706facb995a41d3479760745a197f0a23826737b50d56975af74c014fa137cda8fd868bf87827fa99c82cfd9542ee96e6d082fb31f83debf25dc0f1f55b9202211910203831bb753bb50a5367dccca7f678f19d5ae30068eeb0077ad28e7c0c6aa506a6a454c1ced755db5cadb2d65ab8b9da55081050b89fd36f37210b2a203002622056db420e802241e60b8c88246501fab8e02b30b1818bfa703d6099980d01a0c84c04980b84e338b6fe0480f06ccf01c5856d8190017dcdd90fdc34f86880048d0510b013c044d47745e602176393435be69e77c12b8ec344db85f9f0a2",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000034000102",
+     "server_seq": "0",
+     "sort_seq": "1765004560010",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004500",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "9",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd609901350a000652381f5067ec88472960bbab2aa04f06b6aa344ec489dacc88288c8082a36a80124230002c002e001c173258fb9e5f19c6b1100531f4428ae68a2086c67332750ee764ca389673a88e754094a48018a264ef85f4c1e8a00233e1934adc457e6dd7b5f7232f741d09992a1e5be8b7745c0b966f4b6afd914edc6da7ebbc3652fb91af2e06fc181439d937218b3625029fffce7afd30f071def725821e28101c97ede7236e96b590c55e7f7a5be426a982c0dacb394cea488a914ce36801653749194741519465598d1fb10946263510b0a2e467fdb466cf2096949b89a417920880d402292050a25196cd034247c3b210592af20c2048839c0ac821d18dc1710f5b26722fda00bc7e991b9f019807501a00975b7d41000ddc039b8093000294f4b72f90cf02a9803ba9a8ba5c02daa0dd815ffc104c15c62227195be226707633bbc634c028",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000033000099",
+     "server_seq": "0",
+     "sort_seq": "1765004500009",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004440",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "8",
+     "local_type": "154618822705",
+     "message_content": "28b52ffd60bd00fd0700c2cf2f1e6067eb8466d4165bc2cb6f08858c603d5d39b6c0a12626f260aa823da0e0697d4b455259d16c13fc18187b91501d1b89dbbac7cfb4e52d0e2475394f101aa3c0d4c8ca75e62705aef35a4f35180ab19114004aba6fbb6ea99a6de33a61e66d236712bc43a824f698d40181c49e0053937fac5c377e0c45fb516ecf72dd58fe243005bae5203dabd4b7ca31db82039f9bb70689196ca8c78124544087c70d43fd41e8a0da7dcffae6be7a20697d5324215021094007b7f43f6e0e6b11a1011800217abe6d1314ac6121b4128b397d6a05a19a2381304bdc5101f41c087e04b4832018646501145c8499af1980e5ce2a034e59fac5a6286bd50ef30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000032000096",
+     "server_seq": "0",
+     "sort_seq": "1765004440008",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004380",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "7",
+     "local_type": "141733920817",
+     "message_content": "28b52ffd60aa00b50700624f2e1d6035760c8324e697e2881d8923a5a54807504a256afc34bca2012f94138ac9a76be82ecd52e8e8fc6c86c26a13a1fa318c2d9dd7444361e832e8c7f21ce675672fd8542ae6d99bb1eb26093211ca01be71aeeedc607bba9ae307b6a39d3f9ead1a20fd9f512e3aba02816a4fbceeb17a4189e5213b470b3262b0c57e46a0c3004701257be9c686901d017de308aaddb7dfa23054429212fb392c895252567367c4e473e72d0cc5e45b430d12722449814d93b11fe4de1c6c17000b3dceb509fcd0b057adf430a14cd9f0b3e094312c714705d07320f891cd1c746550d502090c55cdb02c77541960ca0e30cd83b210dd30cd",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000031000093",
+     "server_seq": "0",
+     "sort_seq": "1765004380007",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004320",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "6",
+     "local_type": "81604378673",
+     "message_content": "28b52ffd60cf010d0b00e6933e225087e801c07f16549646a6ffc3cf0806a8cc281c2882cc41d666a5c32dad99942f84350034003400555270562bfb5157d01a56af9c244a5bcb72685708ef772de7f934b98d3e4e93e34469d147561a622d06663972fad3ae16c6088203ee717b9e3621c9482c12040a0600b7d8d51f9d4f53c6014ceb29a132363cd754aadb52dd3829b4df91fbefb813b268df8ff1d3eefbbe09b42b87fdb6fe9ce27cb6a5861158983d2c8586291c9aa5691dbd32962d29b61f8789d6d1c97e28359fdb6296b3f51dba1a2dfac85861fc980f4753aa461c723c8f40683fc538511a0dc65abadceab6ab8b644f732174c81a2c8d1fec630e30ee481d92f30928202042a49cd90e840bacbf7421162e0bee64e8bb018c36ead6b0a736f13948cc44f06a246563c702ec888a92000f1e42bf300be1281f8073006e20c363330752c33163a07b80af503197d178f16a1dc104eeb96601268719001a50933bc6d62c1ec219",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000030000090",
+     "server_seq": "0",
+     "sort_seq": "1765004320006",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004260",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "5",
+     "local_type": "17179869233",
+     "message_content": "28b52ffd606800dd0600228e2b1d6067eb865fe135ad09976d26a4485801882a7aeeb834e464c410c7f7ac49916ef92c77813775e838bff1e4b0bc49a4766a892da77b31592eceb2020d0cc44df6847dbd9cd9e54d318b1bdda0534def0a48f8cf528b733920353cf86543ae4698325f64af88a612da3f17778497781d48b2d77253d1a1542436d366afc9d3381f41eaf6fe5c1427a1023a6233882515a16339844a15e920545c9ca448c7271950c10040c7f25cc666b4b9c6c001100021eade1580c31a64aba2f895a9561b522d80bf1a987d9a0bac08671521aa60e26a9d290b9c189419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "2",
+     "sender_username": "wxid_fixture_alice",
+     "server_id": "7000000000029000087",
+     "server_seq": "0",
+     "sort_seq": "1765004260005",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765004200",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "4",
+     "local_type": "12884901937",
+     "message_content": "28b52ffd606a02ad0b0016d43f213087ca03406cd665a95b593a8af20ee9c9923b2832be918aefd846380d0cc0cf303700330035008f351abbb1a8bfdb01cee5c76fc781b8644916d727838757922c5eb4b617c4d3da6e07e2209e0d718c64519864416bc4d7a72567c568010c8a384ff6a2ec8946c5a59d5d396300d8fe4b4edecc5ae3dc1e3c6bca73092f48e37fb5cba55fb746ebf6c70cd77bcc020e7b86379f99a5a70f6a8704f57fb356e3ebc6a2aa9471c0f96c6a6db3066d81727daa1061e64736a4155355b2d6d8a9f4f7a3aabc04180ee2c91ac2da531f02bff9ab1811bc5851d7719ef5464ea239304e7a485d2a964484f0c33340ced37441c12416447470c373a0e62934e30230202042c2a4b50344b8c0206f704c6ed4ac798dac0d98b59065a0c4961cc4015068fb8a03883958ce01f9180a57151d907c232dd8d7d031809236a0a38045008a8f24653b8605fd08c918081e0291c638008d280619012ca8bb807e8cd6400a031a5e5f795201f6f1c402165680d6201bd419",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000028000084",
+     "server_seq": "0",
+     "sort_seq": "1765004200004",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765003720",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "3",
+     "local_type": "34",
+     "message_content": "28b52ffd2064c502007245131770270f3158d26a5a89a5b2fd7f5fa456a2e26b96fe9b17a8df87414377c5955812b3702d31571cf6b02b28f9098fb2e9125202ba0301297b0ab3213f5dc09e56af31c8daef4c70d16050bf9b02003609c45caa0c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000011000033",
+     "server_seq": "0",
+     "sort_seq": "1765003720003",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "1",
+     "create_time": "1765003660",
+     "download_status": "0",
+     "is_send": "1",
+     "local_id": "2",
+     "local_type": "1",
+     "message_content": "Yes, in the small conference room.",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "1",
+     "sender_username": "wxid_fixtureowner",
+     "server_id": "7000000000010000030",
+     "server_seq": "0",
+     "sort_seq": "1765003660002",
+     "source": "",
+     "status": "2",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "0",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765003600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "1",
+     "message_content": "Is the meeting still at three?",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "3",
+     "sender_username": "wxid_fixture_bob",
+     "server_id": "7000000000009000027",
+     "server_seq": "0",
+     "sort_seq": "1765003600001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_cf75196049f0d8fb89643f80e4368e02",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "fetchMessageBatch"
  },
  {
   "payload": {
@@ -18312,7 +18442,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "20000000001@chatroom"
+   "sessionId": "gh_fixture_news"
   },
   "result": {
    "cursor": 67,
@@ -18326,7 +18456,7 @@
    "batchSize": 2000,
    "beginTimestamp": 0,
    "endTimestamp": 0,
-   "sessionId": "gh_fixture_news"
+   "sessionId": "20000000001@chatroom"
   },
   "result": {
    "cursor": 68,
@@ -18337,6 +18467,66 @@
  {
   "payload": {
    "cursor": 67
+  },
+  "result": {
+   "hasMore": false,
+   "rows": [
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012600",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "2",
+     "local_type": "219043332145",
+     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000039000117",
+     "server_seq": "0",
+     "sort_seq": "1765012600002",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    },
+    {
+     "WCDB_CT_message_content": "4",
+     "WCDB_CT_source": "0",
+     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
+     "compress_content": "",
+     "computed_is_send": "0",
+     "create_time": "1765012000",
+     "download_status": "0",
+     "is_send": "0",
+     "local_id": "1",
+     "local_type": "21474836529",
+     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
+     "origin_source": "0",
+     "packed_info_data": "",
+     "real_sender_id": "4",
+     "sender_username": "gh_fixture_news",
+     "server_id": "7000000000017000051",
+     "server_seq": "0",
+     "sort_seq": "1765012000001",
+     "source": "",
+     "status": "3",
+     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
+     "upload_status": "0"
+    }
+   ],
+   "success": true
+  },
+  "type": "fetchMessageBatch"
+ },
+ {
+  "payload": {
+   "cursor": 68
   },
   "result": {
    "hasMore": false,
@@ -18531,66 +18721,6 @@
      "source": "",
      "status": "2",
      "table_name": "Msg_cd07cee28ba34e7cc6a151aa612ed07a",
-     "upload_status": "0"
-    }
-   ],
-   "success": true
-  },
-  "type": "fetchMessageBatch"
- },
- {
-  "payload": {
-   "cursor": 68
-  },
-  "result": {
-   "hasMore": false,
-   "rows": [
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012600",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "2",
-     "local_type": "219043332145",
-     "message_content": "28b52ffd607e010d0a002651361f5069f358634aba5e8b89b4a4b89cc70295b4b1c75c5c14dfa6b3a26a6bab132e002b002d009da0b8f9fe3d0e4421051d9c2b83cd83d081b594ebb4f9a45c7b20aacdb78842202531a0038c3d9deb695e03b1012c173e6df216ff61be1ce3f1b0fbf3a22b4e64d6f5bc47378f819accd2cae826c3a3c269b02175799c1f061576c28d7cabc129154cf9ef54e334f1a8fbc91f0f10184cc3b40b3bfd462b16c56f41e7499d196c455a83800aaacd97165160e85ada03095014655914eb67789188690708148cfdcb29f3f5abaeb44d2e12e71a1980c4ba59012a204042a328db0d41066bb2e39382a3aeb8a60097004e34c859008c89ee067330ac95c98d7003503da237ce03240d883b801154bdc05f83fdc04e6021007f49dcf902ad7c1642055010ad99ec967d38a83b569c0fc154612c7252b1a5b629db2e4e0c220a",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000039000117",
-     "server_seq": "0",
-     "sort_seq": "1765012600002",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
-     "upload_status": "0"
-    },
-    {
-     "WCDB_CT_message_content": "4",
-     "WCDB_CT_source": "0",
-     "_db_path": "<FIXTURE>\\wxid_fixtureowner_f1a2\\db_storage\\message\\message_0.db",
-     "compress_content": "",
-     "computed_is_send": "0",
-     "create_time": "1765012000",
-     "download_status": "0",
-     "is_send": "0",
-     "local_id": "1",
-     "local_type": "21474836529",
-     "message_content": "28b52ffd600200c50500e24b251d6067eb865841abadc4f13bf2a74d4e09d045ce0976b48651154ca29203bbbc534faa27d81518c66798a1a0ace5560eb2c7d4e2e4828bc1edb5623833c0dfbfb20dc65480e5d77caae138816aa1e6998bdd4b0162e5512fd0803cc102eb9ca43af6dc5a24404d3b300f2cb767af4571361d09818c38248e524212f69e42cbfb3da5c5d9e5ad6709e9300609710b73c808d49a21680c0006bd6143982b8495192a1a006dd8a16976a519aa0d456a9fa8059462d30c",
-     "origin_source": "0",
-     "packed_info_data": "",
-     "real_sender_id": "4",
-     "sender_username": "gh_fixture_news",
-     "server_id": "7000000000017000051",
-     "server_seq": "0",
-     "sort_seq": "1765012000001",
-     "source": "",
-     "status": "3",
-     "table_name": "Msg_0ecf74e59eb0f76982578261afa8fc85",
      "upload_status": "0"
     }
    ],

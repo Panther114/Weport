@@ -15,7 +15,10 @@ import { pathToFileURL } from 'node:url'
 import { LegacyOracle } from './legacy-oracle.mjs'
 import { normalise } from './ipc-normalise.mjs'
 
-process.env.TZ = 'Asia/Shanghai'
+// UTC: the legacy DLL's C runtime cannot parse IANA names such as
+// Asia/Shanghai and silently uses UTC, while Node honours them; UTC is the one
+// zone both engines read the same way.
+process.env.TZ = 'UTC'
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const out = path.resolve(process.argv[2] || path.join(ROOT, 'electron', 'engine', 'testing', 'golden', 'host-direct.json'))
 
@@ -113,7 +116,13 @@ const requests = [
   ['getSnsTimeline', { limit: 1, offset: 1, usernames: [], keyword: '', startTime: 0, endTime: 0 }],
   ['getSnsTimeline', { limit: 20, offset: 0, usernames: [ALICE], keyword: '', startTime: 0, endTime: 0 }],
   ['getSnsTimeline', { limit: 20, offset: 0, usernames: [], keyword: 'garden', startTime: 0, endTime: 0 }],
+  ['getSnsTimeline', { limit: 20, offset: 0, usernames: [], keyword: 'frost', startTime: 0, endTime: 0 }],
+  ['getSnsTimeline', { limit: 20, offset: 0, usernames: [], keyword: 'Saturday', startTime: 0, endTime: 0 }],
+  ['getSnsTimeline', { limit: 20, offset: 0, usernames: [], keyword: 'Carol', startTime: 0, endTime: 0 }],
+  ['getSnsTimeline', { limit: 20, offset: 0, usernames: [OWNER], keyword: '', startTime: 0, endTime: 0 }],
   ['getSnsAnnualStats', { beginTimestamp: Y2025[0], endTimestamp: Y2025[1] }],
+  ['getSnsAnnualStats', { beginTimestamp: 0, endTimestamp: 0 }],
+  ['getSnsAnnualStats', { beginTimestamp: 0, endTimestamp: Y2025[1] }],
   ['getSnsUsernames', {}],
   ['getSnsExportStats', { myWxid: OWNER }],
   // Writes, each followed by the reads that show the effect.

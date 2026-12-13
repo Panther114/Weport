@@ -31,6 +31,23 @@
       "expected": "\"id\":\"14809176424618917891\"",
       "actual": "^(?!.*14809176424618917891)",
       "reason": "Follows from the deleteSnsPost fix: the post deleted by the preceding request is gone in v2, while the legacy engine had failed to delete it."
+    },
+    {
+      "type": "updateMessage",
+      "expected": "^\\{\"success\":true\\}$",
+      "actual": "未找到消息",
+      "reason": "The legacy engine reported success for an edit that matched no row (wrong createTime or missing local_id), so the UI confirmed an edit that never happened; measured on a private real-profile copy. v2 reports the miss (docs/engine/specs/writes.md)."
+    },
+    {
+      "type": "deleteMessage",
+      "expected": "Message not found across all databases",
+      "actual": "未找到消息",
+      "reason": "Same miss as the legacy engine; v2 reports it with the Chinese text used by every other v2 write error."
+    },
+    {
+      "type": "execQuery",
+      "actual": "执行查询失败：数据库文件不存在",
+      "reason": "For kind 'message' the legacy engine ignored the path and ran the SQL on another database, so a query on a missing shard returned rows from the wrong file (and queries on an existing shard failed with -3). v2 honours the path and reports a missing file."
     }
   ]
 }
