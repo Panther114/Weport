@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ app: {}, shell: {} }))
+vi.mock('./macLldbCapture', () => ({
+  readCsrutilStatus: vi.fn(async () => ({ sip: 'custom', debuggingAllowed: false })),
+  captureDbKeyWithLldb: vi.fn(async () => ({ success: false, steps: [] })),
+}))
 
 import { KeyServiceMac } from './keyServiceMac'
 
