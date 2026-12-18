@@ -47,7 +47,7 @@ export default function DataAccessSettings() {
     <details className="settings-disclosure">
       <summary>添加客户端授权</summary>
       <div className="settings-disclosure-body">
-        <p className="hint">管理员令牌可读取当前账号全部数据；这里生成的令牌仅允许指定范围。受限 HTTP 客户端支持会话、消息和搜索接口。</p>
+        <p className="hint">总令牌可读取全部数据；这里生成的是受限令牌，只能访问指定账号、会话和日期范围。</p>
         <label>客户端名称<input value={name} onChange={event => setName(event.target.value)} placeholder="例如：本地研究助手" /></label>
         <div className="settings-field-pair">
           <label>开始日期<input type="date" max={to || undefined} value={from} onChange={event => setFrom(event.target.value)} /></label>

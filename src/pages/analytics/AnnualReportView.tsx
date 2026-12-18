@@ -7,10 +7,13 @@ import { CountUp } from '../../components/CountUp'
 import { useColorMode } from '../../utils/colorMode'
 import { useEscape } from '../../utils/useEscape'
 import { animationCommon, axisCommon, baseChartTheme, blueRamp, tooltipCommon } from '../../utils/echartsTheme'
+import { useLiveTask } from '../../hooks/useLiveTask'
+import { LIVE_TASK } from '../../utils/liveTask'
 import { DualReportView } from './DualReportView'
 import { useMeasuredBarWidth } from './chartSizing'
+import { getAnnualPendingYear, getAnnualRunResult, runAnnualReport } from './reportRuns'
 
-interface AnnualReportData {
+export interface AnnualReportData {
   year: number
   totalMessages: number
   totalFriends: number
@@ -53,11 +56,18 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
   const [years, setYears] = useState<number[]>([])
   const [yearsLoading, setYearsLoading] = useState(true)
   const [yearsStatus, setYearsStatus] = useState('正在加载年份…')
-  const [selectedYear, setSelectedYear] = useState<number | null>(null)
-  const [report, setReport] = useState<AnnualReportData | null>(null)
-  const [generating, setGenerating] = useState(false)
-  const [progress, setProgress] = useState<{ status: string; progress: number } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const reportTask = useLiveTask(LIVE_TASK.annualReport)
+  const generating = reportTask.status === 'running'
+  const progress = generating ? { status: reportTask.message || '生成中…', progress: reportTask.progress } : null
+  const [selectedYear, setSelectedYear] = useState<number | null>(() =>
+    generating ? getAnnualPendingYear() ?? getAnnualRunResult()?.year ?? null : getAnnualRunResult()?.year ?? null,
+  )
+  const [report, setReport] = useState<AnnualReportData | null>(() =>
+    generating ? null : getAnnualRunResult()?.data ?? null,
+  )
+  const [error, setError] = useState<string | null>(() =>
+    generating ? null : getAnnualRunResult()?.error ?? null,
+  )
   const [exporting, setExporting] = useState(false)
   const [dualOpen, setDualOpen] = useState(false)
   const reportRef = useRef<HTMLDivElement>(null)
@@ -90,34 +100,34 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
     return () => off?.()
   }, [])
 
-  const generate = useCallback(
-    async (year: number) => {
-      setSelectedYear(year)
-      setGenerating(true)
+  useEffect(() => {
+    if (reportTask.status === 'running') {
+      const pendingYear = getAnnualPendingYear()
+      if (pendingYear !== null) setSelectedYear(pendingYear)
       setError(null)
       setReport(null)
-      setProgress({ status: '准备生成…', progress: 0 })
-      let off: (() => void) | undefined
-      off = window.electronAPI.annualReport.onProgress((p) => {
-        setProgress({ status: p.status || '生成中…', progress: p.progress || 0 })
-      })
-      try {
-        const r = await window.electronAPI.annualReport.generateReport(year)
-        if (r.success && r.data) {
-          setReport(r.data)
-        } else {
-          setError(r.error || '报告生成失败')
-        }
-      } catch (e) {
-        setError(String(e))
-      } finally {
-        off?.()
-        setGenerating(false)
-        setProgress(null)
+      return
+    }
+    if (reportTask.status === 'done' || reportTask.status === 'failed') {
+      const last = getAnnualRunResult()
+      if (!last) return
+      setSelectedYear(last.year)
+      if (last.data) {
+        setReport(last.data)
+        setError(null)
+      } else {
+        setReport(null)
+        setError(last.error || '报告生成失败')
       }
-    },
-    [],
-  )
+    }
+  }, [reportTask.status, reportTask.finishedAt])
+
+  const generate = useCallback(async (year: number) => {
+    setSelectedYear(year)
+    setError(null)
+    setReport(null)
+    await runAnnualReport(year)
+  }, [])
 
   const heatmapOption = useMemo(() => {
     if (!report) return null

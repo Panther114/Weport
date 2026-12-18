@@ -69,7 +69,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     get: (key: string) => ipcRenderer.invoke('config:get', key),
     set: (key: string, value: any) => ipcRenderer.invoke('config:set', key, value),
     clear: () => ipcRenderer.invoke('config:clear'),
-    updateWxidEntry: (wxid: string, patch: Record<string, unknown>) => ipcRenderer.invoke('config:updateWxidEntry', wxid, patch)
+    updateWxidEntry: (wxid: string, patch: Record<string, unknown>) => ipcRenderer.invoke('config:updateWxidEntry', wxid, patch),
+    resetAccountConnection: (wxid: string) => ipcRenderer.invoke('config:resetAccountConnection', wxid)
   },
 
   // 通知
@@ -503,6 +504,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
    * 只出指纹（首 4…末 4），完整密钥永不回到渲染层；写入走合并语义，
    * 一个库保存失败不会覆盖其它库的好密钥。
    */
+  /** v1.3.5 锁定：锁定的聊天与消息（AI、导出、MCP 等一律读不到）。 */
+  privacy: {
+    list: () => ipcRenderer.invoke('privacy:list'),
+    lockSessions: (entries: Array<{ id: string; name?: string }>) => ipcRenderer.invoke('privacy:lockSessions', entries),
+    unlockSessions: (ids: string[]) => ipcRenderer.invoke('privacy:unlockSessions', ids),
+    lockMessages: (sessionId: string, refs: Array<{ localId: string | number; createTime: number; serverId?: string }>, sessionName?: string) => ipcRenderer.invoke('privacy:lockMessages', sessionId, refs, sessionName),
+    unlockMessages: (sessionId: string, refs?: Array<{ localId: string | number; createTime: number; serverId?: string }>) => ipcRenderer.invoke('privacy:unlockMessages', sessionId, refs),
+    onChanged: (callback: () => void) => subscribe('privacy:changed', callback)
+  },
   keyHealth: {
     get: () => ipcRenderer.invoke('keyHealth:get'),
     rescan: (options?: { kinds?: string[] }) => ipcRenderer.invoke('keyHealth:rescan', options),

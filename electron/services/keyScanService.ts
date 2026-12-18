@@ -1257,9 +1257,11 @@ export async function scanWindowsWeChatDbKeys(options: ScanOptions = {}): Promis
       error: '无法读取微信进程内存（OpenProcess 被拒绝），通常是安全软件/杀毒软件的进程防护拦截。',
     })
   }
+  // 统计数字只进日志（诊断包会带上），用户看到的是一句能照着做的话。
+  console.warn(`[keyScan] no key: scanned ${(diagnostics.bytesScanned / 1024 / 1024).toFixed(0)} MB, anchors ${diagnostics.needleHits}, candidates ${diagnostics.distinctRecords}`)
   return finish({
     keys,
     errorCode: 'no-key-found',
-    error: `扫描完成（读 ${(diagnostics.bytesScanned / 1024 / 1024).toFixed(0)} MB，锚点 ${diagnostics.needleHits} 个，候选 ${diagnostics.distinctRecords} 条），但没有找到能解开这些数据库的密钥。`,
+    error: '未找到可用的数据库密钥。请确认微信版本受支持，或手动填写密钥。',
   })
 }

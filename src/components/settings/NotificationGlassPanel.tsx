@@ -635,12 +635,11 @@ export function NotificationGlassPanel() {
                         unit="行"
                         onChange={(maxLines) => update({ maxLines })}
                     />
-                    <div className="ng-note">
+                    <div className="ng-note" title={`昵称放不下时卡片最多再加宽 ${NOTIFICATION_CARD_MAX_EXTRA_WIDTH}px（上限 ${NOTIFICATION_CARD_MAX_WIDTH}px），上限刻意留得宽松，中等长度的昵称与消息能完整显示。`}>
                         <Maximize2 size={13} aria-hidden />
                         <span>
                             昵称放不下时卡片最多再加宽 {NOTIFICATION_CARD_MAX_EXTRA_WIDTH}px（上限{' '}
-                            {NOTIFICATION_CARD_MAX_WIDTH}px），正文超过 {glass.maxLines} 行才截断 ——
-                            上限刻意留得宽松，中等长度的昵称与消息能完整显示。
+                            {NOTIFICATION_CARD_MAX_WIDTH}px），正文超过 {glass.maxLines} 行才截断。
                         </span>
                     </div>
                 </Group>
@@ -648,10 +647,7 @@ export function NotificationGlassPanel() {
 
             <p className="ng-foot-note">
                 <Sparkles size={13} aria-hidden />
-                <span>
-                    这些设置只影响新消息弹窗。弹窗出现在屏幕一角，右键卡片可立即关闭；
-                    想立刻看真弹窗，用页面顶部的「测试弹窗」。
-                </span>
+                <span>设置仅影响新消息弹窗。右键卡片可关闭；可用顶部「测试弹窗」预览。</span>
             </p>
         </div>
     )

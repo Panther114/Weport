@@ -49,6 +49,7 @@
  * 全程只发 SELECT，不建触发器、不写任何东西到微信目录；索引与标注一律落在
  * `%APPDATA%\Weport`。
  */
+import { filterSearchHits, privacyLocks } from './privacyLockService'
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'fs'
 import { basename, join } from 'path'
 import { createHash } from 'crypto'
@@ -1861,6 +1862,23 @@ export class SearchIndexService {
     return { accountId: corpus.wxid, generation: corpus.manifest.generation,
       sourceId: createHash('sha256').update(`${corpus.wxid}:${String(this.options.resolveDbPath?.() || '').trim()}:${corpus.manifest.sourceSignature}`).digest('hex') }
   }
+  // Take one snapshot per query. Exclude locked rows before ranking and pagination,
+  // including the members used to build local semantic windows.
+  private visibleDocuments(): (doc: IndexedDoc) => boolean {
+    const locks = privacyLocks()
+    if (!locks.hasAnyLock()) return () => true
+    const { sessions, messages } = locks.account()
+    const serverIds = new Map(Object.entries(messages).map(([id, rows]) =>
+      [id, new Set(Object.values(rows).map(row => row.serverId).filter(Boolean))]))
+    const tables = new Map([...Object.keys(sessions), ...Object.keys(messages)].map(id =>
+      ['msg_' + createHash('md5').update(id).digest('hex'), id]))
+    return doc => {
+      const id = doc.sessionId || tables.get(doc.tableKey.split('#')[1]?.toLowerCase()) || ''
+      if (sessions[id]) return false
+      return doc.idKind === 'server' ? !serverIds.get(id)?.has(doc.id) : !messages[id]?.[`${doc.id}@${doc.ts}`]
+    }
+  }
+
   private inScope(doc: IndexedDoc, scope: SearchScope): boolean {
     return (!scope.sessionIds?.length || scope.sessionIds.includes(doc.sessionId)) &&
       (!scope.senders?.length || scope.senders.includes(doc.sender)) &&
@@ -1878,8 +1896,9 @@ export class SearchIndexService {
       JSON.stringify(this.semanticPartition(corpus)) !== JSON.stringify(partition) || this.corpus !== corpus ||
       JSON.stringify(this.options.semantic?.()) !== JSON.stringify(pinned)
     if (!corpus.manifest.builtAt || sourceChanged()) throw new Error('Build the current lexical source snapshot first')
+    const visible = this.visibleDocuments()
     return this.semanticService().build(partition, pinned, corpus.docs,
-      doc => this.inScope(doc as IndexedDoc, options.scope || {}),
+      doc => visible(doc as IndexedDoc) && this.inScope(doc as IndexedDoc, options.scope || {}),
       { ...options, shouldCancel: () => sourceChanged() || Boolean(options.shouldCancel?.()) })
   }
 
@@ -1888,6 +1907,14 @@ export class SearchIndexService {
 
 
   async query(request: SearchQueryRequest): Promise<SearchQueryResult> {
+    const result = await this.queryUnfiltered(request)
+    // v1.3.5 锁定：索引里可能还留着锁定前写入的内容，结果在出口统一过滤。
+    if (!privacyLocks().hasAnyLock()) return result
+    const hits = filterSearchHits(privacyLocks(), result.hits)
+    return { ...result, hits, total: Math.max(0, (result.total ?? hits.length) - (result.hits.length - hits.length)) }
+  }
+
+  private async queryUnfiltered(request: SearchQueryRequest): Promise<SearchQueryResult> {
     const startedAt = Date.now()
     const connectedWxid = String(this.options.resolveWxid() || '').trim()
     const connectedDbPath = String(this.options.resolveDbPath?.() || '').trim()
@@ -1935,6 +1962,7 @@ export class SearchIndexService {
 
     const lexical = this.ensureLexical(corpus)
     const candidates = lexical.candidates(terms)
+    const visible = this.visibleDocuments()
     const retrieval = request.retrieval || 'lexical'
     let semanticCoverage: SemanticCoverage | undefined
     const semanticMatches = new Map<string, SemanticMatch>()
@@ -1943,7 +1971,7 @@ export class SearchIndexService {
       try {
         if (!config?.enabled) throw new Error('Local semantic retrieval is disabled')
         const result = await this.semanticService().search(this.semanticPartition(corpus), { ...config }, corpus.docs,
-          doc => this.inScope(doc as IndexedDoc, scope), text)
+          doc => visible(doc as IndexedDoc) && this.inScope(doc as IndexedDoc, scope), text)
         semanticCoverage = result.coverage
         result.matches.forEach(match => semanticMatches.set(match.docKey, match))
       } catch {
@@ -1986,6 +2014,7 @@ export class SearchIndexService {
       const index = selected ? selected[position] : position
       scannedCandidates += 1
       const doc = corpus.docs[index]
+      if (!visible(doc)) continue
       if (sessionFilter && !sessionFilter.has(doc.sessionId)) continue
       if (senderFilter && !senderFilter.has(doc.sender)) continue
       if (kindFilter && !kindFilter.has(doc.kind)) continue
@@ -2216,9 +2245,18 @@ export class SearchIndexService {
       String(this.options.resolveDbPath?.() || '').trim() !== dbPath) return []
     const max = Math.max(1, Math.min(50, limit || 8))
     const out: string[] = []
+    // v1.3.5 锁定：词表来自整个索引，可能含有只出现在锁定内容里的词。有锁定时，
+    // 只提示在未锁定消息中仍能搜到的词（最多核对 3 倍候选，避免每次按键扫全库）。
+    const locked = privacyLocks().hasAnyLock()
+    let checked = 0
     for (const word of corpus.manifest.vocab || []) {
       if (!word) continue
       if (word.toLowerCase().startsWith(normalized)) {
+        if (locked) {
+          if (++checked > max * 3) break
+          const visible = await this.query({ text: word, limit: 20 }).then((result) => result.hits.length > 0).catch(() => false)
+          if (!visible) continue
+        }
         out.push(word)
         if (out.length >= max) break
       }

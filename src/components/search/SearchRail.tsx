@@ -99,7 +99,7 @@ export default function SearchRail(props: SearchRailProps) {
                 <div className="sp-skeleton-line is-thin" />
               </div>
             ) : tagRows.length === 0 ? (
-              <p className="sp-rail-empty">还没有标签。给当前结果的会话打一个，之后就是"虚拟文件夹"。</p>
+              <p className="sp-rail-empty">还没有标签。为搜索结果中的会话添加标签后，即可按标签筛选。</p>
             ) : (
               <ul className="sp-tag-list">
                 {tagRows.map((row) => {
@@ -178,7 +178,7 @@ export default function SearchRail(props: SearchRailProps) {
         {!collapsed.favorites && (
           <div className="sp-rail-body">
             {favorites.length === 0 ? (
-              <p className="sp-rail-empty">还没有收藏。结果行右侧的 ☆ 可以把一条消息收进来。</p>
+              <p className="sp-rail-empty">还没有收藏。点击搜索结果右侧的星标即可收藏消息。</p>
             ) : (
               <ul className="sp-fav-list">
                 {favorites.map((entry) => {
@@ -285,7 +285,7 @@ export default function SearchRail(props: SearchRailProps) {
         {!collapsed.searches && (
           <div className="sp-rail-body">
             {searches.length === 0 ? (
-              <p className="sp-rail-empty">还没有保存的搜索。把当前条件存下来，下次一键复现。</p>
+              <p className="sp-rail-empty">还没有保存的搜索。保存当前筛选条件，下次可直接打开。</p>
             ) : (
               <ul className="sp-search-list">
                 {searches.map((item) => (

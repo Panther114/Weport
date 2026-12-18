@@ -36,6 +36,11 @@ export default function WeCloneChatDrawer({
   const [listReady, setListReady] = useState(false)
   const threadRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  /**
+   * 当前显示的是哪一次"打开"。切换对话、新建对话都会加一：晚到的 getChat 响应或
+   * 回答只写回它自己的那条对话（落盘照常），不再覆盖用户已经切过去的那一条。
+   */
+  const viewRef = useRef(0)
 
   const refreshChats = useCallback(
     async (selectId?: string | null) => {
@@ -49,7 +54,9 @@ export default function WeCloneChatDrawer({
 
   const openChat = useCallback(
     async (id: string) => {
+      const view = ++viewRef.current
       const res = await api.weclone.getChat(clone.id, id)
+      if (view !== viewRef.current) return
       if (res.success && res.chat) {
         setChatId(res.chat.id)
         setTurns(res.chat.turns.map((t) => ({ ...t })))
@@ -102,13 +109,17 @@ export default function WeCloneChatDrawer({
     setInput('')
     setSending(true)
     setElapsed(null)
+    const view = viewRef.current
+    const current = () => view === viewRef.current
     try {
       const res = await api.weclone.chat(clone.id, text, history)
       let next: Turn[]
       if (res.success && res.reply) {
         next = [...withUser, { role: 'assistant', content: res.reply as string, at: Date.now() }]
-        setTurns(next)
-        setElapsed(typeof res.elapsedMs === 'number' ? res.elapsedMs : null)
+        if (current()) {
+          setTurns(next)
+          setElapsed(typeof res.elapsedMs === 'number' ? res.elapsedMs : null)
+        }
         // 把本地检索的命中情况显示出来：这是唯一会悄悄退化的环节，
         // 看不到数字就没法判断"它答得敷衍"是模型问题还是根本没检索到东西。
         //
@@ -116,7 +127,7 @@ export default function WeCloneChatDrawer({
         // 用户只能看到一句 "Internal server error"。把服务名摆出来，用户一眼就能
         // 确认它用的正是自己在设置里配的那个（本机是 DeepSeek）。
         const m = res.meta
-        setLastStats(
+        if (current()) setLastStats(
           m
             ? [
                 m.model,
@@ -139,7 +150,7 @@ export default function WeCloneChatDrawer({
           ...withUser,
           { role: 'assistant' as const, content: res.error || '对话失败', at: Date.now(), error: true, hint: res.hint },
         ]
-        setTurns(next)
+        if (current()) setTurns(next)
       }
       // 每轮回答后整段落盘（一轮最多几十条消息，整份重写最简单也最不容易坏）
       const saved = await api.weclone.saveChat({
@@ -147,10 +158,10 @@ export default function WeCloneChatDrawer({
         chatId: chatId || undefined,
         turns: next.map((t) => ({ role: t.role, content: t.content, at: t.at })),
       })
-      if (saved.success && saved.chatId) setChatId(saved.chatId)
+      if (saved.success && saved.chatId && current()) setChatId(saved.chatId)
       await refreshChats()
     } catch (e) {
-      setTurns([...withUser, { role: 'assistant', content: String(e), at: Date.now(), error: true }])
+      if (current()) setTurns([...withUser, { role: 'assistant', content: String(e), at: Date.now(), error: true }])
     } finally {
       setSending(false)
     }
@@ -177,6 +188,7 @@ export default function WeCloneChatDrawer({
     if (chatId === id) {
       if (list.length > 0) await openChat(list[0].id)
       else {
+        viewRef.current += 1
         setChatId(null)
         setTurns([])
         setElapsed(null)
@@ -212,6 +224,7 @@ export default function WeCloneChatDrawer({
               className="ghost-btn weclone-chat-new"
               title="开一个新话题"
               onClick={() => {
+                viewRef.current += 1
                 setChatId(null)
                 setTurns([])
                 setElapsed(null)
@@ -326,7 +339,7 @@ export default function WeCloneChatDrawer({
               return (
                 <div key={i} className={`weclone-turn ${t.role}${t.error ? ' err' : ''}`}>
                   {bubbles.map((part, index) => (
-                    <div className="weclone-bubble" key={index}>
+                    <div className="weclone-bubble" key={index} translate="no">
                       {part}
                     </div>
                   ))}

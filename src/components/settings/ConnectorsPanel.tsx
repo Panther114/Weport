@@ -218,7 +218,7 @@ export default function ConnectorsPanel() {
                 <p>读取目标：{descriptor.capabilities.read || descriptor.capabilities.hasTargets ? '支持' : '不支持'} · AI 创建待办：{descriptor.capabilities.write && connected && allowAgentWrite ? '允许' : '不可用'}</p>
                 {connector.lastCheck && <p>上次验证 {new Date(connector.lastCheck.at).toLocaleString()} · {connector.lastCheck.ok ? '通过' : '未通过'}</p>}
                 <label>模拟待办（仅本机预览）<input className="ui-input" value={preview} maxLength={120} placeholder="周五整理会议纪要" onChange={e => setPreview(e.target.value)} /></label>
-                <p>示例指令：在 {descriptor.name} 的默认列表创建「{preview.trim() || '周五整理会议纪要'}」。实际执行会把待办内容交给第三方，重新验证令牌不会创建待办。</p>
+                <p>示例：在 {descriptor.name} 的默认列表中创建待办「{preview.trim() || '周五整理会议纪要'}」。执行时待办内容会发送给 {descriptor.name}；仅验证令牌不会创建待办。</p>
               </details>
               {message?.id === connector.id ? (
                 <p className="connector-message" data-kind={message.kind}>

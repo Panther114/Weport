@@ -477,14 +477,17 @@ export async function collectMacDiagnostics(options: {
     })
   }
 
+  const osVersion = await tryExec('/usr/bin/sw_vers', ['-productVersion'])
+  const lldb = await tryExec('/usr/bin/xcrun', ['--find', 'lldb'])
   const summary = [
-    `Weport ${options.appVersion} · macOS · ${arch()}`,
+    `Weport ${options.appVersion} · macOS ${osVersion?.trim() || '?'} · ${arch()}`,
+    `LLDB: ${lldb?.trim().endsWith('/lldb') ? 'available' : 'not detected'}`,
+    `SIP: ${csrutil?.trim() || 'unknown'}`,
     `采集时间：${new Date().toLocaleString('zh-CN')}`,
     '',
-    ...checks.map((check) => `[${check.state.toUpperCase()}] ${check.label}：${check.detail}`),
-    '',
-    '--- 原始输出 ---',
-    ...checks.filter((check) => check.raw).map((check) => `### ${check.label}\n${check.raw}`),
+    `WeChat: ${wechatVersion || 'unknown'}`,
+    // Export only known check labels and states. Raw process arguments and paths are private.
+    ...checks.map((check) => `[${check.state.toUpperCase()}] ${check.id} · ${check.label}`),
   ].join('\n')
 
   return {

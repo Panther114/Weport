@@ -631,7 +631,7 @@ export const GlobalAnalytics: React.FC = () => {
               <span className={`ranking-no ${i < 3 ? 'ranking-top' : ''}`}>{i + 1}</span>
               <Avatar src={r.avatarUrl} name={r.displayName} size={30} shape="rounded" />
               <div className="ranking-info">
-                <span className="ranking-name">{r.displayName}</span>
+                <span className="ranking-name" translate="no">{r.displayName}</span>
                 <span className="ranking-sub">
                   发送 {r.sentCount} · 接收 {r.receivedCount}
                 </span>

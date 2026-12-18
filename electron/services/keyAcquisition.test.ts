@@ -239,7 +239,7 @@ describe('KeyAcquisitionService — V1.2 稳定版路径', () => {
     expect(result.prerequisites?.some((i) => i.id === 'wechat-running' && i.status === 'fail')).toBe(true)
     expect(result.prerequisites?.some((i) => !!i.action)).toBe(true)
     expect(result.error).toContain('打开微信')
-    expect(result.error).toContain('有效的 64 位账号级密钥')
+    expect(result.error).toContain('粘贴 64 位数据库密钥')
     expect(result.error).not.toContain('重试')
     expect(result.reasons?.hook).toBeTruthy()
   })
@@ -261,8 +261,8 @@ describe('KeyAcquisitionService — V1.2 稳定版路径', () => {
     expect(result.mode).toBe('hook')
     expect(hook).toHaveBeenCalledTimes(1)
     const platformItem = result.prerequisites?.find((i) => i.id === 'platform-scan-support')
-    expect(platformItem?.message).toContain('macOS')
-    expect(platformItem?.action).toContain('启动瞬间')
+    expect(platformItem?.message).toContain('不支持免登录读取密钥')
+    expect(platformItem?.action).toContain('自动获取密钥')
   })
 
   it('没有数据目录时：不调用扫描，Hook 仍可尝试', async () => {

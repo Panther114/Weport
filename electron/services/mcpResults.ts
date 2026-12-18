@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'crypto'
 import { open } from 'fs/promises'
+import { privacyLocks } from './privacyLockService'
 import { classifyKind } from './searchIndexService'
 
 export function iso(value: unknown, seconds = false): string | null {
@@ -83,8 +84,14 @@ export class SessionPages {
     return this.take({...state, size:limit || state.size})
   }
   private take(state:{ owner:string; rows:object[]; offset:number; size:number; expires:number }) {
-    const sessions = state.rows.slice(state.offset, state.offset+state.size)
-    const offset = state.offset + sessions.length
+    const locks = privacyLocks()
+    const sessions: object[] = []
+    let offset = state.offset
+    while (offset < state.rows.length && sessions.length < state.size) {
+      const row = state.rows[offset++] as { username?: string }
+      if (row.username && locks.isSessionLocked(row.username)) continue
+      sessions.push(row.username ? locks.withoutLockedPreview(row) : row)
+    }
     const nextCursor = offset < state.rows.length ? randomUUID() : null
     if (nextCursor) {
       for (const [key,page] of this.pages) if (page.expires <= Date.now()) this.pages.delete(key)

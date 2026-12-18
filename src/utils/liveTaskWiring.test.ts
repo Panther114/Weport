@@ -15,6 +15,15 @@ beforeEach(() => {
   resetAllLiveTasks()
 })
 
+it.each([LIVE_TASK.snsCacheMigration, LIVE_TASK.annualReport, LIVE_TASK.dualReport])(
+  'recovers %s progress after renderer recreation', key => {
+    hydrateFromSnapshots({ [key]: { status: 'running', progress: 42, detail: { current: 42, total: 100 } } })
+    expect(liveTask(key).getState()).toMatchObject({ status: 'running', progress: 42, detail: { current: 42 } })
+    hydrateFromSnapshots({ [key]: { status: 'done', progress: 100, finishedAt: Date.now() } })
+    expect(liveTask(key).getState().status).toBe('done')
+  }
+)
+
 describe('updater window recreation', () => {
   it('restores active download metadata and retains it through subsequent progress events', () => {
     const updateInfo = { version: '2.0.0', releaseNotes: 'Fixture notes' }

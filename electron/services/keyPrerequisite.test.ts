@@ -97,14 +97,14 @@ describe('前置条件文案矩阵', () => {
     const mac = buildPrerequisiteReport(baseObservations({ platform: 'darwin', mode: 'hook', wechatVersion: null }))
     const platformItem = mac.items.find((i) => i.id === 'platform-scan-support')
     expect(platformItem?.status).toBe('warn')
-    expect(platformItem?.message).toContain('macOS')
-    expect(platformItem?.action).toContain('启动瞬间')
+    expect(platformItem?.message).toContain('不支持免登录读取密钥')
+    expect(platformItem?.action).toContain('自动获取密钥')
     // 不强塞 Windows 专属的自检项
     expect(mac.items.find((i) => i.id === 'scan-key-found')?.status).toBe('skip')
 
     const linux = buildPrerequisiteReport(baseObservations({ platform: 'linux', mode: 'hook', wechatVersion: null }))
-    expect(linux.items.find((i) => i.id === 'platform-scan-support')?.message).toContain('Linux')
-    expect(linux.items.find((i) => i.id === 'platform-scan-support')?.message).toContain('ptrace')
+    expect(linux.items.find((i) => i.id === 'platform-scan-support')?.message).toContain('只能在微信启动时获取')
+    expect(linux.items.find((i) => i.id === 'platform-scan-support')?.action).toContain('启动时自动获取密钥')
   })
 
   it('稳定版 Hook 流程不检查内存读取权限', () => {

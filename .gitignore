@@ -123,3 +123,6 @@ release-commit-msg.txt
 
 # README 截图审阅目录（npm run screenshots:readme 生成，含真实账号的脱敏截图与日志）
 /.readme-shots/
+
+# i18n translation scratch files (scripts/i18n-work.mjs)
+/.i18n-work/

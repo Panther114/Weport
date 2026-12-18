@@ -58,12 +58,16 @@ export interface ReaderSession {
   avatarUrl?: string
   isMuted?: boolean
   isFolded?: boolean
+  /** v1.3.5：这是一个已锁定的聊天（从「设置 → 隐私」打开）。 */
+  privacyLocked?: boolean
 }
 
 /** 一条消息（阅读器视角）。 */
 export interface ReaderMessage {
   /** 引擎的 `messageKey`，会话内唯一 —— 列表 key、标记、跳转都用它。 */
   key: string
+  /** v1.3.5：这条消息已锁定。只有阅读器能看到它（折叠显示，点开才显示内容）。 */
+  privacyLocked?: boolean
   sessionId: string
   localId: number
   /** Exact local/server message ID as text; preserves values beyond Number's safe range. */
@@ -150,6 +154,7 @@ export interface ReaderSearchHit {
 /** 引擎 raw 消息：只声明阅读器会读的字段，其余不猜。 */
 export interface EngineMessageLike {
   messageKey?: unknown
+  privacyLocked?: unknown
   localId?: unknown
   /** Exact decimal local_id preserved by the main process when its Number is unsafe. */
   localIdRaw?: unknown

@@ -1,4 +1,6 @@
 import { resolveRequestedSessionLayout, selectUnmutedConversations } from './services/export/requestPolicy'
+import { resolveAccountDir } from './services/accountDirResolver'
+import { privacyLocks, runAsOwner, type MessageRef } from './services/privacyLockService'
 import { SnsProtectionService } from './services/snsProtectionService'
 import { WeBotMessageMonitor } from './services/weBotMessageMonitor'
 /**
@@ -1836,7 +1838,7 @@ const generateAnnualReportInWorker = (
 
   return new Promise((resolve) => {
     const worker = new Worker(workerPath, {
-      workerData: { year, dbPath, decryptKey, myWxid: wxid, resourcesPath, userDataPath, logEnabled },
+      workerData: { year, dbPath, decryptKey, myWxid: wxid, resourcesPath, userDataPath, logEnabled, privacyLocks: privacyLocks().exportSnapshot() },
     })
 
     const cleanup = () => {
@@ -2166,7 +2168,7 @@ async function runRealDataDump() {
       const excludeWords = cfg.get('wordCloudExcludeWords') || []
       return new Promise((resolve) => {
         const worker = new Worker(workerPath, {
-          workerData: { year: 0, friendUsername: friend.username, dbPath, decryptKey, myWxid: wxid, resourcesPath, userDataPath, logEnabled, excludeWords },
+          workerData: { year: 0, friendUsername: friend.username, dbPath, decryptKey, myWxid: wxid, resourcesPath, userDataPath, logEnabled, excludeWords, privacyLocks: privacyLocks().exportSnapshot() },
         })
         const cleanup = () => worker.removeAllListeners()
         worker.on('message', (msg: any) => {
@@ -2476,7 +2478,56 @@ function getAnnotationsService(): AnnotationsService {
 }
 
 let archiveLibraryRef: ArchiveLibrary | null = null
+/**
+ * v1.3.5 锁定：渲染层的 `chat:*` 通道是用户本人在界面里读（阅读器），锁定的消息照常返回但带
+ * `privacyLocked`。其它入口（导出、AI、MCP、HTTP、CLI、WeBot…）都不在这个上下文里，读不到锁定内容。
+ */
+let ownerReadChannelsInstalled = false
+function installOwnerReadChannels(): void {
+  if (ownerReadChannelsInstalled) return
+  ownerReadChannelsInstalled = true
+  // Never inherit the reader exception in connection, search or indexing operations.
+  const ownerChannels = new Set([
+    'chat:getMessages', 'chat:getNewMessages', 'chat:getMessageDates', 'chat:getMessageByIdentity',
+    'chat:getMessageReferences', 'chat:getImageDataByIdentity', 'chat:getImageData', 'chat:getFileData', 'chat:getVideoData',
+  ])
+  const original = ipcMain.handle.bind(ipcMain)
+  ipcMain.handle = ((channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => any) =>
+    original(channel, ownerChannels.has(channel)
+      ? (event: Electron.IpcMainInvokeEvent, ...args: any[]) => runAsOwner(() => listener(event, ...args))
+      : listener)) as typeof ipcMain.handle
+}
+
+function registerPrivacyLockHandlers(): void {
+  const locks = privacyLocks()
+  const run = async (action: () => unknown) => {
+    try {
+      const value = await action()
+      return { success: true, ...(value && typeof value === 'object' ? value : {}) }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  locks.onChange(() => {
+    void analyticsService.clearCache().catch(() => undefined)
+    try { groupAnalyticsService.clearDerivedCaches() } catch { /* not started */ }
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send('privacy:changed')
+    }
+  })
+  ipcMain.handle('privacy:list', () => run(() => locks.list()))
+  ipcMain.handle('privacy:lockSessions', (_e, entries: Array<{ id: string; name?: string }>) =>
+    run(() => locks.lockSessions(Array.isArray(entries) ? entries : [])))
+  ipcMain.handle('privacy:unlockSessions', (_e, ids: string[]) => run(() => locks.unlockSessions(Array.isArray(ids) ? ids.map(String) : [])))
+  ipcMain.handle('privacy:lockMessages', (_e, sessionId: string, refs: MessageRef[], sessionName?: string) =>
+    run(() => ({ added: locks.lockMessages(String(sessionId || ''), Array.isArray(refs) ? refs : [], typeof sessionName === 'string' ? sessionName : undefined) })))
+  ipcMain.handle('privacy:unlockMessages', (_e, sessionId: string, refs?: MessageRef[]) =>
+    run(() => locks.unlockMessages(String(sessionId || ''), Array.isArray(refs) ? refs : undefined)))
+}
+
 export function registerIpcHandlers() {
+  installOwnerReadChannels()
+  registerPrivacyLockHandlers()
   registerDataAccessIpc(() => String(configService?.getMyWxidCleaned() || configService?.get('myWxid') || '').trim())
   registerStorageIpc({ config: () => { if (!configService) throw Error('Configuration unavailable'); return configService }, workspace: () => weportAiService.workspaceRootForStorage(), aiBusy: () => weportAiService.hasActiveRuns() })
   archiveLibraryRef = registerArchiveIpc({ config: () => { if (!configService) throw Error('配置尚未初始化'); return configService }, annotations: getAnnotationsService, resources: resolveResourcesPath, guardExport: async () => { await ensureInitialUpdatePolicy(); const error = compatibilityError(APP_VERSION, true); if (error) throw Error(error) } })
@@ -2491,6 +2542,7 @@ export function registerIpcHandlers() {
 
   // 配置
   ipcMain.handle('config:get', (_e, key: string) => {
+    if (key === 'privacyLocks') return undefined
     // 视频背景的透明降采样：渲染进程只管拿到「该播哪个文件」，转码与缓存全在
     // 主进程做（见 backgroundVideoService）。第一次返回原文件并启动后台转码，
     // 之后返回缓存 —— 启动路径永远不等 ffmpeg。
@@ -2545,6 +2597,7 @@ export function registerIpcHandlers() {
     return (configService as any)?.get(key)
   })
   ipcMain.handle('config:set', async (_e, key: string, value: unknown) => {
+    if (key === 'privacyLocks') throw new Error('Use the privacy API')
     if (wcdbService.isMaintenanceActive() && ['dbPath', 'myWxid', 'decryptKey', 'wxidConfigs'].includes(key)) {
       return { success: false, error: '数据库正在恢复快照，暂时无法切换账号' }
     }
@@ -2577,6 +2630,34 @@ export function registerIpcHandlers() {
     configService?.clear()
     messagePushService?.handleConfigCleared()
     return { success: true }
+  })
+  // issue #64：只重置一个账号的连接（数据库密钥、图片密钥、密钥库），其它账号、导出、AI 与外观设置保持不变。
+  ipcMain.handle('config:resetAccountConnection', async (_e, wxid: string) => {
+    if (wcdbService.isMaintenanceActive()) return { success: false, error: '数据库正在恢复快照，请稍后重试' }
+    const id = String(wxid || '').trim()
+    if (!id) return { success: false, error: '没有选择账号' }
+    try {
+      chatService.close()
+      const configs = ((configService as any)?.get('wxidConfigs') || {}) as Record<string, unknown>
+      if (id in configs) {
+        delete configs[id]
+        ;(configService as any)?.set('wxidConfigs', configs)
+      }
+      const current = String(configService?.get('myWxid') || '').trim()
+      const isCurrent = current === id || (configService as any)?.getMyWxidCleaned?.() === id
+      if (isCurrent) {
+        configService?.set('decryptKey', '')
+        configService?.set('imageXorKey', 0 as any)
+        configService?.set('imageAesKey', '')
+      }
+      const dbPath = String(configService?.get('dbPath') || '').trim()
+      const accountDir = dbPath ? resolveAccountDir(dbPath, id) : null
+      if (accountDir) await createKeyHealthService().clear({ accountDir })
+      messagePushService?.handleConfigCleared()
+      return { success: true }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
   ipcMain.handle('config:updateWxidEntry', async (_e, wxid: string, patch: Record<string, unknown>) => {
     if (wcdbService.isMaintenanceActive()) return { success: false, error: '数据库正在恢复快照，请稍后重试' }
@@ -3466,6 +3547,9 @@ export function registerIpcHandlers() {
     if (snsCacheMigrationInProgress) {
       return { success: false, error: '迁移任务正在进行中' }
     }
+    snsCacheMigrationInProgress = true
+    const task = TASK_KEY.snsCacheMigration
+    taskStatusService.begin(task, '准备迁移…')
     const sender = event.sender
     let lastProgress: SnsCacheMigrationProgressPayload = {
       status: 'running',
@@ -3478,6 +3562,12 @@ export function registerIpcHandlers() {
     }
     const emitProgress = (payload: SnsCacheMigrationProgressPayload) => {
       lastProgress = payload
+      taskStatusService.progress(task, {
+        progress: payload.total ? payload.current * 100 / payload.total : 0,
+        message: payload.message || '迁移朋友圈缓存',
+        detail: { current: payload.current, total: payload.total },
+        log: false,
+      })
       if (!sender.isDestroyed()) {
         sender.send('sns:cacheMigrationProgress', payload)
       }
@@ -3488,7 +3578,6 @@ export function registerIpcHandlers() {
         emitProgress({ status: 'done', phase: 'done', current: 0, total: 0, copied: 0, skipped: 0, remaining: 0, message: '无需迁移' })
         return { success: true, copied: 0, skipped: 0, totalFiles: 0, message: '无需迁移' }
       }
-      snsCacheMigrationInProgress = true
       const result = await runLegacySnsCacheMigration(plan, emitProgress)
       return { success: true, ...result }
     } catch (error) {
@@ -3497,6 +3586,8 @@ export function registerIpcHandlers() {
       return { success: false, error: message }
     } finally {
       snsCacheMigrationInProgress = false
+      const failed = lastProgress.status === 'error'
+      taskStatusService.end(task, failed ? 'failed' : 'done', { error: failed ? lastProgress.message : undefined })
     }
   })
 
@@ -3657,16 +3748,30 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
     annualReportYearsLoadTasks.set(key, task)
     return { success: true }
   })
+  // Persist progress across renderer recreation. Never put report contents in task snapshots.
+  const trackReport = async (key: string, run: () => Promise<{ success: boolean; error?: string }>) => {
+    if (taskStatusService.get(key).status === 'running') return { success: false, error: '报告正在生成中' }
+    taskStatusService.begin(key, '准备生成…')
+    try {
+      const result = await run()
+      taskStatusService.end(key, result.success ? 'done' : 'failed', { error: result.error })
+      return result
+    } catch (error) {
+      taskStatusService.end(key, 'failed', { error: String(error) })
+      throw error
+    }
+  }
   ipcMain.handle('annualReport:generateReport', async (_e, year: number) => {
     const cfg = configService
     if (!cfg) return { success: false, error: '配置服务未就绪' }
-    return generateAnnualReportInWorker(Number(year) || 0, (progress) => {
+    return trackReport(TASK_KEY.annualReport, () => generateAnnualReportInWorker(Number(year) || 0, (progress) => {
+      taskStatusService.progress(TASK_KEY.annualReport, { progress: progress.progress, message: progress.status })
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {
           win.webContents.send('annualReport:progress', progress)
         }
       }
-    })
+    }))
   })
   ipcMain.handle('dualReport:generateReport', async (_e, payload: { friendUsername: string; year: number }) => {
     const cfg = configService
@@ -3688,9 +3793,9 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
     const userDataPath = app.getPath('userData')
     const workerPath = join(__dirname, 'dualReportWorker.js')
 
-    return await new Promise((resolve) => {
+    return trackReport(TASK_KEY.dualReport, () => new Promise((resolve) => {
       const worker = new Worker(workerPath, {
-        workerData: { year, friendUsername, dbPath, decryptKey, myWxid: wxid, resourcesPath, userDataPath, logEnabled, excludeWords },
+        workerData: { year, friendUsername, dbPath, decryptKey, myWxid: wxid, resourcesPath, userDataPath, logEnabled, excludeWords, privacyLocks: privacyLocks().exportSnapshot() },
       })
 
       const cleanup = () => {
@@ -3699,6 +3804,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
 
       worker.on('message', async (msg: any) => {
         if (msg && msg.type === 'dualReport:progress') {
+          taskStatusService.progress(TASK_KEY.dualReport, { progress: Number(msg.data?.progress) || 0, message: msg.data?.status })
           for (const win of BrowserWindow.getAllWindows()) {
             if (!win.isDestroyed()) {
               win.webContents.send('dualReport:progress', msg.data)
@@ -3757,12 +3863,10 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
       })
 
       worker.on('exit', (code) => {
-        if (code !== 0) {
-          cleanup()
-          resolve({ success: false, error: `双人报告线程异常退出: ${code}` })
-        }
+        cleanup()
+        resolve({ success: false, error: `双人报告线程异常退出: ${code}` })
       })
-    })
+    }))
   })
 
   ipcMain.handle('annualReport:exportImages', async (_e, payload: { baseDir: string; folderName: string; images: Array<{ name: string; dataUrl: string }> }) => {
@@ -4299,6 +4403,9 @@ function demoConfigValue(key: string): unknown {
       return { [DEMO_WXID]: { decryptKey: DEMO_DECRYPT_KEY, updatedAt: 0 } }
     case 'lastTab':
       return 'connect'
+    // v1.3.5：界面语言。截图/巡检用 WEPORT_SCREENSHOT_LANGUAGE=en 检查英文排版。
+    case 'language':
+      return process.env.WEPORT_SCREENSHOT_LANGUAGE || 'zh-CN'
     // v1.0.1 主题模型：明暗 × 强调色。截图模式据此可以整套切到浅色
     // （capture-ui.ps1 -LightMode），用来验证浅色模式不是只改了背景色。
     case 'appearanceMode':
@@ -5510,7 +5617,7 @@ async function runV09DumpMode() {
   const clickTab = async (label: string) => {
     if (label === '诊断') {
       await clickTab('设置')
-      return wc.executeJavaScript(`(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find(x => (x.textContent || '').startsWith('诊断')); b?.click(); return { ok: !!b } })()`)
+      return wc.executeJavaScript(`(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find(x => (x.dataset.navLabel || '').startsWith('诊断')); b?.click(); return { ok: !!b } })()`)
     }
     const r = await wc.executeJavaScript(`
       (() => {
@@ -5879,7 +5986,7 @@ const groupDetailDom = results.groupDetail as Record<string, any>
     log(`afterAnaClick = ${JSON.stringify(afterAna)}`)
     // 分析模块会记住上次进入的视图（全局/群聊）——若不在入口页，先返回入口
     await wc.executeJavaScript(`(() => {
-      const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择'));
+      const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => /返回选择|Back to selection/.test(x.textContent));
       back?.click();
       return !!back;
     })()`)
@@ -5926,7 +6033,7 @@ const groupDetailDom = results.groupDetail as Record<string, any>
       (() => {
         // 编辑器默认收起，先点「新建任务」把它展开再量：v1.0 的布局是
         // 「列表占满宽 + 编辑器（展开时）在列表上方」。
-        const btn = Array.from(document.querySelectorAll('.webot-toolbar-actions button')).find((x) => x.textContent.includes('新建任务'));
+        const btn = document.querySelector('.webot-toolbar-actions .primary-btn');
         btn?.click();
         return { opened: !!btn };
       })()
@@ -6235,12 +6342,12 @@ async function runScreenshotMode() {
     if (label === '诊断') {
       await clickTab('设置')
       await sleep(100)
-      return mainWindow?.webContents.executeJavaScript(`(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find(x => (x.textContent || '').startsWith('诊断')); b?.click(); return !!b })()`, true).catch(() => false) ?? false
+      return mainWindow?.webContents.executeJavaScript(`(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find(x => (x.dataset.navLabel || '').startsWith('诊断')); b?.click(); return !!b })()`, true).catch(() => false) ?? false
     }
     return (mainWindow?.webContents
       .executeJavaScript(
         // 精确优先（同 runScreenshotMode 的说明）：「设置」不能被「消息通知设置」抢走
-        `(() => { const items = Array.from(document.querySelectorAll('.tab, .rail-item')); const want = ${JSON.stringify(label)}; const b = items.find((el) => el.dataset.navLabel === want) || items.find((el) => (el.textContent || '').trim() === want) || items.find((el) => (el.textContent || '').includes(want)); if (b) { b.click(); return true } return false })()`,
+        `(() => { const items = Array.from(document.querySelectorAll('.tab, .rail-item')); const want = ${JSON.stringify(label)}; const b = items.find((el) => el.dataset.navLabel === want || el.dataset.navLabel?.startsWith(want)) || items.find((el) => (el.textContent || '').trim() === want) || items.find((el) => (el.textContent || '').includes(want)); if (b) { b.click(); return true } return false })()`,
         true,
       )
       .catch(() => false) ?? Promise.resolve(false))
@@ -7015,7 +7122,7 @@ async function runScreenshotMode() {
     await clickTab('分析')
     await sleep(400)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择')); back?.click(); return !!back; })()`,
+      `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => /返回选择|Back to selection/.test(x.textContent)); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
     // 真实数据的详细图表与词云是异步加载的：等到加载提示消失（最多 90 秒）再截图
@@ -7070,7 +7177,7 @@ async function runScreenshotMode() {
     await sleep(500)
     await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择')); back?.click(); return !!back; })()`,
+      `(() => { const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => /返回选择|Back to selection/.test(x.textContent)); back?.click(); return !!back; })()`,
       true,
     ).catch(() => false)
     await waitForDom('.analytics-tab', isRealScreenshotMode ? 120 : 40)
@@ -7090,7 +7197,7 @@ async function runScreenshotMode() {
   await captureV09('dual', 'dual-report.png', ['.dual-report-result', '.dual-report-hero', '.dual-report-friend'], async () => {
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => x.textContent.includes('返回选择'));
+         const back = Array.from(document.querySelectorAll('.v09-actions .chip, .v09-toolbar .chip')).find((x) => /返回选择|Back to selection/.test(x.textContent));
          back?.click();
          return !!back;
        })()`,
@@ -7118,7 +7225,7 @@ async function runScreenshotMode() {
     await sleep(700)
     const clicked = await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('button')).find((x) => x.textContent.includes('检测结果'));
+         const b = document.querySelector('[data-mute-report]');
          b?.click();
          return !!b;
        })()`,
@@ -7146,7 +7253,7 @@ async function runScreenshotMode() {
     await mainWindow.webContents
       .executeJavaScript(
         `(() => {
-           const close = Array.from(document.querySelectorAll('.modal-backdrop button')).find((b) => b.textContent.trim() === '关闭');
+           const close = document.querySelector('[aria-labelledby="mute-report-title"] .modal-actions button:last-child');
            if (close) { close.click(); return true; }
            const backdrop = document.querySelector('.modal-backdrop');
            if (backdrop) { backdrop.click(); return true; }
@@ -7200,7 +7307,7 @@ async function runScreenshotMode() {
     await sleep(300)
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => (x.textContent || '').trim().startsWith('数据'));
+         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => (x.dataset.navLabel || '').trim().startsWith('数据'));
          b?.click();
          return !!b;
        })()`,
@@ -7226,7 +7333,7 @@ async function runScreenshotMode() {
     await sleep(300)
     // 上一步停在「数据」分类；回到默认的「常规」分类
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => (x.textContent || '').trim().startsWith('常规')); b?.click(); return !!b; })()`,
+      `(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => (x.dataset.navLabel || '').trim().startsWith('常规')); b?.click(); return !!b; })()`,
       true,
     ).catch(() => false)
     await sleep(400)
@@ -7235,7 +7342,7 @@ async function runScreenshotMode() {
   await captureV09('settings-appearance', 'settings-appearance.png', ['.theme-card', '.settings-pane'], async () => {
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.textContent.includes('外观'));
+         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.dataset.navLabel.includes('外观'));
          b?.click();
          return !!b;
        })()`,
@@ -7253,7 +7360,7 @@ async function runScreenshotMode() {
   await captureV09('settings-ai', 'settings-ai.png', ['.ai-profile-layout'], async () => {
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.textContent.includes('AI 服务'));
+         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.dataset.navLabel.includes('AI 服务'));
          b?.click();
          return !!b;
        })()`,
@@ -7266,7 +7373,7 @@ async function runScreenshotMode() {
   await captureV09('settings-connect', 'settings-connect.png', ['.mcp-panel', '.settings-pane'], async () => {
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.textContent.includes('接口'));
+         const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.dataset.navLabel.includes('接口'));
          b?.click();
          return !!b;
        })()`,
@@ -7284,7 +7391,7 @@ async function runScreenshotMode() {
   // WeBot 编辑器：点「新建任务」展开表单，断言内部两栏网格真的存在。
   await captureV09('webot-editor', 'webot-editor.png', ['.webot-editor-grid', '.webot-editor'], async () => {
     await mainWindow!.webContents.executeJavaScript(
-      `(() => { const b = Array.from(document.querySelectorAll('.webot-toolbar-actions button')).find((x) => x.textContent.includes('新建任务')); b?.click(); return !!b; })()`,
+      `(() => { const b = document.querySelector('.webot-toolbar-actions .primary-btn'); b?.click(); return !!b; })()`,
       true,
     ).catch(() => false)
     await sleep(500)
@@ -7298,7 +7405,7 @@ async function runScreenshotMode() {
     await sleep(300)
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const close = Array.from(document.querySelectorAll('.webot-editor-head button')).find((x) => x.textContent.includes('关闭'));
+         const close = document.querySelector('.webot-editor-head .ghost-btn');
          close?.click();
          return !!close;
        })()`,
@@ -7371,7 +7478,7 @@ async function runScreenshotMode() {
     await sleep(400)
     await mainWindow!.webContents.executeJavaScript(
       `(() => {
-         const b = Array.from(document.querySelectorAll('.weclone-new')).find((x) => x.textContent.includes('新建 WeClone'));
+         const b = document.querySelector('.weclone-new');
          b?.click();
          return !!b;
        })()`,
@@ -7429,7 +7536,7 @@ async function runScreenshotMode() {
     // 编辑器在这一步是收起的（切换标签会重挂载 WeBot 页面），而它恰恰是最需要
     // 验证响应式的那块：窄窗口下两栏要能塌成一栏。先展开再截图兼测量。
     await mainWindow.webContents.executeJavaScript(
-      `(() => { const b = Array.from(document.querySelectorAll('.webot-toolbar-actions button')).find((x) => x.textContent.includes('新建任务')); b?.click(); return !!b; })()`,
+      `(() => { const b = document.querySelector('.webot-toolbar-actions .primary-btn'); b?.click(); return !!b; })()`,
       true,
     ).catch(() => false)
     await sleep(600)
@@ -7514,7 +7621,7 @@ async function runScreenshotMode() {
           await clickTab('设置')
           await sleep(700)
           await mainWindow.webContents.executeJavaScript(
-            `(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.textContent.includes(${JSON.stringify(section)})); b?.click(); return !!b })()`,
+            `(() => { const b = Array.from(document.querySelectorAll('.settings-nav-item')).find((x) => x.dataset.navLabel.includes(${JSON.stringify(section)})); b?.click(); return !!b })()`,
             true,
           ).catch(() => false)
           await sleep(700)
@@ -8674,7 +8781,13 @@ export async function startEngineServices(
   process.env.WEPORT_RESOURCES_PATH = resolveResourcesPath()
   process.env.WEPORT_USER_DATA_PATH = app.getPath('userData')
 
-  configService = ConfigService.getInstance()
+  const config = ConfigService.getInstance()
+  configService = config
+  privacyLocks().bindStore({
+    read: () => config.get('privacyLocks'),
+    write: value => config.set('privacyLocks', value),
+    accountId: () => config.getMyWxidCleaned() || config.get('myWxid'),
+  })
   const protectedStorage = [String(configService.get('dbPath') || ''), configService.getAccountDir() || ''].filter(Boolean)
   await applyPreparedStorageRelocation(app.getPath('userData'), protectedStorage)
   await applyPreparedStorageCleanup(app.getPath('userData'), protectedStorage)

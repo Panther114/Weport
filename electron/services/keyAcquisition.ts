@@ -152,7 +152,7 @@ export function planKeyAcquisition(input: AcquisitionPlanInput): AcquisitionPlan
   if (!scanSupported && input.platform !== 'win32') {
     notes.push(
       input.platform === 'darwin'
-        ? 'macOS 没有免登录路径：微信是加固签名 + 沙盒进程，`task_for_pid` 会被系统拒绝，只能在微信启动瞬间捕获密钥。'
+        ? 'macOS 不支持免登录读取密钥，只能在微信启动时自动获取。'
         : 'Linux 没有免登录路径：读取密钥需要 ptrace 断点并提权（会弹一次 sudo 提示），只能在微信启动瞬间捕获密钥。'
     )
   }
@@ -203,19 +203,20 @@ export function describeAcquisitionFailure(args: {
   reasons: { existing?: string; scan?: string; hook?: string }
   plan: AcquisitionPlan
 }): string {
-  const lines: string[] = []
+  const lines: string[] = ['未获取到密钥。']
   const blocking = args.report.blocking
   if (blocking.length > 0) {
-    lines.push(...blocking.map((item) => `${item.message}${item.action ? ` ${item.action}` : ''}`))
+    lines.push('前置检查结果：')
+    lines.push(...blocking.map((item, index) => `${index + 1}) ${item.message}${item.action ? ` ${item.action}` : ''}`))
   } else {
-    lines.push('密钥没有取到，但前置条件都满足 —— 说明是 Weport 这一侧没成功。')
+    lines.push('自动获取没有成功。请查看下面的失败原因，或手动填写密钥。')
   }
   lines.push('---')
   if (args.reasons.existing) lines.push(`已有密钥：${args.reasons.existing}`)
   if (args.reasons.scan) lines.push(`免登录扫描：${args.reasons.scan}`)
   else if (!args.plan.scanSupported && args.plan.notes.length > 0) lines.push(`免登录扫描：${args.plan.notes[0]}`)
   if (args.plan.steps.includes('hook') && args.reasons.hook) lines.push(`登录捕获：${args.reasons.hook}`)
-  lines.push('请在「连接微信」页面粘贴有效的 64 位账号级密钥；也可完全退出并重新打开微信，再用登录捕获获取密钥。')
+  lines.push('可以在「连接微信」中粘贴 64 位数据库密钥；也可以完全退出微信后重新打开，再试一次自动获取。')
   return lines.join('\n')
 }
 

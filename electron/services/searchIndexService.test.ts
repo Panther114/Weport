@@ -4,6 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { createHash } from 'crypto'
 import { createServer } from 'http'
+import { PrivacyLockService, setPrivacyLocksForTest } from './privacyLockService'
 import { SearchIndexService, type SearchIndexDocSource, type SearchIndexServiceOptions } from './searchIndexService'
 
 /**
@@ -724,6 +725,29 @@ describe('损坏索引容忍', () => {
 })
 
 describe('查询', () => {
+  it('applies locks to a previously built corpus before pagination and count calculation', async () => {
+    const service = createService()
+    await service.build()
+    const request = { text: '项目复盘会议', scope: { sessionIds: ['wxid_alice'] }, limit: 1 }
+    const before = await service.query(request)
+    expect(before.total).toBeGreaterThan(1)
+    const first = before.hits[0]
+    const locks = new PrivacyLockService(null)
+    locks.useSnapshot('wxid_test', { sessions: {}, messages: {} })
+    setPrivacyLocksForTest(locks)
+    try {
+      locks.lockMessages(first.sessionId, [{ localId: first.localId, createTime: first.ts }])
+      const next = await service.query(request)
+      expect(next.total).toBe(before.total - 1)
+      expect(next.hits).toHaveLength(1)
+      expect(next.hits[0].localId).not.toBe(first.localId)
+      locks.lockSessions([{ id: first.sessionId }])
+      expect(await service.query(request)).toMatchObject({ total: 0, hits: [] })
+    } finally {
+      setPrivacyLocksForTest(null)
+    }
+  })
+
   it('中文多字查询：命中、片段、高亮都对得上，且带时长', async () => {
     await createService().build()
     const service = createService()

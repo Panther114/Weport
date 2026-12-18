@@ -76,7 +76,8 @@ export default function AiSettingsModal({
   const [profiles, setProfiles] = useState(setup.profiles || [])
   const [catalog, setCatalog] = useState(setup.catalog || [])
   const [activeProfileId, setActiveProfileId] = useState(setup.activeProfileId || '')
-  const [editingId, setEditingId] = useState<string | null>(setup.activeProfileId || setup.profiles?.[0]?.id || null)
+  // v1.3.5：列表默认全部收起，点「编辑」才展开那一行。
+  const [editingId, setEditingId] = useState<string | null>(null)
   const initial = setup.profiles?.find((p) => p.id === (setup.activeProfileId || setup.profiles?.[0]?.id))
   const [draft, setDraft] = useState({
     name: initial?.name || '新 AI 服务',
@@ -267,7 +268,8 @@ export default function AiSettingsModal({
       }
       const next = await refreshSetup()
       if (result.profile) {
-        setEditingId(result.profile.id)
+        // 新添加的服务直接开始使用，列表里保持收起。
+        setEditingId(null)
         setDraft({
           name: result.profile.name,
           providerId: result.profile.providerId,
@@ -451,8 +453,8 @@ export default function AiSettingsModal({
     setSaving(true)
     setError('')
     try {
-      // 若当前无可编辑的 profile（首次使用且尚未添加），跳过 profile 保存，仅保存其他设置
-      if (editingId || profiles.length > 0) {
+      // 只有展开编辑的那一个服务需要一起保存；没有展开时只保存下面的其它设置。
+      if (editingId) {
         if (!(await saveProfile())) return
       }
       await api.ai.setSetup({
@@ -499,9 +501,9 @@ export default function AiSettingsModal({
         <div className="ai-profile-layout">
           <section className="ai-settings-section ai-provider-block" aria-label="AI 服务列表">
             <div className="ai-settings-sec-head">
-              <KeyRound size={13} /> AI 提供商
+              <KeyRound size={13} /> AI 服务
               <span className="ai-sec-hint">
-                {profiles.length > 0 ? `${profiles.length} 个服务 · 密钥只存本机` : '还没有配置'}
+                {profiles.length > 0 ? `${profiles.length} 个 · 密钥只保存在本机` : '还没有添加'}
               </span>
               <button type="button" className="secondary-btn ai-sec-action" onClick={startAdd}>
                 <Plus size={13} /> 添加
@@ -510,125 +512,91 @@ export default function AiSettingsModal({
 
             {profiles.length === 0 ? (
               <div className="ai-editor-empty">
-                <p>还没有配置任何 AI 提供商。</p>
+                <p>添加一个 AI 服务后即可使用 WeportAI：选择服务商，填入 API 密钥，再选择模型。</p>
                 <button type="button" className="primary-btn" onClick={openAddDialog}>
-                  <Plus size={13} /> 添加第一个提供商
+                  <Plus size={13} /> 添加 AI 服务
                 </button>
               </div>
             ) : (
-              /* 卡片网格：一张卡 = 一条可用配置（当前哪个、哪个模型、密钥有没有），
-                 点卡片进编辑。原来是「窄列表 + 更窄的编辑器」两栏，字段标签被挤成
-                 一条缝，用户看到的就是"乱七八糟"。 */
+              /* v1.3.5：整宽单列。一行一个服务，编辑表单直接展开在这一行下面，
+                 不再在列表下方放一块常驻的「服务详情」——那块在没选中时只是一段空白说明。 */
               <div className="ai-profile-cards">
                 {profiles.map((profile) => {
                   const active = profile.id === activeProfileId
                   const editing = profile.id === editingId
+                  const provider = catalog.find((entry) => entry.id === profile.providerId)
+                  const custom = Boolean(provider?.allowCustomBaseUrl || profile.providerId === 'custom')
                   return (
                     <article
                       key={profile.id}
                       className={`ai-profile-card${active ? ' active' : ''}${editing ? ' editing' : ''}`}
                     >
-                      <button type="button" className="ai-profile-card-main" onClick={() => startEdit(profile)}>
-                        <span className="ai-profile-card-head">
-                          <strong>{profile.name}</strong>
-                          {active ? <em className="ai-profile-badge">当前</em> : null}
-                          {editing ? <em className="ai-profile-badge editing">编辑中</em> : null}
-                        </span>
-                        <span className="ai-profile-card-meta">
-                          <span className="ai-kv">
-                            <i>模型</i>
-                            <b>{profile.model || '未选择'}</b>
+                      <div className="ai-profile-card-row">
+                        <button type="button" className="ai-profile-card-main" aria-expanded={editing} onClick={() => (editing ? setEditingId(null) : startEdit(profile))}>
+                          <span className="ai-profile-card-head">
+                            <strong>{profile.name}</strong>
+                            {active ? <em className="ai-profile-badge">正在使用</em> : null}
                           </span>
-                          <span className="ai-kv">
-                            <i>提供商</i>
-                            <b>{profile.providerId}</b>
+                          <span className="ai-profile-card-meta">
+                            <span>{provider?.name || profile.providerId}</span>
+                            <span className="ai-profile-model">{profile.model || '未选择模型'}</span>
+                            <span className={profile.hasApiKey ? '' : 'warn'}>{profile.hasApiKey ? `密钥 ${profile.apiKeyHint || '已保存'}` : '缺少密钥'}</span>
+                            {custom ? <span>{profile.protocol}</span> : null}
                           </span>
-                          <span className="ai-kv">
-                            <i>密钥</i>
-                            <b className={profile.hasApiKey ? '' : 'warn'}>{profile.hasApiKey ? profile.apiKeyHint || '已配置' : '未配置'}</b>
-                          </span>
-                          <span className="ai-kv">
-                            <i>协议</i>
-                            <b>{profile.protocol}</b>
-                          </span>
-                        </span>
-                      </button>
-                      {profile.discovery?.error ? <p className="ai-profile-discovery-error">{profile.discovery.error}</p> : null}
-                      <div className="ai-profile-card-actions">
-                        {active ? null : (
-                          <button type="button" className="ghost-btn" onClick={() => void activate(profile.id)}>
-                            启用
+                        </button>
+                        <div className="ai-profile-card-actions">
+                          {active ? null : (
+                            <button type="button" className="ghost-btn" onClick={() => void activate(profile.id)}>
+                              设为使用
+                            </button>
+                          )}
+                          <button type="button" className="ghost-btn" onClick={() => (editing ? setEditingId(null) : startEdit(profile))}>
+                            {editing ? '收起' : '编辑'}
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="ghost-btn"
-                          onClick={() => void discover(profile.id)}
-                          disabled={discovering === profile.id}
-                        >
-                          <RefreshCw size={12} /> {discovering === profile.id ? '读取中' : '发现模型'}
-                        </button>
-                        <button type="button" className="ghost-btn danger-text" onClick={() => void removeProfile(profile.id)}>
-                          {confirmDelete === profile.id ? '再次确认删除' : '删除'}
-                        </button>
+                          <button
+                            type="button"
+                            className="ghost-btn"
+                            title="重新连接服务并刷新可用模型"
+                            onClick={() => void discover(profile.id)}
+                            disabled={discovering === profile.id}
+                          >
+                            <RefreshCw size={12} /> {discovering === profile.id ? '读取中' : '刷新模型'}
+                          </button>
+                          <button type="button" className="ghost-btn danger-text" onClick={() => void removeProfile(profile.id)}>
+                            {confirmDelete === profile.id ? '确认删除' : '删除'}
+                          </button>
+                        </div>
                       </div>
+                      {profile.discovery?.error ? <p className="ai-profile-discovery-error">{profile.discovery.error}</p> : null}
+                      {editing ? (
+                        <div className="ai-profile-editor" aria-label={`编辑 ${profile.name}`}>
+                          <div className="ai-settings-grid ai-provider-fields">
+                            <div className="field"><label htmlFor="aiProfileName">配置名称</label><input id="aiProfileName" className="path-input ai-input-wide" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
+                            <div className="field"><label htmlFor="aiProvider">服务商</label><select id="aiProvider" className="path-input" value={draft.providerId} onChange={(e) => selectProvider(e.target.value)}>{catalog.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></div>
+                            <div className="field"><label htmlFor="aiApiKey">API 密钥</label><input id="aiApiKey" className="path-input ai-input-wide" type="password" value={draft.apiKey} placeholder={editingId ? `已保存 ${profiles.find((p) => p.id === editingId)?.apiKeyHint || '密钥'}；留空保持不变` : (selectedCatalog?.apiKeyOptional ? '本地服务可留空' : '粘贴 API 密钥')} onChange={(e) => { setDraft({ ...draft, apiKey: e.target.value }); setModelDiscoveryDone(false) }} autoComplete="off" spellCheck={false} /></div>
+                            <div className="field"><label htmlFor="aiModel">模型</label><select id="aiModel" className="path-input" value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} disabled={selectedModels.length === 0}><option value="">{selectedModels.length ? '选择模型' : '先获取模型列表'}</option>{selectedModels.map((model) => <option key={model} value={model}>{modelOptionLabel(model)}</option>)}</select></div>
+                            {(selectedCatalog?.allowCustomBaseUrl || selectedCatalog?.id === 'custom') && <div className="field ai-provider-custom-url"><label htmlFor="aiBaseUrl">自定义接口地址</label><input id="aiBaseUrl" className="path-input ai-input-wide" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} spellCheck={false} /></div>}
+                            {(selectedCatalog?.allowCustomBaseUrl || selectedCatalog?.id === 'custom') && <div className="field"><label htmlFor="aiProtocol">协议</label><select id="aiProtocol" className="path-input" value={draft.protocol} onChange={(e) => setDraft({ ...draft, protocol: e.target.value as ProviderProtocol })}>{(selectedCatalog?.protocolOptions || [selectedCatalog?.protocol || draft.protocol]).map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}</select></div>}
+                            {/* 这里曾经有一块「选中模型的价格明细」（输入/输出/缓存读写/推理
+                                + 来源）。定价估算在 v1.0.1 整体移除：覆盖不到用户实际在用的
+                                服务商，有值的时候也只是估算 —— 见 WeportAiPanel 顶部的说明。 */}
+                          </div>
+                          <div className="ai-profile-editor-foot">
+                            <div className="ai-profile-discovery">
+                              <button type="button" className="ghost-btn" onClick={() => void fetchDraftModels()} disabled={saving || fetchingModels || Boolean(discovering)}><RefreshCw size={12} /> {fetchingModels || discovering ? '正在获取模型…' : '获取模型列表'}</button>
+                              <span className="ai-profile-discovery-hint">{modelDiscoveryDone ? `已获取 ${fetchedModels.length} 个模型` : '用这个密钥连接服务并读取可用模型'}</span>
+                            </div>
+                            <div className="ai-profile-editor-actions">
+                              <button type="button" className="ghost-btn" onClick={() => setEditingId(null)} disabled={saving}>取消</button>
+                              <button type="button" className="primary-btn" disabled={saving || (!editingId && !modelDiscoveryDone)} onClick={() => void saveProfile()}>{saving ? '保存中…' : '保存'}</button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
                     </article>
                   )
                 })}
               </div>
-            )}
-          </section>
-
-          <section className="ai-settings-section ai-profile-editor" aria-label="编辑服务">
-            <div className="ai-settings-sec-head">
-              <Settings2 size={13} /> {editingId ? '编辑服务' : '服务详情'}
-              <span className="ai-sec-hint">
-                {editingId
-                  ? profiles.find((p) => p.id === editingId)?.name || ''
-                  : '从上面选一张卡片编辑，或点「添加」新建一个'}
-              </span>
-            </div>
-            {!editingId ? (
-              <div className="ai-editor-empty">
-                <p>
-                  {profiles.length === 0
-                    ? '先添加一个提供商：选服务 → 填密钥 → 获取模型 → 保存。'
-                    : '选一张卡片开始编辑，或者「添加」一个新的提供商。'}
-                </p>
-                {profiles.length > 0 ? (
-                  <button type="button" className="secondary-btn" onClick={() => profiles[0] && startEdit(profiles[0])}>
-                    编辑 “{profiles[0].name}”
-                  </button>
-                ) : null}
-                <button type="button" className="secondary-btn" onClick={startAdd}>
-                  <Plus size={13} /> 添加新提供商
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="ai-settings-grid ai-provider-fields">
-                  <div className="field"><label htmlFor="aiProfileName">配置名称</label><input id="aiProfileName" className="path-input ai-input-wide" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
-                  <div className="field"><label htmlFor="aiProvider">Provider</label><select id="aiProvider" className="path-input" value={draft.providerId} onChange={(e) => selectProvider(e.target.value)}>{catalog.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></div>
-                  <div className="field"><label htmlFor="aiApiKey">API key</label><input id="aiApiKey" className="path-input ai-input-wide" type="password" value={draft.apiKey} placeholder={editingId ? `已保存 ${profiles.find((p) => p.id === editingId)?.apiKeyHint || '密钥'}；留空保持不变` : (selectedCatalog?.apiKeyOptional ? '本地服务可留空' : '输入 API key')} onChange={(e) => { setDraft({ ...draft, apiKey: e.target.value }); setModelDiscoveryDone(false) }} autoComplete="off" spellCheck={false} /></div>
-                  <div className="field"><label htmlFor="aiModel">Model</label><select id="aiModel" className="path-input" value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} disabled={selectedModels.length === 0}><option value="">{selectedModels.length ? '选择模型' : '先获取模型列表'}</option>{selectedModels.map((model) => <option key={model} value={model}>{modelOptionLabel(model)}</option>)}</select></div>
-                  {(selectedCatalog?.allowCustomBaseUrl || selectedCatalog?.id === 'custom') && <div className="field ai-provider-custom-url"><label htmlFor="aiBaseUrl">自定义接口地址</label><input id="aiBaseUrl" className="path-input ai-input-wide" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} spellCheck={false} /></div>}
-                  {(selectedCatalog?.allowCustomBaseUrl || selectedCatalog?.id === 'custom') && <div className="field"><label htmlFor="aiProtocol">协议</label><select id="aiProtocol" className="path-input" value={draft.protocol} onChange={(e) => setDraft({ ...draft, protocol: e.target.value as ProviderProtocol })}>{(selectedCatalog?.protocolOptions || [selectedCatalog?.protocol || draft.protocol]).map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}</select></div>}
-                  {/* 这里曾经有一块「选中模型的价格明细」（输入/输出/缓存读写/推理
-                      + 来源）。定价估算在 v1.0.1 整体移除：覆盖不到用户实际在用的
-                      服务商，有值的时候也只是估算 —— 见 WeportAiPanel 顶部的说明。 */}
-                </div>
-                <div className="ai-profile-editor-foot">
-                  <div className="ai-profile-discovery">
-                    <button type="button" className="ghost-btn" onClick={() => void fetchDraftModels()} disabled={saving || fetchingModels || Boolean(discovering)}><RefreshCw size={12} /> {fetchingModels || discovering ? '正在获取模型…' : '获取模型列表'}</button>
-                    <span className="ai-profile-discovery-hint">{modelDiscoveryDone ? `已获取 ${fetchedModels.length} 个模型` : '验证 API key 并读取可用模型'}</span>
-                    {editingId && profiles.find((p) => p.id === editingId)?.discovery?.error && <span className="ai-profile-discovery-error">{profiles.find((p) => p.id === editingId)?.discovery?.error}</span>}
-                  </div>
-                  <div className="ai-profile-editor-actions">
-                    <button type="button" className="ghost-btn" onClick={() => setEditingId(null)} disabled={saving}>取消</button>
-                    <button type="button" className="primary-btn" disabled={saving || (!editingId && !modelDiscoveryDone)} onClick={() => void saveProfile()}>{saving ? '保存中…' : '保存 profile'}</button>
-                  </div>
-                </div>
-              </>
             )}
           </section>
         </div>
@@ -655,8 +623,8 @@ export default function AiSettingsModal({
               <div className="ai-add-title">
                 <div className="ai-add-icon"><Sparkles size={16} /></div>
                 <div>
-                  <h3 id="ai-add-title">添加 AI 提供商</h3>
-                  <p>从目录挑选提供商，验证密钥后选择模型，创建即可启用</p>
+                  <h3 id="ai-add-title">添加 AI 服务</h3>
+                  <p>选择服务商，填入 API 密钥并获取模型列表，然后选择模型。</p>
                 </div>
               </div>
               <button type="button" className="icon-btn-ghost" aria-label="关闭" onClick={() => !addSaving && setAddOpen(false)}><XCircle size={16} /></button>
@@ -665,7 +633,7 @@ export default function AiSettingsModal({
             {addError && <div className="ai-profile-error" style={{ marginBottom: 12 }}>{addError}</div>}
 
             <div className="ai-add-catalog">
-              <div className="ai-add-section-label"><span>① 选择提供商</span><small>{catalog.length} 个可用</small></div>
+              <div className="ai-add-section-label"><span>1. 服务商</span><small>{catalog.length} 个可用</small></div>
               <div className="ai-add-grid">
                 {catalog.map((entry) => {
                   const isSelected = addDraft.providerId === entry.id
@@ -692,11 +660,11 @@ export default function AiSettingsModal({
             </div>
 
             <div className="ai-add-form">
-              <div className="ai-add-section-label"><span>② 配置详情</span><small>带 * 为必填</small></div>
+              <div className="ai-add-section-label"><span>2. 密钥与模型</span><small>带 * 为必填</small></div>
               <div className="ai-settings-grid ai-provider-fields">
-                <div className="field"><label htmlFor="aiAddName">配置名称 *</label><input id="aiAddName" className="path-input ai-input-wide" value={addDraft.name} onChange={(e) => setAddDraft({ ...addDraft, name: e.target.value })} placeholder="例如：我的 DeepSeek" /></div>
-                <div className="field"><label htmlFor="aiAddKey">API Key {catalog.find((c) => c.id === addDraft.providerId)?.apiKeyOptional ? '(可选)' : '*'}</label>
-                  <input id="aiAddKey" className="path-input ai-input-wide" type="password" value={addDraft.apiKey} onChange={(e) => { setAddDraft({ ...addDraft, apiKey: e.target.value }); setAddDiscoveryDone(false) }} placeholder={catalog.find((c) => c.id === addDraft.providerId)?.apiKeyOptional ? '本地服务可留空' : '粘贴 API key'} autoComplete="off" spellCheck={false} />
+                <div className="field"><label htmlFor="aiAddName">配置名称 *</label><input id="aiAddName" className="path-input ai-input-wide" value={addDraft.name} onChange={(e) => setAddDraft({ ...addDraft, name: e.target.value })} placeholder="例如：DeepSeek 个人" /></div>
+                <div className="field"><label htmlFor="aiAddKey">API 密钥 {catalog.find((c) => c.id === addDraft.providerId)?.apiKeyOptional ? '(可选)' : '*'}</label>
+                  <input id="aiAddKey" className="path-input ai-input-wide" type="password" value={addDraft.apiKey} onChange={(e) => { setAddDraft({ ...addDraft, apiKey: e.target.value }); setAddDiscoveryDone(false) }} placeholder={catalog.find((c) => c.id === addDraft.providerId)?.apiKeyOptional ? '本地服务可留空' : '粘贴 API 密钥'} autoComplete="off" spellCheck={false} />
                 </div>
                 {(catalog.find((c) => c.id === addDraft.providerId)?.allowCustomBaseUrl || addDraft.providerId === 'custom') && (
                   <div className="field ai-provider-custom-url"><label htmlFor="aiAddBaseUrl">自定义接口地址 {catalog.find((c) => c.id === addDraft.providerId)?.id === 'azure-openai' ? '*' : ''}</label><input id="aiAddBaseUrl" className="path-input ai-input-wide" value={addDraft.baseUrl} onChange={(e) => setAddDraft({ ...addDraft, baseUrl: e.target.value })} placeholder="https://..." spellCheck={false} /></div>
@@ -715,7 +683,7 @@ export default function AiSettingsModal({
                       {addFetching ? '获取中…' : '获取模型'}
                     </button>
                   </div>
-                  <span className="ai-profile-discovery-hint">{addDiscoveryDone ? `✓ 已验证 · ${addFetchedModels.length} 个模型可用` : addFetching ? '正在验证密钥并拉取模型…' : '验证 API key 后自动刷新模型列表'}</span>
+                  <span className="ai-profile-discovery-hint">{addDiscoveryDone ? `密钥有效，${addFetchedModels.length} 个模型可用` : addFetching ? '正在连接服务…' : '点「获取模型」检查密钥并读取模型列表'}</span>
                 </div>
               </div>
             </div>
@@ -723,10 +691,10 @@ export default function AiSettingsModal({
             <div className="ai-add-actions">
               <button type="button" className="secondary-btn" disabled={addSaving} onClick={() => setAddOpen(false)}>取消</button>
               <button type="button" className="primary-btn" disabled={addSaving || !addDiscoveryDone || !addDraft.name.trim() || !addDraft.model.trim()} onClick={() => void saveAddProfile()}>
-                {addSaving ? '创建中…' : '确认添加并启用'}
+                {addSaving ? '正在添加…' : '添加并使用'}
               </button>
             </div>
-            <p className="hint" style={{ marginTop: 8, textAlign: 'center', fontSize: 11 }}>添加后将自动设为当前提供商，可在左侧列表随时切换</p>
+            <p className="hint" style={{ marginTop: 8, textAlign: 'center', fontSize: 11 }}>添加后立即开始使用；之后可以在列表中点「设为使用」切换</p>
           </div>
         </div>
   )
@@ -752,7 +720,7 @@ export default function AiSettingsModal({
     <div className="modal-backdrop" onClick={() => !saving && onClose?.()}>
       <div className="modal modal-wide ai-settings ai-provider-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
         <h3 id="ai-settings-title"><Sparkles size={15} /> WeportAI 设置</h3>
-        <p className="hint">服务配置按 profile 管理。API key 只在本机加密保存，列表、摘要和 discovery 结果都不会返回原始密钥。</p>
+        <p className="hint">每个 AI 服务单独保存。API 密钥加密保存在本机，界面上只显示末尾几位。</p>
         {body}
       </div>
       {addOpen && addOverlay}

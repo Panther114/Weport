@@ -29,6 +29,27 @@ import { groupAnalyticsService } from './groupAnalyticsService'
 import { dataAccessService, assertDataScope, restrictSearchResult, type DataAccessGrant } from './dataAccessService'
 import { retrieveIndexedMessages, lastIndexCommit, syncSearchIndex } from './searchRetrieval'
 import { activityOrder, attachText, describeMessage, iso, messagePage, SessionPages } from './mcpResults'
+import { imageFailure, loadMessageImage, messageImageSchema, type MessageImageDeps, type MessageImageRequest } from './mcpImage'
+
+/** Picture re-encode for `get_message_image`: JPEG, longest edge <= maxEdge (never upscaled). */
+async function resizeMessageImage(base64: string, maxEdge: number): Promise<{ data: string; mimeType: string }> {
+  const { nativeImage } = await import('electron')
+  const image = nativeImage.createFromBuffer(Buffer.from(base64, 'base64'))
+  if (image.isEmpty()) throw new Error('decode failed')
+  const { width, height } = image.getSize()
+  const scale = Math.min(1, maxEdge / Math.max(width, height))
+  const sized = scale < 1 ? image.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), quality: 'good' }) : image
+  return { data: sized.toJPEG(85).toString('base64'), mimeType: 'image/jpeg' }
+}
+
+function messageImage(request: MessageImageRequest) {
+  const deps: MessageImageDeps = {
+    getMessage: (identity) => chatService.getMessageByIdentity(identity),
+    getImageData: (identity) => chatService.getImageDataByIdentity(identity),
+    resize: resizeMessageImage,
+  }
+  return loadMessageImage(request, deps)
+}
 
 const sessionSchema = {
   limit: z.number().int().min(1).max(500).optional(),
@@ -116,6 +137,14 @@ class McpService {
       const result = await chatService.getMessages(sessionId, offset || 0, limit || 50, grant.from, grant.to)
       check(sessionId)
       return text({ ...messagePage({...result,messages:result.messages?.filter(row => row.createTime * 1000 >= grant.from && row.createTime * 1000 <= grant.to)},offset || 0), scope: { accountId: grant.accountId, from: grant.from, to: grant.to, fromIso:iso(grant.from), toIso:iso(grant.to) } })
+    })
+    server.registerTool('get_message_image', { description: 'Return the picture of one image message inside the authorized chats and dates. Pass sessionId plus localId and createTime from get_messages.', inputSchema: messageImageSchema }, async (args) => {
+      check(args.sessionId)
+      const ms = args.createTime * 1000
+      if (ms < grant.from || ms > grant.to) return imageFailure('This message is outside the authorized date range.')
+      const result = await messageImage(args)
+      check(args.sessionId)
+      return result
     })
     server.registerTool('search_messages', { description: 'Search only authorized chats and dates.', inputSchema: {
       keyword: z.string().min(1), sessionId: z.string().optional(), limit: z.number().int().min(1).max(200).optional(),
@@ -273,6 +302,16 @@ class McpService {
         // Keep the legacy messages field as an alias; entries are indexed hits with exact provenance.
         return text(searchResponse(result,refresh))
       },
+    )
+
+    server.registerTool(
+      'get_message_image',
+      {
+        title: '读取图片消息的图片',
+        description: '返回一条图片消息的图片本身（只读）。sessionId、localId、createTime 取自 get_messages 返回的图片消息。',
+        inputSchema: messageImageSchema,
+      },
+      async (args) => messageImage(args),
     )
 
     server.registerTool(

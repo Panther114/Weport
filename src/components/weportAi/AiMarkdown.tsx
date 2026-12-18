@@ -97,7 +97,7 @@ export default function AiMarkdown({ text, className }: { text: string; classNam
   // detach the anchor that FloatingLayer is measuring.
   const markup = useMemo(() => ({ __html: html }), [html])
   return <>
-    <div className={`ai-md${className ? ` ${className}` : ''}`}
+    <div className={`ai-md${className ? ` ${className}` : ''}`} translate="no"
       onPointerOver={event => void showSource(event.target)}
       onPointerOut={event => {
         const link = event.target instanceof Element ? event.target.closest('a.ai-evidence-link') : null

@@ -60,7 +60,7 @@ describe.skipIf(process.platform !== 'win32')('Windows database discovery (issue
     mkdirSync(join(paths.documents, 'xwechat_files', 'wxid_fixture', 'FileStorage', 'Image'), { recursive: true })
     const result = await new DbPathService().autoDetect()
     expect(result.success).toBe(false)
-    expect(result.error).toContain('微信 4.x')
+    expect(result.error).toContain('未找到微信数据目录')
     expect(result.error).toContain('手动选择')
   })
 })

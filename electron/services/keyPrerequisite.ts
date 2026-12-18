@@ -64,7 +64,7 @@ export interface PrereqReport {
 /** 每个自检项的结论文案（必须两两不同 —— 单测会断言）。 */
 export const PREREQ_MESSAGES: Record<PrereqId, string> = {
   'platform-scan-support':
-    '当前系统没有免登录路径：macOS 的微信是加固签名 + 沙盒进程，Linux 上需要 ptrace 断点并提权，两者都只能在**微信启动的瞬间**捕获密钥。',
+    '当前系统不支持免登录读取密钥，只能在微信启动时获取。',
   'wechat-installed':
     '未检测到微信客户端。',
   'wechat-running':
@@ -94,7 +94,7 @@ export const PREREQ_MESSAGES: Record<PrereqId, string> = {
 /** 每一项未通过时的**一行动作**。禁止出现"请重试"。 */
 export const PREREQ_ACTIONS: Record<PrereqId, string> = {
   'platform-scan-support':
-    '请用「③ 重启微信并捕获」这条流程：先完全退出微信，再重新打开（自动登录即可），Weport 会在进程启动瞬间捕获密钥；密钥只需捕获一次，之后长期有效。',
+    '请先完全退出微信，再重新打开并登录。Weport 会在启动时自动获取密钥，密钥只需获取一次。',
   'wechat-installed':
     '请先从腾讯官网安装微信 4.x，装好并登录一次后回到这里。',
   'wechat-running':

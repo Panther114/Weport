@@ -1,3 +1,4 @@
+import { installChatServiceGuards, privacyLocks } from './privacyLockService'
 import { exactServerId, quoteTarget } from './quoteReferences'
 import { taskStatusService, TASK_KEY } from './taskStatusService'
 import { needsGroupDisplayName } from './groupDisplayName'
@@ -13994,3 +13995,5 @@ class ChatService {
 }
 
 export const chatService = new ChatService()
+// v1.3.5 锁定：会话列表与消息结果在返回前统一过滤（覆盖 chatService 自己的缓存）。
+installChatServiceGuards(chatService, privacyLocks())

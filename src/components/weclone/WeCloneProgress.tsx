@@ -113,7 +113,7 @@ export default function WeCloneProgress({
           )}
           克隆生成进度
         </h3>
-        <span className="hint">全程在本机完成，档案与语料不会离开这台电脑</span>
+        <span className="hint">档案与语料保存在本机；生成时，所需的聊天片段会发送给所选 AI 服务</span>
         {running && elapsed && (
           <span className="weclone-progress-clock" title="已用时间（主进程在跑，切页面或最小化都不会中断）">
             <Clock size={11} />

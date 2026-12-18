@@ -1116,7 +1116,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                     title={c.title}
                   >
                     {c.invocation?.kind === 'automation' ? <Timer size={13} aria-label="WeBot" /> : <MessageSquareText size={13} strokeWidth={1.8} />}
-                    <span>{c.title}</span>
+                    <span translate="no">{c.title}</span>
                   </button>
                   <button className="ai-chat-del" title={pins.includes(c.id) ? '取消置顶' : '置顶'} onClick={() => {
                     const next = pins.includes(c.id) ? pins.filter(id => id !== c.id) : [...pins, c.id]
@@ -1176,7 +1176,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               type="button"
               className="ai-settings-btn"
               onClick={onOpenSettings}
-              title="AI 服务设置（提供商 · 模型 · 密钥）"
+              title="AI 服务设置（服务商 · 模型 · API 密钥）"
             >
               <Settings2 size={14} />
               设置
@@ -1257,7 +1257,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
 
         {setup && !setup.hasApiKey && (
           <div className="ai-warn-banner warn">
-            当前服务尚未配置 API key — 打开左下角「设置」完成提供商配置后才能使用。
+            当前 AI 服务还没有填写密钥。请打开左下角「设置」完成配置。
           </div>
         )}
 
@@ -1270,7 +1270,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               </div>
               <h2>WeportAI · 聊天历史分析助手</h2>
               <p>
-                基于所选 AI 提供商的本地聊天记录分析环境。它能跨会话查看某一天的完整时间线、搜索任意关键词、统计互动，
+                基于所选 AI 服务的本地聊天记录分析环境。它能跨会话查看某一天的完整时间线、搜索任意关键词、统计互动，
                 可将发现保存为当前对话笔记；开启顶栏记忆开关后，还可使用共享长期记忆。
               </p>
               <div className="ai-empty-tips">
@@ -1292,7 +1292,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             const calls = activity.flatMap(m => m.toolCalls || [])
             const failures = calls.filter(c => c.ok === false).length
             return <div className="ai-turn" key={prompt?.id || final?.id}>
-              {prompt && <div className="ai-msg user"><div className="ai-msg-bubble">{prompt.content}</div></div>}
+              {prompt && <div className="ai-msg user"><div className="ai-msg-bubble" translate="no">{prompt.content}</div></div>}
               {!!steps.length && <div className="ai-msg assistant">
                 {!!activity.length && <details className="ai-turn-activity">
                   <summary>处理过程 · {calls.length} 次工具调用{failures ? ' · ' + failures + ' 次失败' : ''}
@@ -1331,8 +1331,8 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                 </details>}
                 {answer?.content && <AiMarkdown text={answer.content} />}
                 {stats && <div className="ai-msg-stats" title={`解码 ${(stats.decodeMs / 1000).toFixed(1)} 秒，速度不含工具等待时间`}>
-                  <span>{stats.tokens.toLocaleString()} tokens</span>
-                  <span className="ai-msg-tps">{formatTokensPerSecond(stats.tokens * 1000 / stats.decodeMs)} tok/s</span>
+                  <span>{stats.tokens.toLocaleString()} 词元</span>
+                  <span className="ai-msg-tps">{formatTokensPerSecond(stats.tokens * 1000 / stats.decodeMs)} 词元/秒</span>
                   {stats.elapsedMs > 0 && <span>共 {(stats.elapsedMs / 1000).toFixed(1)} 秒</span>}
                 </div>}
               </div>}
@@ -1480,7 +1480,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                 <div className="ai-actions-menu">
                   <div className="ai-actions-head">快捷动作（在设置中管理）</div>
                   {actions.length === 0 ? (
-                    <div className="ai-actions-empty">还没有动作 — 在设置里添加</div>
+                    <div className="ai-actions-empty">还没有快捷动作。请在设置中添加。</div>
                   ) : (
                     actions.map((a) => (
                       <button
@@ -1581,7 +1581,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             {activeMemoryEnabled ? <MemoryClaims chatId={activeId || ''} /> : <p className="ai-ws-empty">此对话不能读取或写入共享记忆，可使用当前对话笔记。</p>}
             {notes.length === 0 ? (
               <div className="ai-ws-empty">
-                工作区暂无文件。notes/ 保存当前对话笔记；启用记忆的对话还可使用共享 memory/。
+                工作区暂无文件。笔记（notes/）保存当前对话笔记；启用记忆的对话还可使用共享记忆（memory/）。
               </div>
             ) : (
               <>
@@ -1589,7 +1589,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                   <>
                     <div className="ai-ws-group">
                       <MemoryStick size={11} />
-                      记忆 memory/
+                      记忆（memory/）
                     </div>
                     {memoryNotes.map((n) => (
                       <div className="ai-ws-note" key={n.path}>
@@ -1613,7 +1613,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                   <>
                     <div className="ai-ws-group">
                       <FileText size={11} />
-                      笔记 notes/
+                      笔记（notes/）
                     </div>
                     {chatNotes.map((n) => (
                       <div className="ai-ws-note" key={n.path}>
@@ -1693,7 +1693,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             </div>
             {usage && (
               <span className="ai-bar-total">
-                本次共 {usage.totalTokens.toLocaleString()} tokens
+                本次共 {usage.totalTokens.toLocaleString()} 词元
                 {usage.reasoningTokens > 0 ? `（思考 ${usage.reasoningTokens.toLocaleString()}）` : ''}
                 {usage.promptTokens > 0
                   ? ` · 提示 ${usage.promptTokens.toLocaleString()} / 补全 ${usage.completionTokens.toLocaleString()}`

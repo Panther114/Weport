@@ -95,7 +95,7 @@ export class KeyServiceLinux {
       try {
         const scope = Number.parseInt(readFileSync('/proc/sys/kernel/yama/ptrace_scope', 'utf8').trim(), 10)
         if (scope >= 3) {
-          fatal.push('Yama ptrace_scope=3 禁止进程附加；请改用缓存密钥或在确认安全风险后调整内核策略')
+          fatal.push('系统当前的进程保护设置禁止读取微信内存。请改用缓存中的密钥，或手动填写密钥。')
         } else if (scope >= 2) {
           warnings.push(`Yama ptrace_scope=${scope} 需要 CAP_SYS_PTRACE，管理员授权可能仍被策略拒绝`)
         } else if (scope === 1) {
@@ -415,7 +415,7 @@ export class KeyServiceLinux {
         const { stdout: memOut } = await execFileAsync(helperPath, ['image_mem', pid.toString(), ciphertextHex])
 
         if (!memOut || memOut.trim() === '') {
-          return { success: false, error: 'Helper 返回为空，请检查是否有足够的权限(如需sudo)读取进程内存。' }
+          return { success: false, error: '未能读取微信进程内存。请确认输入管理员密码后重试。' }
         }
 
         const res = JSON.parse(memOut.trim())

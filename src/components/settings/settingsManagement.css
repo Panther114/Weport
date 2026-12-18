@@ -23,6 +23,7 @@
 .settings-management .settings-action-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .settings-management .settings-action-row > button,
 .settings-management .settings-grant-list button { margin: 0; }
+.settings-management .settings-grant-list .settings-action-row { margin-top: 0; flex-wrap: nowrap; }
 .settings-management .settings-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .settings-management .settings-session-scope { padding: 12px; margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); min-width: 0; }
 .settings-management .settings-session-scope legend { padding: 0 5px; font-size: 12px; color: var(--text-dim); }
@@ -30,6 +31,7 @@
 .settings-management .settings-session-list label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 4px; color: var(--text); }
 .settings-management .settings-session-list label span { min-width: 0; overflow-wrap: anywhere; }
 .settings-management .settings-session-list input { flex-shrink: 0; }
+.settings-management .settings-subhead { margin: 16px 0 0; font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .settings-management .settings-grant-list { list-style: none; padding: 0; margin: 12px 0; }
 .settings-management .settings-grant-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .settings-management .settings-grant-list li > div { min-width: 0; overflow-wrap: anywhere; }

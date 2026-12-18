@@ -285,16 +285,12 @@ function resolveHostExe(): string {
           console.warn(`[wcdb-host] exe 目录不可写，宿主已复制到 ${copiedPath}`)
           return copiedPath
         } catch (e2) {
-          throw new Error(
-            `无法创建 WCDB 宿主进程：硬链接失败于 ${hostPath} (${String((e as Error)?.message || e)})，` +
-            `复制兜底也失败于 ${copiedPath} (${String((e2 as Error)?.message || e2)})。`
-          )
+          console.error(`[wcdb-host] 硬链接失败于 ${hostPath}: ${String((e as Error)?.message || e)}；复制到 ${copiedPath} 也失败: ${String((e2 as Error)?.message || e2)}`)
+          throw new Error('数据库组件启动失败，安装目录可能不可写。请重新安装 Weport，或以管理员身份运行。')
         }
       }
-      throw new Error(
-        `无法创建 WCDB 宿主进程 (${hostPath}): ${String((e as Error)?.message || e)}。` +
-        '请确认安装目录可写（Windows: NTFS / Linux: 非 AppImage 只读挂载），或以管理员身份运行。'
-      )
+      console.error(`[wcdb-host] 无法创建宿主进程 (${hostPath}): ${String((e as Error)?.message || e)}`)
+      throw new Error('数据库组件启动失败，安装目录可能不可写。请重新安装 Weport，或以管理员身份运行。')
     }
   }
   return hostPath

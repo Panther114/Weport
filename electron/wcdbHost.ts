@@ -264,12 +264,15 @@ export async function dispatch(type: string, payload: any): Promise<{ result?: a
           const localType = row.local_type || row.type
           if (projection === 'words' && ![1, 244813135921].includes(parseInt(localType || '0', 10))) continue
           const identity = {
+            local_id: row.local_id ?? row.localId,
+            server_id: row.server_id ?? row.serverId,
+            create_time: row.create_time ?? row.createTime ?? row.create_time_ms,
             local_type: localType,
             computed_is_send: row.computed_is_send ?? row.is_send ?? row.isSend ?? row.WCDB_CT_is_send,
             sender_username: row.sender_username || row.senderUsername || row.sender || row.WCDB_CT_sender_username,
           }
           rows.push(projection === 'activity'
-            ? { ...identity, create_time: row.create_time ?? row.createTime ?? row.create_time_ms }
+            ? identity
             : {
               ...identity,
               parsedContent: [row.parsedContent, row.parsed_content, row.textContent, row.text, row.plainText, row.plain_text]

@@ -590,9 +590,10 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                   {draft.triggerMode === 'message' ? <div className="webot-field">
                     <label htmlFor="webot-trigger-pattern">正则表达式</label>
                     <input id="webot-trigger-pattern" value={draft.triggerPattern} maxLength={512} placeholder="例如：截止|提交|deadline" onChange={event => setDraft(previous => ({ ...previous, triggerPattern: event.target.value }))} />
-                    <label htmlFor="webot-trigger-flags">标志（i / m / s / u）</label><input id="webot-trigger-flags" value={draft.triggerFlags} onChange={event => setDraft(previous => ({ ...previous, triggerFlags: event.target.value }))} />
+                    <label htmlFor="webot-trigger-flags">正则标志</label><input id="webot-trigger-flags" value={draft.triggerFlags} onChange={event => setDraft(previous => ({ ...previous, triggerFlags: event.target.value }))} />
+                    <span className="hint">可选标志：i 忽略大小写，m 多行匹配，s 让点号匹配换行，u 使用 Unicode 模式。</span>
                     <label htmlFor="webot-trigger-cooldown">冷却时间（秒）</label><input id="webot-trigger-cooldown" type="number" min={1} max={86400} value={draft.triggerCooldown} onChange={event => setDraft(previous => ({ ...previous, triggerCooldown: Number(event.target.value) || 60 }))} />
-                    <span className="hint">仅匹配开启后收到的新消息；可用 @ 限定会话。绑定创建时的账号，运行期间合并触发，不补跑关闭期间的消息。</span>
+                    <span className="hint">只匹配开启任务后收到的新消息；可用 @ 指定会话。任务绑定创建时的账号；暂停期间的新消息不会补跑。</span>
                   </div> : null}
                   <div className="webot-field" hidden={draft.triggerMode === 'message'}>
                     <span>执行频率</span>
@@ -751,10 +752,10 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                       <div className="webot-budget-grid">
                         <label className="webot-field"><span>每次最多消息数</span><input type="number" min={1} max={1000} value={draft.maxMessages} onChange={e => setDraft(prev => ({ ...prev, maxMessages: Number(e.target.value) }))} /></label>
                         <label className="webot-field"><span>文本字符上限</span><input type="number" min={1000} max={100000} value={draft.maxInputChars} onChange={e => setDraft(prev => ({ ...prev, maxInputChars: Number(e.target.value) }))} /></label>
-                        <label className="webot-field"><span>Token 预算（软限制）</span><input type="number" min={256} max={32000} value={draft.maxTotalTokens} onChange={e => setDraft(prev => ({ ...prev, maxTotalTokens: Number(e.target.value) }))} /></label>
+                        <label className="webot-field"><span>Token（词元）用量上限</span><input type="number" min={256} max={32000} value={draft.maxTotalTokens} onChange={e => setDraft(prev => ({ ...prev, maxTotalTokens: Number(e.target.value) }))} /></label>
                         <label className="webot-field"><span>超时秒数</span><input type="number" min={1} max={300} value={draft.timeoutSeconds} onChange={e => setDraft(prev => ({ ...prev, timeoutSeconds: Number(e.target.value) }))} /></label>
                       </div>
-                      <p className="webot-hint">没有新增时不调用模型、不通知。每次最多一次请求；Token 预算不是账单硬上限，结论需复核。</p>
+                      <p className="webot-hint">没有新增时不调用模型、不通知。每次最多一次请求；Token（词元）用量上限不是账单硬上限，结论需复核。</p>
                     </details>
                   ) : null}
                 </div>
@@ -777,7 +778,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
           <div className="webot-list">
             {tasks.length === 0 ? (
               <div className="webot-empty">
-                还没有定时任务。点击右上角「新建任务」可以创建一个 —— 比如「每天 08:30 扫描化学群，把作业整理成笔记」。
+                还没有定时任务。点击右上角「新建任务」创建，例如每天早上 8:30 整理群消息。
               </div>
             ) : null}
 
@@ -908,7 +909,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                   <AiMarkdown text={note.summary} />
                 </div>
                 <footer>
-                  <span className="webot-note-task">{note.taskTitle}</span>
+                  <span className="webot-note-task" translate="no">{note.taskTitle}</span>
                   {note.references.map((reference) => (
                     <span className="ref-chip" key={reference.id}>
                       @{reference.label}

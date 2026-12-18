@@ -304,9 +304,9 @@ export function selectVerifiedImageKey(options: ImageKeySelectionInput): ImageKe
     return {
       success: false,
       tried: ['读取微信 kvcomm 缓存（key_<code>_*.statistic）'],
-      error: '微信 kvcomm 缓存里没有可用的图片密钥码（缺少 key_<code>_*.statistic 文件）。'
-        + '下一步：启动并登录微信，在任意聊天里打开 2-3 张图片后重试；'
-        + '若微信刚安装或刚清过缓存，需要先在微信里收发/查看过图片才会生成密钥码'
+      error: '未找到图片密钥\n'
+        + '微信里还没有生成图片密钥。\n'
+        + '登录微信，打开 2–3 张聊天图片后重试。'
     }
   }
 
@@ -320,9 +320,7 @@ export function selectVerifiedImageKey(options: ImageKeySelectionInput): ImageKe
     return {
       success: false,
       tried: [accountHint, `模板扫描目录：${scanned}`],
-      error: `在${accountHint}的图片缓存目录里没有找到可用于校验的模板文件（*_t.dat）；已扫描：${scanned}。`
-        + `下一步：用这个账号在微信里打开 2-3 张图片大图（缩略图要真实生成过），再点一次「获取图片密钥」；`
-        + `若目录不对，请在连接页重新选择该账号的 xwechat_files 根目录`
+      error: '这个账号还没有可用的图片缓存。请在微信里打开 2–3 张图片大图，再点「获取图片密钥」。'
     }
   }
 
@@ -360,10 +358,7 @@ export function selectVerifiedImageKey(options: ImageKeySelectionInput): ImageKe
   return {
     success: false,
     tried: [accountHint, `模板 ${templates.ciphertexts.length} 个（${scanned}）`, `候选 wxid ${candidates.length} 个`, `code ${codes.length} 个`, `共 ${attempts} 次校验`],
-    error: `kvcomm 里的密钥码与${accountHint}对不上：用该账号目录下的 ${templates.ciphertexts.length} 个图片模板`
-      + `（${scanned}）校验了 ${candidates.length} 个候选 wxid × ${codes.length} 个 code，全部失败。`
-      + `常见原因：微信当前登录的不是这个账号（两个账号同机时最容易发生）；或这个账号还没有本地图片缓存。`
-      + `下一步：切到目标账号并重新登录微信 → 用该账号打开 2-3 张聊天图片大图 → 回到 Weport 重新点「获取图片密钥」`
+    error: '图片密钥与当前账号不匹配。请确认微信登录的是这个账号，并打开几张聊天图片后重试。'
   }
 }
 
@@ -851,7 +846,7 @@ export class KeyService {
 
   private async waitForProcessRestart(deadline: number, onStatus?: (message: string, level: number) => void): Promise<number | null> {
     if (!this.shouldRetryAfterProcessLost(deadline)) return null
-    onStatus?.('检测到微信已退出，已清理 Hook，等待重新打开微信...', 0)
+    onStatus?.('微信已退出，已停止等待。请重新打开并登录微信。', 0)
     await this.delayBeforeRetry()
     return this.waitForNextDbKeyPid(deadline, onStatus)
   }
@@ -1249,7 +1244,7 @@ export class KeyService {
     if (!this.ensureLoaded()) {
       return {
         success: false,
-        error: '图片密钥组件 wx_key.dll 未加载；请确认安装完整（resources/key/win32/x64/wx_key.dll），或改用「内存扫描」获取密钥'
+        error: '图片密钥组件缺失，可能是安装不完整。请重新安装 Weport，或手动获取图片密钥。'
       }
     }
 
@@ -1480,9 +1475,6 @@ export class KeyService {
         await new Promise(r => setTimeout(r, 5000))
       }
 
-      const accountHint = scope.scoped
-        ? `${accountLabel}（微信当前登录的账号如果与它不同，请先切换账号再试）`
-        : accountLabel
       return {
         success: false,
         tried: [
@@ -1491,11 +1483,11 @@ export class KeyService {
           `微信进程 PID ${lastPid}`,
           `内存扫描 ${scanCount} 轮 / 60 秒`
         ],
-        error: `60 秒内没有在微信进程内存里找到能解密${accountHint}图片的 AES 密钥`
-          + `（已用 ${templates.ciphertexts.length} 个该账号的模板校验 ${lastPid} 号进程的 ${scanCount} 轮内存扫描）。`
-          + `最常见原因是"模板属于另一个账号"或"微信当前登录的不是这个账号"。`
-          + `下一步：1) 在微信里确认当前登录的就是目标账号（两个账号同机时先切换账号）；`
-          + `2) 用该账号打开 2-3 张图片大图；3) 重新点「内存扫描」`
+        error: '未获取到图片密钥\n'
+          + '没有找到能解开当前账号图片的密钥，可能是微信当前登录的账号与所选账号不一致。\n'
+          + '1) 在微信里确认当前登录的是目标账号；\n'
+          + '2) 用该账号打开 2–3 张图片大图；\n'
+          + '3) 重新点「内存扫描」。'
       }
     } catch (e) {
       return {

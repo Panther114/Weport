@@ -6,10 +6,25 @@ import { promisify } from 'util'
 import crypto from 'crypto'
 import { homedir } from 'os'
 import { redactSecretsInText } from './diagnosticsRedaction'
+import { captureDbKeyWithLldb, readCsrutilStatus } from './macLldbCapture'
 
 type DbKeyResult = { success: boolean; key?: string; error?: string; logs?: string[] }
 type ImageKeyResult = { success: boolean; xorKey?: number; aesKey?: string; verified?: boolean; error?: string }
 const execFileAsync = promisify(execFile)
+
+/**
+ * v1.3.5：macOS 自动获取密钥的真实前提。旧文案说"关闭 SIP 也不保证成功、不建议"，
+ * 等于告诉用户无路可走。实际可行的做法是只关闭 SIP 的「调试限制」一次，取得密钥后
+ * 可以恢复完整保护（已保存的密钥继续可用）。
+ */
+export const MAC_DEBUG_GUIDE = [
+  '在 macOS 上自动获取密钥，需要先关闭一次系统的「调试限制」（其它系统保护保持开启）：',
+  '1. 进入恢复模式：Apple 芯片的 Mac 关机后长按电源键；Intel Mac 开机时按住 Command-R。',
+  '2. 打开「实用工具 → 终端」，运行 csrutil enable --without debug，然后重启。',
+  '3. 确认已安装 Xcode 命令行工具（终端运行 xcode-select --install），再回到 Weport 点「自动获取」。Weport 会重新打开微信，登录后即可取得密钥。',
+  '4. 取得密钥后，可以再次进入恢复模式运行 csrutil enable 恢复完整保护。',
+  '这项功能仍在测试中。也可以直接在「连接微信」中手动填入数据库密钥。',
+].join('\n')
 
 export class KeyServiceMac {
   private koffi: any = null
@@ -205,11 +220,7 @@ export class KeyServiceMac {
    * 用户指到真正能走通的路（手动填密钥 / 磁盘推导图片密钥）。
    */
   private getSipPermissionHint(): string {
-    return [
-      '原因：微信 4.x 在 macOS 上是加固签名 + 沙盒进程，本身不带 get-task-allow，系统因此拒绝任何进程附加它（以 root 运行也一样）。',
-      '这一步与 Weport 自己的签名无关 —— 把 Weport 重新签名、或在「隐私与安全性 → 开发者工具」里放行，都不会让系统放开微信的调试端口；关闭 SIP 同样不保证成功，且会降低系统安全性，不建议。',
-      '可以走的路：①在「连接微信」里手动填入数据库密钥；②图片密钥走磁盘推导（在微信里打开几张图片大图，并给 Weport 完全磁盘访问权限后重试），它不附加进程；③密钥已经填好时，读取、导出与通知都不需要调试权限。',
-    ].join('\n')
+    return MAC_DEBUG_GUIDE
   }
 
   async autoGetDbKey(
@@ -226,6 +237,23 @@ export class KeyServiceMac {
         onStatus?.('检测到系统完整性保护已开启，先尝试管理员授权流程...', 0)
       } else if (sipStatus.error) {
         console.warn('[KeyServiceMac] 无法读取 SIP 状态，将继续尝试密钥流程:', sipStatus.error)
+      }
+
+      // v1.3.5（实验）：调试限制已关闭时，改为在微信登录时捕获密钥。这条路不依赖微信版本，
+      // 也不附加正在运行的微信（那一步对加固签名的微信总是被拒绝）。
+      const csr = await readCsrutilStatus()
+      if (csr.debuggingAllowed) {
+        onStatus?.('调试限制已关闭，将在微信登录时获取密钥…', 0)
+        const captured = await captureDbKeyWithLldb({ timeoutMs: Math.max(timeoutMs, 180_000), onStatus })
+        console.log('[KeyServiceMac] lldb capture:', captured.steps.join(' | '))
+        if (captured.success && captured.key) {
+          this.resetRestrictedFailureState()
+          onStatus?.('密钥获取成功', 1)
+          return { success: true, key: captured.key }
+        }
+        const message = `${captured.error || '没有取得密钥'}\n也可以在「连接微信」中手动填入数据库密钥。`
+        onStatus?.(message, 2)
+        return { success: false, error: message }
       }
 
       onStatus?.('正在获取数据库密钥...', 0)
@@ -249,7 +277,7 @@ export class KeyServiceMac {
           parsed.code,
           parsed.detail
         )
-        if (sipEnabled && this.isSipPermissionFailure(parsed.code, parsed.detail)) {
+        if (this.isSipPermissionFailure(parsed.code, parsed.detail) || parsed.code === 'SCAN_FAILED') {
           errorMsg = `${errorMsg}\n${this.getSipPermissionHint()}`
         }
         onStatus?.(errorMsg, 2)
@@ -349,8 +377,8 @@ export class KeyServiceMac {
    */
   private getMacRecoveryHint(isRepeatedFailure: boolean): string {
     const steps = isRepeatedFailure
-      ? '建议步骤：彻底退出微信 -> 重启电脑（冷启动）-> 再仅尝试一次自动获取；若仍失败，可尝试临时降级到微信 4.1.8.100 后再试一次（仅对"内存特征未匹配"这类失败有意义），成功获取密钥后再升级回新版。'
-      : '建议步骤：重启电脑（冷启动）-> 自动获取密钥；若失败且报的是"内存特征未匹配"，可临时降级到微信 4.1.8.100 试一次，成功后再升级回新版。'
+      ? '建议步骤：先退出微信并重启电脑，再尝试一次。若仍提示版本不匹配，可暂时安装微信 4.1.8.100 重试，获取密钥后再升级。'
+      : '建议步骤：先重启电脑，再尝试自动获取。若仍提示版本不匹配，可暂时安装微信 4.1.8.100 重试，获取密钥后再升级。'
     return `${steps}\n请不要连续重试，以免触发微信安全模式或系统内存保护。`
   }
 
@@ -789,8 +817,8 @@ export class KeyServiceMac {
       const isDevElectron = process.execPath.includes('/node_modules/electron/')
       if (normalizedDetail.includes('task_for_pid:5')) {
         return isDevElectron
-          ? `无法附加到微信进程（系统拒绝 task_for_pid）。当前是开发环境 Electron：${process.execPath}\n补充一句实话：即使是打包版也未必能附加 —— 正式版微信不带 get-task-allow，系统会拒绝任何调用方（细节见下方说明）。`
-          : '无法附加到微信进程（系统拒绝 task_for_pid）。这不是 Weport 的签名问题，正式版微信本身不允许被附加（细节见下方说明）。'
+          ? `无法读取微信运行中的数据。正式版微信不允许其他程序附加，这不是 Weport 的问题。\n当前运行环境：${process.execPath}`
+          : '无法读取微信运行中的数据。正式版微信不允许其他程序附加，这不是 Weport 的问题。'
       }
       if (normalizedDetail.includes('thread_get_state_failed')) {
         return `无法附加到进程：系统拒绝读取线程状态（${normalizedDetail}）。`
@@ -816,14 +844,14 @@ export class KeyServiceMac {
       return `原生 Hook 失败 (${normalizedDetail || ''})`
     }
     if (code === 'HOOK_TARGET_ONLY') {
-      return `已定位到目标函数地址（${normalizedDetail || ''}），但当前原生 C++ 仅完成定位，尚未完成远程 Hook 回调取 key 流程。`
+      return '当前版本还不支持这种自动获取方式。请改用登录时自动获取，或手动填写密钥。'
     }
     if (code === 'SCAN_FAILED') {
       if (!normalizedDetail) {
         return '内存扫描失败：未匹配到可用特征。可能是当前微信版本更新导致，请升级 Weport 后重试。'
       }
       if (normalizedDetail.includes('Sink pattern not found')) {
-        return '内存扫描失败：未匹配到目标函数特征（Sink pattern not found），当前微信版本可能暂未适配。'
+        return '扫描未找到可用的密钥。当前微信版本可能暂不支持；请先升级 Weport，或手动填写密钥。'
       }
       if (normalizedDetail.includes('No suitable module found')) {
         return '内存扫描失败：未找到可扫描的微信主模块。请确认微信已完整启动并保持前台；若仍失败，优先尝试微信 4.1.7。'
@@ -947,7 +975,9 @@ export class KeyServiceMac {
         return {
           success: false,
           error: [
-            '缓存 code 与当前账号 wxid 未匹配。若数据库密钥获取后微信刚刚崩溃并重启，可能当前选中的账号目录已经不是最新会话；请先重新扫描 wxid，或直接使用内存扫描。',
+            '图片密钥与当前账号不匹配。',
+            '当前选中的账号目录可能不是最新会话，请刷新账号后重新选择并重试。',
+            '查看诊断信息：',
             accountPathCandidates.length > 0
               ? `已尝试校验的账号目录：${accountPathCandidates.slice(0, 4).join('、')}`
               : '未找到可校验的账号目录（请在设置中选择正确的微信数据目录）',
@@ -971,7 +1001,7 @@ export class KeyServiceMac {
       return { success: true, xorKey, aesKey, verified: false }
     } catch (e: any) {
       console.error('[KeyServiceMac] autoGetImageKey failed:', e?.stack || e)
-      return { success: false, error: `自动获取图片密钥失败: ${e.message}\n下一步：请确认微信已登录、数据目录选择正确，并在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中允许 Weport 后重试。` }
+      return { success: false, error: `未获取到图片密钥。\n${e.message}\n请确认微信已登录、数据目录选择正确，并在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中允许 Weport 后重试。` }
     }
   }
 
@@ -994,15 +1024,15 @@ export class KeyServiceMac {
   }
 
   private describeMissingKvcommCodes(existingDirs: string[], allDirs: string[]): string {
-    const lines = ['未找到有效的密钥码（kvcomm 缓存为空）。']
+    const lines = ['未找到图片密钥。', '微信里还没有生成图片密钥。']
     if (existingDirs.length > 0) {
-      lines.push(`目录存在但没有 key_*_.statistic 文件：${existingDirs.slice(0, 4).join('、')}`)
+      lines.push(`诊断信息：目录存在但没有可用的缓存文件（${existingDirs.slice(0, 4).join('、')}）`)
     } else {
-      lines.push(`以下目录都不存在：${allDirs.slice(0, 4).join('、')}`)
+      lines.push(`诊断信息：以下目录都不存在：${allDirs.slice(0, 4).join('、')}`)
     }
     lines.push(
-      '下一步：1) 保持微信已登录并打开几张聊天图片（大图/原图，让微信写出 kvcomm 缓存）；' +
-      '2) 在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选 Weport 并重启 Weport；' +
+      '1) 保持微信已登录并打开几张聊天图片（大图或原图）；',
+      '2) 在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选 Weport 并重启 Weport；',
       '3) 回到导出页重新点击「获取图片密钥」。'
     )
     return lines.join('\n')
@@ -1030,9 +1060,12 @@ export class KeyServiceMac {
         return {
           success: false,
           error: [
-            '未找到 V2 模板文件（*_t.dat）。',
-            userDir ? `已遍历：${userDir}` : '未提供微信数据目录。',
-            '下一步：1) 在微信中打开几张聊天图片的大图（缩略图可能没有 *_t.dat）；2) 确认设置里的「微信数据目录」指向当前账号；3) 重新点击「获取图片密钥」。'
+            '未找到可用的图片密钥。',
+            '这个账号还没有可用的图片缓存。',
+            '1) 在微信中打开几张聊天图片的大图；',
+            '2) 确认设置里的「微信数据目录」指向当前账号；',
+            '3) 重新点击「获取图片密钥」。',
+            userDir ? `已扫描目录：${userDir}` : '未提供微信数据目录。'
           ].join('\n')
         }
       }
@@ -1075,15 +1108,15 @@ export class KeyServiceMac {
 
       const diagnostic = this.imageScanDiagnostic || '未知原因'
       console.warn('[KeyServiceMac] image memory scan timed out:', JSON.stringify({ diagnostic, scanCount }))
+      console.warn('[KeyServiceMac] 正式版微信不携带 get-task-allow，内存扫描路径通常无法附加进程。')
       return {
         success: false,
         error: [
-          `60 秒内未找到 AES 密钥（${diagnostic}）。`,
-          '下一步：1) 保持微信在前台并打开几张图片大图，然后重新点击「获取图片密钥」；',
-          '2) 这条内存扫描路径需要附加到微信进程取内存。正式版微信没有 get-task-allow 权限，' +
-            '因此它在 macOS 上通常无法成功——请不要反复重试，改用下面的磁盘路径；',
-          '3) 磁盘路径（从微信缓存读取密钥）不需要附加进程：确认微信已登录、打开过图片，' +
-            '并在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中允许 Weport 后重试「获取图片密钥」。'
+          '未获取到图片密钥。',
+          '没有在微信进程内存中找到可用的密钥。',
+          '1) 保持微信在前台并打开几张图片大图；',
+          '2) 重新点击「获取图片密钥」；',
+          '3) 如果仍然失败，请在微信中打开图片后，改用从微信缓存读取密钥的方式。'
         ].join('\n')
       }
     } catch (e: any) {

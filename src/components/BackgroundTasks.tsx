@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Clock, DatabaseBackup, Download, Fingerprint, Loader2, PlugZap, Search, X } from 'lucide-react'
+import { ArrowRight, Clock, DatabaseBackup, Download, Fingerprint, Images, LineChart, Loader2, PlugZap, Search, X } from 'lucide-react'
 import { useLiveTask } from '../hooks/useLiveTask'
 import { LIVE_TASK, type LiveTaskState } from '../utils/liveTask'
 
@@ -38,7 +38,7 @@ interface TaskRow {
   label: string
   icon: typeof Download
   /** 点一下跳过去的标签页 id（与 App 的 Tab 类型一致） */
-  tab: 'connect' | 'export' | 'archive' | 'weclone' | 'settings' | 'search' | 'diagnostics' | 'storage' | 'reader'
+  tab: 'connect' | 'export' | 'archive' | 'weclone' | 'settings' | 'search' | 'diagnostics' | 'storage' | 'reader' | 'analytics' | 'sns'
   cancellable: boolean
   /**
    * 这个任务没有百分比可报（备份接口只有成功/失败）。
@@ -58,6 +58,9 @@ const ROWS: TaskRow[] = [
   { key: LIVE_TASK.quoteReferences, label: '检索消息引用', icon: Search, tab: 'reader', cancellable: false, indeterminate: true },
   { key: LIVE_TASK.searchIndex, label: '建立搜索索引', icon: Search, tab: 'search', cancellable: true },
   { key: LIVE_TASK.databaseMaintenance, label: '数据库维护', icon: DatabaseBackup, tab: 'diagnostics', cancellable: false, indeterminate: true },
+  { key: LIVE_TASK.snsCacheMigration, label: '迁移朋友圈缓存', icon: Images, tab: 'sns', cancellable: false },
+  { key: LIVE_TASK.annualReport, label: '生成年度报告', icon: LineChart, tab: 'analytics', cancellable: false },
+  { key: LIVE_TASK.dualReport, label: '生成双人报告', icon: LineChart, tab: 'analytics', cancellable: false, indeterminate: true },
 ]
 
 function formatElapsed(ms: number): string {
@@ -70,7 +73,7 @@ function formatElapsed(ms: number): string {
 
 interface Props {
   /** 跳到某个标签页 */
-  onOpen: (tab: TaskRow['tab']) => void
+  onOpen(tab: TaskRow['tab']): void
   /** 取消一个可取消的任务 */
   onCancel: (key: string) => void
 }
@@ -86,6 +89,9 @@ export default function BackgroundTasks({ onOpen, onCancel }: Props) {
   const quoteReferences = useLiveTask(LIVE_TASK.quoteReferences)
   const searchIndex = useLiveTask(LIVE_TASK.searchIndex)
   const databaseMaintenance = useLiveTask(LIVE_TASK.databaseMaintenance)
+  const snsCacheMigration = useLiveTask(LIVE_TASK.snsCacheMigration)
+  const annualReport = useLiveTask(LIVE_TASK.annualReport)
+  const dualReport = useLiveTask(LIVE_TASK.dualReport)
   const states: Record<string, LiveTaskState> = {
     [LIVE_TASK.connect]: connect,
     [LIVE_TASK.export]: exportTask,
@@ -97,6 +103,9 @@ export default function BackgroundTasks({ onOpen, onCancel }: Props) {
     [LIVE_TASK.quoteReferences]: quoteReferences,
     [LIVE_TASK.searchIndex]: searchIndex,
     [LIVE_TASK.databaseMaintenance]: databaseMaintenance,
+    [LIVE_TASK.snsCacheMigration]: snsCacheMigration,
+    [LIVE_TASK.annualReport]: annualReport,
+    [LIVE_TASK.dualReport]: dualReport,
   }
 
   const running = ROWS.filter((row) => states[row.key]?.status === 'running')

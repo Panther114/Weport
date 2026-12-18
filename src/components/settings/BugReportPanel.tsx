@@ -230,9 +230,11 @@ export default function BugReportPanel() {
           ) : (
             <p className="bug-report-empty">尚未选择图片。不会自动捕获屏幕或添加应用数据。</p>
           )}
-          <p className="bug-report-upload-note">
-            图片尚未上传。打开 GitHub 编辑器后，点击每张图片旁的“复制图片”，再粘贴到正文；GitHub 会在你提交前完成上传。
-          </p>
+          <ol className="bug-report-upload-note">
+            <li>打开 GitHub 新建问题页面。</li>
+            <li>点击每张图片旁的「复制图片」，再粘贴到正文。</li>
+            <li>检查无误后提交。</li>
+          </ol>
         </div>
 
         <label className="bug-report-environment">

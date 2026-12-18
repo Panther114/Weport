@@ -1,3 +1,4 @@
+import { privacyLocks } from './privacyLockService'
 import { ConfigService } from './config'
 import { wcdbService } from './wcdbService'
 import { chatService } from './chatService'
@@ -92,7 +93,8 @@ class AnalyticsService {
   }
 
   private getExcludedUsernamesSet(): Set<string> {
-    return new Set(this.getExcludedUsernamesList())
+    // v1.3.5 锁定：锁定的聊天始终不参与分析，但不写进用户自己维护的排除名单。
+    return new Set([...this.getExcludedUsernamesList(), ...privacyLocks().lockedSessionIds()])
   }
 
   private async getAliasMap(usernames: string[]): Promise<Record<string, string>> {
@@ -229,6 +231,8 @@ class AnalyticsService {
     const usernames = sessions.map((s) => s.username)
     const privateSessions = sessions.filter((s) => {
       if (!this.isAnalyticsSession(s.username, cleanedWxid, includeGroupChats)) return false
+      // v1.3.5 锁定：无论调用方传什么排除名单（词云故意不用用户的排除名单），锁定的聊天都不参与分析。
+      if (privacyLocks().isSessionLocked(s.username)) return false
       if (excluded.size === 0) return true
       return !excluded.has(this.normalizeUsername(s.username))
     })
@@ -720,20 +724,29 @@ class AnalyticsService {
         return { success: false, error: '未找到消息会话' }
       }
 
-      const result = await this.getAggregateWithFallback(
-        sessionInfo.usernames,
-        beginTimestamp,
-        endTimestamp,
-        undefined,
-        false,
-        `${includeGroupChats ? 'rankings:with-groups' : 'rankings:private-only'}:${sessionInfo.revision}`,
-      )
+      // 全时段排行与「总体统计」用的是同一份逐会话聚合：每个会话的数字不受集合里其它会话影响，
+      // 所以直接复用总体统计刚算好（或正在算）的全量聚合，再筛出本次要的会话，
+      // 首次进入分析页时少跑一整遍聚合。带时间范围的排行仍单独计算。
+      const reuseGlobal = beginTimestamp === 0 && endTimestamp === 0
+      const globalInfo = reuseGlobal ? await this.getPrivateSessions(conn.cleanedWxid, undefined, true) : null
+      const result = globalInfo && globalInfo.usernames.length > 0
+        ? await this.getAggregateWithFallback(globalInfo.usernames, 0, 0, undefined, false, `global:${globalInfo.revision}`)
+        : await this.getAggregateWithFallback(
+          sessionInfo.usernames,
+          beginTimestamp,
+          endTimestamp,
+          undefined,
+          false,
+          `${includeGroupChats ? 'rankings:with-groups' : 'rankings:private-only'}:${sessionInfo.revision}`,
+        )
       if (!result.success || !result.data) {
         return { success: false, error: result.error || '聚合统计失败' }
       }
 
       const d = result.data
-      const sessions = this.normalizeAggregateSessions(d.sessions, d.idMap)
+      const wanted = new Set(sessionInfo.usernames)
+      const sessions = Object.fromEntries(Object.entries(this.normalizeAggregateSessions(d.sessions, d.idMap))
+        .filter(([username]) => wanted.has(username)))
       const usernames = Object.keys(sessions)
       // 头像走与聊天模块一致的本地化链路（head_image.db → 磁盘缓存 → weport-media://），
       // 保证排行榜头像即时显示而非回退 CDN

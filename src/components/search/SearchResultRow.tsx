@@ -58,7 +58,7 @@ function SearchResultRowInner({ hit, selected, tags, favorite, onOpen, onCreateP
       }}
     >
       <div className="sp-row-head">
-        <span className="sp-row-session" title={hit.sessionId}>
+        <span className="sp-row-session" title={hit.sessionId} translate="no">
           {hit.sessionName || hit.sessionId}
         </span>
         <span className="sp-row-kind" title={kindLabel(hit.kind)}>
@@ -96,7 +96,7 @@ function SearchResultRowInner({ hit, selected, tags, favorite, onOpen, onCreateP
           </button>
         )}
       </div>
-      <div className="sp-row-snippet">
+      <div className="sp-row-snippet" translate="no">
         {segments.map((segment, index) =>
           segment.hit ? (
             <mark className="sp-hit" key={index}>
@@ -108,7 +108,7 @@ function SearchResultRowInner({ hit, selected, tags, favorite, onOpen, onCreateP
         )}
       </div>
       <div className="sp-row-foot">
-        <span className="sp-row-sender" title={hit.senderUsername}>
+        <span className="sp-row-sender" title={hit.senderUsername} translate="no">
           {hit.senderName || hit.senderUsername || '未知发送者'}
         </span>
         {tags && tags.length > 0 && (

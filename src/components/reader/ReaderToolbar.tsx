@@ -19,6 +19,8 @@ import {
   Copy,
   Download,
   ImagePlus,
+  Lock,
+  LockOpen,
   Search,
   Star,
   Tag,
@@ -84,6 +86,10 @@ export interface ReaderToolbarProps {
   onTogglePickMode: () => void
   onCopyPicked: () => void
   onClearPicked: () => void
+  /** v1.3.5 锁定：锁定所选消息 / 锁定或解锁当前聊天。 */
+  onLockPicked: () => void
+  onLockChat: () => void
+  onUnlockChat: () => void
 }
 
 export function ReaderToolbar({
@@ -114,6 +120,9 @@ export function ReaderToolbar({
   pickedCount,
   onTogglePickMode,
   onCopyPicked,
+  onLockPicked,
+  onLockChat,
+  onUnlockChat,
   onClearPicked,
 }: ReaderToolbarProps) {
   const [tagOpen, setTagOpen] = useState(false)
@@ -122,6 +131,10 @@ export function ReaderToolbar({
   const tagAnchor = useRef<HTMLButtonElement | null>(null)
   const searchAnchor = useRef<HTMLDivElement | null>(null)
 
+  const [lockOpen, setLockOpen] = useState(false)
+  const lockAnchor = useRef<HTMLButtonElement | null>(null)
+  const closeLock = useCallback(() => setLockOpen(false), [])
+  useDismiss(lockOpen, closeLock, lockAnchor)
   const closeTags = useCallback(() => setTagOpen(false), [])
   const closeHits = useCallback(() => setHitsOpen(false), [])
   useDismiss(tagOpen, closeTags, tagAnchor)
@@ -132,7 +145,7 @@ export function ReaderToolbar({
   return (
     <header className="reader-toolbar">
       <div className="reader-toolbar-id">
-        <span className="reader-toolbar-name" title={session.id}>
+        <span className="reader-toolbar-name" title={session.id} translate="no">
           {session.name}
         </span>
         <span className="reader-toolbar-kind">{SESSION_KIND_LABEL[session.kind]}</span>
@@ -196,6 +209,28 @@ export function ReaderToolbar({
             <Copy size={14} />
             <span>{pickMode ? `结束多选 · ${pickedCount}` : '复制范围'}</span>
           </button>
+
+          {/* v1.3.5 锁定整个聊天：先确认，说清楚会发生什么、在哪里撤销 */}
+          {session.privacyLocked ? (
+            <button type="button" className="reader-tool" data-active="true" title="解除锁定后，这个聊天会重新出现在列表、搜索、分析、导出和 AI 中" onClick={onUnlockChat}>
+              <LockOpen size={14} />
+              <span>解除锁定</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="reader-tool"
+              ref={lockAnchor}
+              data-active={lockOpen ? 'true' : undefined}
+              aria-haspopup="dialog"
+              aria-expanded={lockOpen}
+              title="锁定这个聊天"
+              onClick={() => setLockOpen((value) => !value)}
+            >
+              <Lock size={14} />
+              <span>锁定</span>
+            </button>
+          )}
         </div>
 
         <div className="reader-tool-group reader-navigation-tools" role="group" aria-label="消息定位">
@@ -262,6 +297,9 @@ export function ReaderToolbar({
           <button type="button" className="ghost-btn" disabled={pickedCount === 0} onClick={onCopyPicked}>
             复制为文本
           </button>
+          <button type="button" className="ghost-btn" disabled={pickedCount === 0} onClick={onLockPicked} title="锁定后，AI、导出、搜索和外部工具都读不到这些消息">
+            <Lock size={13} />锁定所选
+          </button>
           <button type="button" className="ghost-btn" onClick={onClearPicked}>
             清空
           </button>
@@ -272,6 +310,26 @@ export function ReaderToolbar({
         <div className="reader-toolbar-result" data-error={exporting.error ? 'true' : undefined} role="status">
           {exporting.error || exporting.message}
         </div>
+      )}
+
+      {lockOpen && (
+        <FloatingLayer anchor={lockAnchor} open={lockOpen} width={300} className="reader-popover" role="dialog" aria-label="锁定这个聊天">
+          <div className="reader-lock-confirm">
+            <strong>锁定「{session.name}」？</strong>
+            <ul>
+              <li>这个聊天会从会话列表、搜索、分析和导出中消失。</li>
+              <li>WeportAI、WeBot、WeClone 和外部工具（MCP、HTTP）都读不到它。</li>
+              <li>微信里的原始记录不会被修改。</li>
+            </ul>
+            <p className="reader-hint">可以在「设置 → 隐私 → 已锁定」中打开或解除锁定。</p>
+            <div className="reader-lock-actions">
+              <button type="button" className="ghost-btn" onClick={closeLock}>取消</button>
+              <button type="button" className="primary-btn" onClick={() => { setLockOpen(false); onLockChat() }}>
+                <Lock size={13} />锁定
+              </button>
+            </div>
+          </div>
+        </FloatingLayer>
       )}
 
       {tagOpen && (
@@ -332,8 +390,8 @@ export function ReaderToolbar({
                     }}
                   >
                     <span className="reader-hit-time">{new Date(hit.ts).toLocaleDateString('zh-CN')}</span>
-                    <span className="reader-hit-sender">{hit.senderName}</span>
-                    <span className="reader-hit-excerpt">{hit.excerpt}</span>
+                    <span className="reader-hit-sender" translate="no">{hit.senderName}</span>
+                    <span className="reader-hit-excerpt" translate="no">{hit.excerpt}</span>
                   </button>
                 </li>
               ))}

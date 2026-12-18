@@ -843,6 +843,28 @@ button:disabled {
   margin-top: 1px;
 }
 
+.callout.error {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(229, 72, 77, 0.08);
+  border: 1px solid rgba(229, 72, 77, 0.32);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 12.5px;
+  margin-top: 8px;
+  animation: callout-in 0.2s ease;
+}
+
+.callout.error strong {
+  color: var(--danger);
+}
+
+.connection-reset-row {
+  margin-top: 8px;
+}
+
 .callout.ready {
   background: rgba(159, 232, 168, 0.08);
   border: 1px solid rgba(159, 232, 168, 0.3);
@@ -3975,3 +3997,7 @@ button:disabled {
    媒体查询与 v1.scss 里的 .ai-shell 同优先级，被后者整体覆盖 —— 也就是说
    1100px / 940px 两个断点实际上从未生效过，986px 视口下右栏仍然是 288px，
    中间一栏只剩约 270px。断点必须和它要改的那条规则写在同一个文件里。 */
+
+/* Inline emphasis separates words in translated setup instructions. */
+html:not(:lang(zh)):not(:lang(ja)) .steps strong { margin-inline-start: .25em; }
+html:not(:lang(zh)):not(:lang(ja)):not(:lang(en)) .steps li:nth-child(3) strong { margin-inline-end: .25em; }

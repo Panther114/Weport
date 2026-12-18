@@ -388,7 +388,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         for (const item of images) {
             const result = await detectQrBoxes(item.imageSrc as string)
             if (!result.supported) {
-                setQrNote(`本机没有条码识别能力（${result.error ?? 'BarcodeDetector 不可用'}）：二维码请用条目上的「遮挡」手动框选 —— 遮挡块会画进导出的图。`)
+                setQrNote('本机无法识别二维码。请用条目上的「遮挡」手动框选，遮挡区域会被画进导出的图片。')
                 return
             }
             supported = true
@@ -397,7 +397,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                 setItems((prev) => prev.map((entry) => (entry.key === item.key ? { ...entry, maskBox: { x: box.x, y: box.y, w: box.w, h: box.h } } : entry)))
             }
         }
-        if (!supported) setQrNote('本机没有条码识别能力：二维码请手动框选遮挡。')
+        if (!supported) setQrNote('本机无法识别二维码：二维码请手动框选遮挡。')
         else setQrNote(hits > 0 ? `检测到 ${hits} 个二维码并已遮挡。` : '没有检测到二维码。')
     }, [items])
 

@@ -1,4 +1,5 @@
 import { WcdbHostClient } from './wcdbHostClient'
+import { guardWorkerCall, privacyLocks } from './privacyLockService'
 
 /**
  * Worker 消息接口
@@ -112,7 +113,7 @@ export class WcdbService {
           this.consecutiveFastFailures = 0
         }
         const errorMsg = code !== 0
-          ? `WCDB 宿主进程异常退出 (退出码: ${code})。可能是数据服务加载失败，请检查是否安装了 Visual C++ Redistributable。`
+          ? '数据库服务意外退出。请安装 Microsoft Visual C++ 运行库，然后重启 Weport。'
           : 'WCDB 宿主进程已退出'
         for (const [id, p] of this.pending) {
           if (p.timer) clearTimeout(p.timer)
@@ -141,6 +142,11 @@ export class WcdbService {
    * 发送消息到 WCDB 宿主进程并等待响应
    */
   private callWorker<T>(type: string, payload: any = {}, opts?: { timeoutMs?: number }): Promise<T> {
+    // v1.3.5 锁定：所有数据库请求经过同一道检查（锁定的聊天与消息不出数据库层）。
+    return guardWorkerCall(privacyLocks(), type, payload, (guarded) => this.callWorkerUnguarded<T>(type, guarded, opts))
+  }
+
+  private callWorkerUnguarded<T>(type: string, payload: any = {}, opts?: { timeoutMs?: number }): Promise<T> {
     if (this.maintenance) {
       if (!['close', 'cancelScannedOpen', 'closeMessageCursor'].includes(type)) {
         return Promise.reject(new Error('数据库正在恢复快照，请稍后重试'))

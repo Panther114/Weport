@@ -8,12 +8,13 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 const state = vi.hoisted(() => ({ account: 'A', root: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => state.root } }))
 vi.mock('./config', () => ({ ConfigService: { getInstance: () => ({ get: (key: string) => key === 'myWxid' ? state.account : 'admin-token', getMyWxidCleaned: () => state.account, set: vi.fn() }) } }))
-vi.mock('./chatService', () => ({ chatService: { getSessions: vi.fn(async () => ({ success: true, sessions: [{ username: 'allowed' }, { username: 'private' }] })), getMessages: vi.fn(async () => ({ success: true, messages: [{ createTime: 15 }, { createTime: 30 }], hasMore: false })) } }))
+vi.mock('./chatService', () => ({ chatService: { getMessageByIdentity: vi.fn(), getImageDataByIdentity: vi.fn(), getSessions: vi.fn(async () => ({ success: true, sessions: [{ username: 'allowed' }, { username: 'private' }] })), getMessages: vi.fn(async () => ({ success: true, messages: [{ createTime: 15 }, { createTime: 30 }], hasMore: false })) } }))
 vi.mock('./weBotRegistry', () => ({ getWeBotService: () => null }))
 vi.mock('./snsService', () => ({ snsService: {} }))
 vi.mock('./analyticsService', () => ({ analyticsService: {} }))
 vi.mock('./groupAnalyticsService', () => ({ groupAnalyticsService: {} }))
 vi.mock('./searchRetrieval', () => ({ lastIndexCommit:()=>undefined, retrieveIndexedMessages: vi.fn(async () => ({ hits: [], coverage: { complete: true } })) }))
+import { installChatServiceGuards, PrivacyLockService } from './privacyLockService'
 import { mcpService } from './mcpService'
 import { dataAccessService } from './dataAccessService'
 import { chatService } from './chatService'
@@ -40,7 +41,7 @@ describe('MCP client scope enforcement over real HTTP transport', () => {
   afterAll(async () => { for (const client of clients) await client.close(); await mcpService.stop(); rmSync(state.root, { recursive: true, force: true }) })
   it('lists only scoped tools and chats; rejects another chat before reading', async () => {
     const x = await client()
-    expect((await x.client.listTools()).tools.map(tool => tool.name).sort()).toEqual(['get_messages', 'list_sessions', 'search_messages'])
+    expect((await x.client.listTools()).tools.map(tool => tool.name).sort()).toEqual(['get_message_image', 'get_messages', 'list_sessions', 'search_messages'])
     vi.mocked(chatService.getSessions).mockResolvedValueOnce({ success: true, sessions: [{ username: 'allowed',
       summary: 'SECRET OUTSIDE DATE RANGE', lastTimestamp: 99, lastMsgSender: 'private sender' } as any] })
     const result = await x.client.callTool({ name: 'list_sessions', arguments: {} })
@@ -60,6 +61,36 @@ describe('MCP client scope enforcement over real HTTP transport', () => {
     const searched = await x.client.callTool({ name: 'search_messages', arguments: { keyword: '你好 hello' } })
     expect(JSON.parse((searched.content as any)[0].text).hits).toEqual([{ sessionId: 'allowed', ts: 15000, typeName:'unknown',timestamp:'1970-01-01T00:00:15.000Z',tsIso:'1970-01-01T00:00:15.000Z' }])
     expect(retrieveIndexedMessages).toHaveBeenLastCalledWith({ text: '你好 hello', limit: 50, scope: { sessionIds: ['allowed'], from: 10000, to: 20000 } })
+  })
+  it('serves pictures only for authorized chats and dates', async () => {
+    const x = await client()
+    const otherChat = await x.client.callTool({ name: 'get_message_image', arguments: { sessionId: 'private', localId: '7', createTime: 15 } })
+    expect(otherChat.isError).toBe(true)
+    const outsideDates = await x.client.callTool({ name: 'get_message_image', arguments: { sessionId: 'allowed', localId: '7', createTime: 21 } })
+    expect(outsideDates.isError).toBe(true)
+    expect(JSON.parse((outsideDates.content as any)[0].text)).toMatchObject({ success: false })
+  })
+  it('blocks a locked message and its picture even with a valid scoped grant', async () => {
+    const x = await client()
+    const locks = new PrivacyLockService(null)
+    locks.useSnapshot('A', { sessions: {}, messages: {} })
+    locks.lockMessages('allowed', [{ localId: 7, createTime: 15 }])
+    const fixture = {
+      getMessages: async (..._args: unknown[]) => ({ success: true, messages: [
+        { localId: 7, createTime: 15, parsedContent: 'LOCKED FIXTURE' },
+        { localId: 8, createTime: 16, parsedContent: 'visible fixture' },
+      ] }),
+      getMessageByIdentity: async (..._args: unknown[]) => ({ success: true, message: { localId: 7, createTime: 15, localType: 3 } }),
+    }
+    installChatServiceGuards(fixture, locks)
+    vi.mocked(chatService.getMessages).mockImplementationOnce(fixture.getMessages as typeof chatService.getMessages)
+    vi.mocked(chatService.getMessageByIdentity).mockImplementationOnce(fixture.getMessageByIdentity as typeof chatService.getMessageByIdentity)
+    const page = await x.client.callTool({ name: 'get_messages', arguments: { sessionId: 'allowed' } })
+    expect(JSON.stringify(page.content)).toContain('visible fixture')
+    expect(JSON.stringify(page.content)).not.toContain('LOCKED FIXTURE')
+    const result = await x.client.callTool({ name: 'get_message_image', arguments: { sessionId: 'allowed', localId: '7', createTime: 15 } })
+    expect(result.isError).toBe(true)
+    expect(chatService.getImageDataByIdentity).not.toHaveBeenCalled()
   })
   it('rejects account switching and prevents another principal taking an existing session', async () => {
     const x = await client()

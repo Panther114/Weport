@@ -22,10 +22,10 @@ export default function NotificationCaptureSetting() {
   }
   return <>
     <div className="setting-row">
-      <div className="setting-label"><div><strong>录屏兼容</strong><span className="hint">兼容模式保留卡片外观，不采集桌面，也不设置录屏保护；实时玻璃可能影响 NVIDIA 即时重放。</span></div></div>
-      <select className="notification-select" aria-label="通知录屏兼容" value={mode} disabled={busy} onChange={event => void change(event.target.value)}>
+      <div className="setting-label"><div><strong>通知背景效果（玻璃）</strong><span className="hint">兼容模式不捕获桌面，更适合录屏。实时桌面效果可能影响 NVIDIA 即时重放。</span></div></div>
+      <select className="notification-select" aria-label="通知背景效果" value={mode} disabled={busy} onChange={event => void change(event.target.value)}>
         <option value="compatible">兼容模式（默认）</option>
-        <option value="live-glass">实时桌面玻璃</option>
+        <option value="live-glass">实时桌面效果</option>
       </select>
     </div>
     {error ? <p role="alert" className="wp-error">{error}</p> : null}

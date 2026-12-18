@@ -247,7 +247,7 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                   }}
                   title="查看该发布者的全部朋友圈"
                 >
-                  <span className="author-name">{decodeHtmlEntities(post.nickname)}</span>
+                  <span className="author-name" translate="no">{decodeHtmlEntities(post.nickname)}</span>
                 </button>
                 <span className="post-time">{formatSnsTime(post.createTime)}</span>
               </div>
@@ -285,12 +285,12 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
             </div>
           </div>
 
-          {post.contentDesc && <div className="post-text">{renderTextWithEmoji(decodeHtmlEntities(post.contentDesc))}</div>}
+          {post.contentDesc && <div className="post-text" translate="no">{renderTextWithEmoji(decodeHtmlEntities(post.contentDesc))}</div>}
 
           {locationText && (
             <div className="post-location" title={locationText}>
               <MapPin size={14} />
-              <span className="post-location-text">{locationText}</span>
+              <span className="post-location-text" translate="no">{locationText}</span>
             </div>
           )}
 
@@ -312,11 +312,11 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
               {post.likes.length > 0 && (
                 <div className="likes-block">
                   <Heart size={14} className="like-icon" />
-                  <span className="likes-text">{post.likes.join('、')}</span>
+                  <span className="likes-text" translate="no">{post.likes.join('、')}</span>
                 </div>
               )}
               {post.comments.length > 0 && (
-                <div className="comments-block">
+                <div className="comments-block" translate="no">
                   {post.comments.map((c, idx) => (
                     <div key={idx} className="comment-row">
                       <span className="comment-user">{c.nickname}</span>

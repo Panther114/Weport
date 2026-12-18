@@ -23,6 +23,8 @@ import { formatBytes, formatDuration, splitHighlight, splitMentions } from './re
 
 export interface BlockActions {
   onReferences?: (message: ReaderMessage) => void
+  /** v1.3.5：锁定 / 解除锁定一条消息。 */
+  onToggleLock?: (message: ReaderMessage) => void
   onOpenImage: (message: ReaderMessage) => void
   onCopy: (message: ReaderMessage) => void
 }

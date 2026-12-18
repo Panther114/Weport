@@ -1,3 +1,4 @@
+import { privacyLocks } from './services/privacyLockService'
 import { parentPort, workerData } from 'worker_threads'
 import { wcdbService } from './services/wcdbService'
 import { annualReportService } from './services/annualReportService'
@@ -14,6 +15,8 @@ interface WorkerConfig {
 
 const config = workerData as WorkerConfig
 process.env.WEFLOW_WORKER = '1'
+// v1.3.5 锁定：worker 没有配置存储，用主进程传来的锁定快照。
+if ((workerData as any)?.privacyLocks) privacyLocks().useSnapshot((workerData as any).privacyLocks.accountId, (workerData as any).privacyLocks.account)
 if (config.resourcesPath) {
   process.env.WCDB_RESOURCES_PATH = config.resourcesPath
 }

@@ -305,6 +305,7 @@ export function normalizeMessage(raw: EngineMessageLike, sessionId: string, inde
   const messageId = /^\d+$/.test(rawMessageId) && rawMessageId !== '0' ? rawMessageId : undefined
   return {
     key: messageKeyOf(raw, sessionId, index),
+    ...(raw.privacyLocked === true ? { privacyLocked: true } : {}),
     sessionId,
     localId,
     messageId,

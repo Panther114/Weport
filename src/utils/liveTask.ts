@@ -298,4 +298,10 @@ export const LIVE_TASK = {
   quoteReferences: 'reader.references',
   searchIndex: 'search.index',
   databaseMaintenance: 'db.maintenance',
+  /** 朋友圈旧缓存迁移 */
+  snsCacheMigration: 'sns.cacheMigration',
+  /** 年度报告生成 */
+  annualReport: 'analytics.annualReport',
+  /** 双人报告生成 */
+  dualReport: 'analytics.dualReport',
 } as const

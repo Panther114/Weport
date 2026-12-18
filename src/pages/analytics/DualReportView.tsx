@@ -7,8 +7,11 @@ import { useColorMode } from '../../utils/colorMode'
 import { animationCommon, axisCommon, baseChartTheme, blueRamp, tooltipCommon } from '../../utils/echartsTheme'
 import { useMeasuredBarWidth } from './chartSizing'
 import { EmptyState } from '../../components/EmptyState'
+import { useLiveTask } from '../../hooks/useLiveTask'
+import { LIVE_TASK } from '../../utils/liveTask'
+import { getDualPending, getDualRunResult, runDualReport } from './reportRuns'
 
-interface ContactRanking {
+export interface ContactRanking {
   username: string
   displayName: string
   avatarUrl?: string
@@ -19,7 +22,7 @@ interface ContactRanking {
   lastMessageTime?: number | null
 }
 
-interface DualReportData {
+export interface DualReportData {
   year: number
   selfName: string
   selfAvatarUrl?: string
@@ -71,15 +74,28 @@ const heatmapToEcharts = (data: number[][]) => {
 
 export const DualReportView: React.FC<{ onBack: () => void; defaultYear: number }> = ({ onBack, defaultYear }) => {
   const colorMode = useColorMode()
-  const [year, setYear] = useState(defaultYear > 0 ? defaultYear : 0)
+  const reportTask = useLiveTask(LIVE_TASK.dualReport)
+  const generating = reportTask.status === 'running'
+  const progress = generating ? reportTask.message || '' : ''
+  const [year, setYear] = useState(() => {
+    const pending = generating ? getDualPending() : null
+    const last = pending ?? getDualRunResult()
+    return last ? last.year : defaultYear > 0 ? defaultYear : 0
+  })
   const [rankings, setRankings] = useState<ContactRanking[]>([])
   const [rankingsLoading, setRankingsLoading] = useState(true)
   const [keyword, setKeyword] = useState('')
-  const [selected, setSelected] = useState<ContactRanking | null>(null)
-  const [report, setReport] = useState<DualReportData | null>(null)
-  const [generating, setGenerating] = useState(false)
-  const [progress, setProgress] = useState<string>('')
-  const [error, setError] = useState<string | null>(null)
+  const [selected, setSelected] = useState<ContactRanking | null>(() => {
+    const pending = generating ? getDualPending() : null
+    const last = pending ? { friend: pending.friend } : getDualRunResult()
+    return last?.friend ?? null
+  })
+  const [report, setReport] = useState<DualReportData | null>(() =>
+    generating ? null : getDualRunResult()?.data ?? null,
+  )
+  const [error, setError] = useState<string | null>(() =>
+    generating ? null : getDualRunResult()?.error ?? null,
+  )
   const monthlyBarSizing = useMeasuredBarWidth(12, 1, 20, 64)
   const heatmapRef = useRef<HTMLDivElement>(null)
 
@@ -117,28 +133,38 @@ export const DualReportView: React.FC<{ onBack: () => void; defaultYear: number 
     return rankings.filter((r) => r.displayName.toLowerCase().includes(q) || (r.wechatId || '').toLowerCase().includes(q) || r.username.toLowerCase().includes(q))
   }, [rankings, keyword])
 
+  useEffect(() => {
+    if (reportTask.status === 'running') {
+      const pending = getDualPending()
+      if (pending) {
+        setSelected(pending.friend)
+        setYear(pending.year)
+      }
+      setReport(null)
+      setError(null)
+      return
+    }
+    if (reportTask.status === 'done' || reportTask.status === 'failed') {
+      const last = getDualRunResult()
+      if (!last) return
+      setSelected(last.friend)
+      setYear(last.year)
+      if (last.data) {
+        setReport(last.data)
+        setError(null)
+      } else {
+        setReport(null)
+        setError(last.error || '报告生成失败')
+      }
+    }
+  }, [reportTask.status, reportTask.finishedAt])
+
   const generate = useCallback(
     async (friend: ContactRanking) => {
       setSelected(friend)
-      setGenerating(true)
       setReport(null)
       setError(null)
-      setProgress('准备生成…')
-      let off: (() => void) | undefined
-      off = window.electronAPI.dualReport.onProgress((p) => {
-        setProgress(p.status || '生成中…')
-      })
-      try {
-        const r = await window.electronAPI.dualReport.generateReport(friend.username, year)
-        if (r.success && r.data) setReport(r.data)
-        else setError(r.error || '报告生成失败')
-      } catch (e) {
-        setError(String(e))
-      } finally {
-        off?.()
-        setGenerating(false)
-        setProgress('')
-      }
+      await runDualReport(friend, year)
     },
     [year],
   )

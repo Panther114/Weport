@@ -81,7 +81,7 @@ export function IndexStatusBar({ index, indexLoading, indexError, onRefresh }: I
       ) : (
         <span className="sp-status-text is-warn">
           <AlertTriangle size={12} aria-hidden />
-          尚未建立索引，搜索无结果
+          尚未建立搜索索引，暂时无法搜索。请先建立索引。
         </span>
       )}
 

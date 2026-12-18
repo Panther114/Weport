@@ -254,8 +254,8 @@ describe('selectVerifiedImageKey — 两个账号互不串号 (issue #20)', () =
     })
 
     expect(result.success).toBe(false)
-    expect(result.error).toContain('对不上')
-    expect(result.error).toContain('下一步')
+    expect(result.error).toContain('不匹配')
+    expect(result.error).toContain('重试')
     // 关键：绝不能把 A 的密钥当成 B 的结果交出去
     expect(result.aesKey).toBeUndefined()
   })
@@ -291,8 +291,8 @@ describe('selectVerifiedImageKey — 两个账号互不串号 (issue #20)', () =
     })
 
     expect(result.success).toBe(false)
-    expect(result.error).toContain('*_t.dat')
-    expect(result.error).toContain('下一步')
+    expect(result.error).toContain('图片缓存')
+    expect(result.error).toContain('获取图片密钥')
     expect(result.tried?.join(' ')).toContain(ACCOUNT_B.dir)
   })
 
@@ -303,7 +303,8 @@ describe('selectVerifiedImageKey — 两个账号互不串号 (issue #20)', () =
       templates: { ciphertexts: [Buffer.alloc(16)], files: [], dirs: [] },
     })
     expect(result.success).toBe(false)
-    expect(result.error).toContain('下一步')
+    expect(result.error).toContain('未找到图片密钥')
+    expect(result.error).toContain('重试')
   })
 })
 

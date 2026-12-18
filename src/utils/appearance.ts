@@ -171,6 +171,32 @@ const KEYS = {
 let current: Appearance = { ...APPEARANCE_DEFAULT }
 const listeners = new Set<() => void>()
 
+/**
+ * 背景视频转码完成后，主进程会从「原文件」切到新的缓存文件。渲染层必须
+ * 主动去问（配置里没有推送事件），否则新的画质/尺寸要等到下次启动
+ * `initAppearance()` 重新读取 `appearanceBackgroundPath` 才会生效。
+ */
+const VIDEO_PLAYBACK_POLL_MS = 1000
+let playbackSyncSequence = 0
+let playbackSyncTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelPendingPlaybackSync(): void {
+  playbackSyncSequence += 1
+  if (playbackSyncTimer !== null) {
+    clearTimeout(playbackSyncTimer)
+    playbackSyncTimer = null
+  }
+}
+
+function schedulePlaybackSync(sequence: number): void {
+  if (playbackSyncTimer !== null) clearTimeout(playbackSyncTimer)
+  playbackSyncTimer = setTimeout(() => {
+    playbackSyncTimer = null
+    if (sequence !== playbackSyncSequence) return
+    void refreshVideoQualityInfo()
+  }, VIDEO_PLAYBACK_POLL_MS)
+}
+
 const isAccent = (value: unknown): value is AccentId =>
   value === 'custom' || ACCENT_OPTIONS.some((option) => option.id === value)
 const isMode = (value: unknown): value is Mode => value === 'dark' || value === 'light'
@@ -256,6 +282,7 @@ function commit(patch: Partial<Appearance>, persist: (key: string, value: unknow
 /** 设置背景。传空字符串即恢复纯色背景。图片与视频都走这里。 */
 export const setBackgroundPath = (path: string): void => {
   const next = String(path || '').trim()
+  cancelPendingPlaybackSync()
   // 乐观更新：主进程可能返回一个转码缓存路径（下次 config:get 才拿得到），
   // 先用用户选的文件把界面点亮，避免"选了没反应"。
   commit(
@@ -267,8 +294,10 @@ export const setBackgroundPath = (path: string): void => {
 export const setBackgroundDim = (dim: number): void =>
   commit({ backgroundDim: Math.min(100, Math.max(0, Math.round(dim || 0))) }, (key, value) => void window.electronAPI.config.set(key, value))
 
-export const setBackgroundBlur = (blur: number): void =>
+export const setBackgroundBlur = (blur: number): void => {
+  cancelPendingPlaybackSync()
   commit({ backgroundBlur: Math.min(40, Math.max(0, Math.round(blur || 0))) }, (key, value) => void window.electronAPI.config.set(key, value))
+}
 
 /**
  * 背景视频画质档位。
@@ -279,6 +308,7 @@ export const setBackgroundBlur = (blur: number): void =>
  * 主进程的权威值覆盖。
  */
 export const setVideoQuality = (quality: VideoQuality): void => {
+  cancelPendingPlaybackSync()
   const next = isVideoQuality(quality) ? quality : APPEARANCE_DEFAULT.videoQuality
   const demoted = current.backgroundBlur >= BLUR_FORCES_BALANCED_PX && next === 'native'
   commit(
@@ -301,32 +331,59 @@ export async function refreshVideoQualityInfo(): Promise<void> {
   // 不是视频背景就归零：留着上一段视频的字体信息只会在下次选中视频前
   // 显示出一个过期的"解码长边"。
   if (backgroundKindOf(current.backgroundPath) !== 'video') {
+    cancelPendingPlaybackSync()
     if (current.videoDecodeEdge !== 0 || current.videoQualityDemoted) {
       current = { ...current, videoQualityEffective: current.videoQuality, videoQualityDemoted: false, videoDecodeEdge: 0 }
       listeners.forEach((listener) => listener())
     }
     return
   }
+  const sequence = ++playbackSyncSequence
+  if (playbackSyncTimer !== null) {
+    clearTimeout(playbackSyncTimer)
+    playbackSyncTimer = null
+  }
+  const sourcePath = current.backgroundPath
+  let info: { quality?: unknown; demoted?: unknown; longEdge?: unknown; pending?: unknown } | undefined
   try {
-    const info = (await window.electronAPI.config.get('appearanceBackgroundVideoInfo')) as
-      | { quality?: unknown; demoted?: unknown; longEdge?: unknown }
-      | undefined
-    if (!info) return
-    const quality = isVideoQuality(info.quality) ? info.quality : current.videoQuality
-    const demoted = info.demoted === true
-    const longEdge = Number.isFinite(Number(info.longEdge)) ? Number(info.longEdge) : 0
-    if (
-      quality === current.videoQualityEffective &&
-      demoted === current.videoQualityDemoted &&
-      longEdge === current.videoDecodeEdge
-    ) {
-      return
-    }
+    info = (await window.electronAPI.config.get('appearanceBackgroundVideoInfo')) as typeof info
+  } catch {
+    /* 主进程还没起来 / 键不存在：保持当前显示 */
+    return
+  }
+  if (sequence !== playbackSyncSequence) return
+  if (current.backgroundPath !== sourcePath || backgroundKindOf(current.backgroundPath) !== 'video') return
+  if (!info) return
+  const quality = isVideoQuality(info.quality) ? info.quality : current.videoQuality
+  const demoted = info.demoted === true
+  const longEdge = Number.isFinite(Number(info.longEdge)) ? Number(info.longEdge) : 0
+  if (
+    quality !== current.videoQualityEffective ||
+    demoted !== current.videoQualityDemoted ||
+    longEdge !== current.videoDecodeEdge
+  ) {
     // 只更新显示字段，不写回配置：它们是主进程算出来的结果，不是用户的选择。
     current = { ...current, videoQualityEffective: quality, videoQualityDemoted: demoted, videoDecodeEdge: longEdge }
     listeners.forEach((listener) => listener())
+  }
+  // 转码尚未完成时继续播放当前文件（旧缓存或原文件），稍后再来问一次；
+  // 完成后重新取一次播放路径，让新画质/尺寸无需重启立即生效。
+  if (info.pending === true) {
+    schedulePlaybackSync(sequence)
+    return
+  }
+  try {
+    const resolved = await window.electronAPI.config.get('appearanceBackgroundPath')
+    if (sequence !== playbackSyncSequence) return
+    if (current.backgroundPath !== sourcePath || backgroundKindOf(current.backgroundPath) !== 'video') return
+    if (typeof resolved !== 'string') return
+    const nextPath = resolved.trim()
+    if (nextPath === current.backgroundPlaybackPath) return
+    current = { ...current, backgroundPlaybackPath: nextPath }
+    applyDom(current)
+    listeners.forEach((listener) => listener())
   } catch {
-    /* 主进程还没起来 / 键不存在：保持当前显示 */
+    /* 拿不到播放路径就继续用当前值；下次 refresh 再试 */
   }
 }
 
@@ -373,6 +430,7 @@ export function probeBackground(onMissing: (path: string) => void): void {
   const kind = backgroundKindOf(path)
   const fail = () => {
     if (current.backgroundPath !== path) return
+    cancelPendingPlaybackSync()
     onMissing(path)
     commit({ backgroundPath: '' }, (key, value) => void window.electronAPI.config.set(key, value))
   }
@@ -436,6 +494,7 @@ export function isModeAuto(): boolean {
 
 /** 应用启动时（App 挂载后）调用一次，从配置恢复外观。 */
 export async function initAppearance(): Promise<Appearance> {
+  cancelPendingPlaybackSync()
   const api = window.electronAPI
   const read = async (key: string): Promise<unknown> => {
     try {
@@ -509,6 +568,11 @@ export async function initAppearance(): Promise<Appearance> {
 
   current = next
   applyDom(next)
+  // 启动时转码已经在跑（第一次选用视频或上次转码没跑完）：状态页拿到的
+  // 是原文件，转码完成后也要自动切到缓存，不必再重启一次。
+  if (backgroundKindOf(next.backgroundPath) === 'video' && (videoInfo as any)?.pending === true) {
+    schedulePlaybackSync(playbackSyncSequence)
+  }
   listeners.forEach((listener) => listener())
   return next
 }

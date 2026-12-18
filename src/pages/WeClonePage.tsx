@@ -223,7 +223,7 @@ export default function WeClonePage() {
       const { consumers, profiles } = await api.ai.getConsumerAssignments()
       const generation = consumers.find(row => row.consumer === 'weclone')
       if (!generation?.model || !profiles.some(row => row.id === generation.profileId && row.hasApiKey)) {
-        pushToast('err', '请先配置 WePort AI', '生成人格档案需要可用的 AI 服务，请前往「设置 → AI 服务」添加')
+        pushToast('err', '请先配置 AI 服务', '请前往「设置 → AI 服务」添加可用的模型。')
         return
       }
     } catch { /* 忽略预检失败，由主进程兜底报错 */ }
@@ -248,7 +248,7 @@ export default function WeClonePage() {
         const msg = String(result.error || '未知错误')
         task.update({ status: 'failed', message: msg, error: msg })
         if (msg.includes('未配置 AI')) {
-          pushToast('err', '请先配置 WePort AI', msg, 9000)
+          pushToast('err', '请先配置 AI 服务', msg, 9000)
         } else {
           pushToast('err', '克隆生成失败', msg, 10000)
         }
@@ -456,8 +456,7 @@ export default function WeClonePage() {
             <span className="weclone-option-main">
               <strong>移除敏感信息（推荐）</strong>
               <span>
-                扫描时把身份证号、手机号、银行卡号、密码、精确住址这类能直接拿去用的内容
-                替换成占位符，生成时再让模型复核一遍。
+                扫描时会将身份证号、手机号、银行卡号、密码和详细住址替换为占位符，并在生成时再次检查。
               </span>
             </span>
           </label>

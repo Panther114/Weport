@@ -15,7 +15,7 @@
  */
 import { memo, useEffect, useRef, useState } from 'react'
 import FloatingLayer from '../ui/FloatingLayer'
-import { AlertTriangle, ArrowRightLeft, Ban, Gift, Megaphone, MessageSquareQuote, Phone, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Ban, Gift, Lock, LockOpen, Megaphone, MessageSquareQuote, Phone, Sparkles } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import type { ReaderMessage } from './readerTypes'
 import { formatClock, formatDayLabel } from './readerMessage'
@@ -229,6 +229,9 @@ export const MessageRow = memo(function MessageRow({
     message.ts >= previous.ts && message.ts - previous.ts < 5 * 60_000
   const showSender = incoming && !grouped
   const [open, setOpen] = useState(false)
+  // 锁定的消息默认折叠；点开只在这一次查看中显示，换会话或重新加载后重新折叠。
+  const [revealed, setRevealed] = useState(false)
+  const locked = message.privacyLocked === true
   const anchor = useRef<HTMLButtonElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const exact = message.ts ? new Date(message.ts).toLocaleString('zh-CN', { hour12: false }) : '时间未知'
@@ -273,6 +276,7 @@ export const MessageRow = memo(function MessageRow({
         data-centered={centered ? 'true' : undefined}
         data-grouped={grouped || undefined}
         data-kind={message.kind}
+        data-locked={locked ? 'true' : undefined}
         data-marked={marked ? 'true' : undefined}
         data-pickable={pickable ? 'true' : undefined}
         data-picked={picked ? 'true' : undefined}
@@ -304,19 +308,34 @@ export const MessageRow = memo(function MessageRow({
           />
         )}
         <div className="reader-bubble-col">
-          {showSender && <div className="reader-sender">{message.senderName || message.senderUsername}</div>}
-          <div className="reader-bubble">
-            <MessageContent
-              message={message}
-              highlight={highlight}
-              imageChannel={imageChannel}
-              videoChannel={videoChannel}
-              voiceChannel={voiceChannel}
-              fileChannel={fileChannel}
-              actions={actions}
-            />
-          </div>
-          {note && <span className="reader-note" title={note}>备注：{note}</span>}
+          {showSender && <div className="reader-sender" translate="no">{message.senderName || message.senderUsername}</div>}
+          {locked && !revealed ? (
+            <button
+              type="button"
+              className="reader-bubble reader-locked"
+              title="这条消息已锁定。AI、导出、搜索和外部工具都读不到它。"
+              onClick={(event) => { if (pickable) return; event.stopPropagation(); setRevealed(true) }}
+            >
+              <Lock size={12} aria-hidden /> 已锁定的消息 <span className="reader-locked-hint">点按查看</span>
+            </button>
+          ) : (
+            <div className="reader-bubble" data-locked={locked ? 'true' : undefined}>
+              {locked && <span className="reader-locked-tag"><Lock size={10} aria-hidden /> 已锁定</span>}
+              {/* 消息内容是用户数据：切换界面语言时不翻译（见 src/i18n/runtime.ts）。 */}
+              <span className="reader-bubble-content" translate="no">
+                <MessageContent
+                  message={message}
+                  highlight={highlight}
+                  imageChannel={imageChannel}
+                  videoChannel={videoChannel}
+                  voiceChannel={voiceChannel}
+                  fileChannel={fileChannel}
+                  actions={actions}
+                />
+              </span>
+            </div>
+          )}
+          {note && <span className="reader-note" title={note}>备注：<span translate="no">{note}</span></span>}
         </div>
         <button type="button" ref={anchor} className="reader-time" title={exact + ' · 消息操作'}
           aria-label={exact + ' · 消息操作'} aria-expanded={open}
@@ -332,7 +351,18 @@ export const MessageRow = memo(function MessageRow({
                 title={annotationsReady ? (marked ? '取消标记' : '标记这条消息') : '注解通道不可用（annotations:mutate 未接线），标记不会保存'}
                 onToggle={() => onToggleMark(message)}
               />
-              <CopyAction message={message} onCopy={onCopy} />
+              {(!locked || revealed) && <CopyAction message={message} onCopy={onCopy} />}
+              {!centered && actions.onToggleLock ? (
+                <button
+                  type="button"
+                  className="icon-btn-ghost"
+                  title={locked ? '解除锁定' : '锁定这条消息：AI、导出、搜索和外部工具都将读不到它'}
+                  aria-label={locked ? '解除锁定' : '锁定这条消息'}
+                  onClick={() => { setOpen(false); setRevealed(false); actions.onToggleLock?.(message) }}
+                >
+                  {locked ? <LockOpen size={13} /> : <Lock size={13} />}
+                </button>
+              ) : null}
               {!centered && actions.onReferences ? <button type="button" className="icon-btn-ghost" title="查看引用此消息的消息" aria-label="查看引用此消息的消息" onClick={() => { setOpen(false); actions.onReferences?.(message) }}><MessageSquareQuote size={13} /></button> : null}
               {!centered && (
                 <NoteAction

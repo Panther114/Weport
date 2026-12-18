@@ -6,6 +6,7 @@ import NotificationCaptureSetting from './components/settings/NotificationCaptur
 import { exportDateRange } from './utils/exportDateRange'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PrivacySettings from './components/settings/PrivacySettings'
+import LanguageSetting from './components/settings/LanguageSetting'
 import DataAccessSettings from './components/settings/DataAccessSettings'
 import StorageSettings from './components/settings/StorageSettings'
 import './components/settings/settingsManagement.css'
@@ -365,7 +366,7 @@ const TABS: Array<{
   /** 页面标题下方的一句话说明——替代原先每个卡片头里重复标题的灰字。 */
   hint: string
 }> = [
-  { id: 'connect', label: '连接微信', icon: PlugZap, group: 'wechat', hint: '数据目录、账号与解密密钥' },
+  { id: 'connect', label: '连接微信', icon: PlugZap, group: 'wechat', hint: '数据目录、账号与数据库密钥' },
   { id: 'export', label: '导出数据', icon: Download, group: 'data', hint: '选择会话与格式，导出到本地' },
   { id: 'archive', label: '归档库', icon: Archive, group: 'data', hint: '创建、验证与离线阅读可迁移归档' },
   { id: 'reader', label: '聊天阅读', icon: ReaderIcon, group: 'wechat', hint: '在应用里直接翻阅本地聊天记录（只读）' },
@@ -373,7 +374,7 @@ const TABS: Array<{
   { id: 'poster', label: '海报', icon: PosterIcon, group: 'data', hint: '把一段对话或动态做成可分享的图片' },
   { id: 'analytics', label: '分析', icon: LineChart, group: 'data', hint: '全局与群聊统计图表' },
   { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'tools', hint: '防撤回触发与已撤回消息' },
-  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'tools', hint: '弹窗外观、玻璃样式与接收范围' },
+  { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'tools', hint: '弹窗外观、背景效果与接收范围' },
   { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '本地聊天记录分析助手' },
   { id: 'webot', label: 'WeBot', icon: CalendarClock, group: 'intelligence', hint: '按时间或新消息触发的分析任务' },
   { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'webot-internal', hint: '任务留下的结论与记录' },
@@ -382,7 +383,7 @@ const TABS: Array<{
   { id: 'settings', label: '设置', icon: SettingsIcon, group: 'system', hint: '启动、外观、AI 服务、数据与接口' },
 ]
 
-const FEATURE_LOCK_TIP = '请先获取解密密钥后再使用'
+const FEATURE_LOCK_TIP = '请先获取数据库密钥后再使用'
 
 function MarkIcon() {
   // 顶栏品牌图标：真实应用图标（唯一来源 assets/branding/weport-icon.jpg
@@ -396,9 +397,9 @@ function MarkIcon() {
  * 颜色只表示状态，不表示品牌：ok=绿 / 未就绪=琥珀。文字始终存在，所以颜色
  * 不是唯一的信息通道（色盲用户与截图都能读懂）。
  */
-function StatusChip({ ok, label }: { ok: boolean; label: string }) {
+function StatusChip({ ok, label, error = false }: { ok: boolean; label: string; error?: boolean }) {
   return (
-    <span className="status-chip" data-state={ok ? 'ok' : 'warn'}>
+    <span className="status-chip" data-state={error ? 'error' : ok ? 'ok' : 'warn'}>
       <span className="status-chip-dot" aria-hidden />
       {label}
     </span>
@@ -460,7 +461,10 @@ export default function App() {
   const [outcome, setOutcome] = useState<{ dir:string; format:Format; completed:number; skipped:number; failed:number; retry:string[]; note:string }>()
   useEffect(() => { setOutcome(undefined); setExportIntegrity(null) }, [selectedWxid, exportPath])
   const [readVerified, setReadVerified] = useState(false)
-  useEffect(() => { setReadVerified(false) }, [dbPath, decryptKey, selectedWxid])
+  /** issue #64：最近一次真实连接失败的原因。格式正确 ≠ 能连上，失败必须在界面上看得见。 */
+  const [connectionFailure, setConnectionFailure] = useState<string | null>(null)
+  const [resettingConnection, setResettingConnection] = useState(false)
+  useEffect(() => { setReadVerified(false); setConnectionFailure(null) }, [dbPath, decryptKey, selectedWxid])
   const [exportIntegrity, setExportIntegrity] = useState<ExportIntegritySummary | null>(null)
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [notificationPosition, setNotificationPosition] = useState<NotificationPosition>('top-right')
@@ -678,6 +682,21 @@ export default function App() {
   const [notifyFilterDraft, setNotifyFilterDraft] = useState<Set<string>>(new Set())
   const [notifyFilterBusy, setNotifyFilterBusy] = useState(false)
 
+  // 通知过滤的会话列表是按账号取的：切换账号或锁定变化后必须重新读取，
+  // 否则弹窗里显示的是上一个账号（或已锁定）的会话。
+  useEffect(() => { setNotifySessions([]) }, [selectedWxid])
+  // 年度 / 双人报告的最近结果按账号保存：切换账号后丢弃，免得在新账号下看到旧报告。
+  const reportAccountRef = useRef(selectedWxid)
+  useEffect(() => {
+    if (reportAccountRef.current === selectedWxid) return
+    reportAccountRef.current = selectedWxid
+    void import('./pages/analytics/reportRuns').then((runs) => runs.clearReportRuns())
+  }, [selectedWxid])
+  useEffect(() => window.electronAPI.privacy?.onChanged(() => {
+    setNotifySessions([])
+    void import('./pages/analytics/reportRuns').then((runs) => runs.clearReportRuns())
+  }), [])
+
   const api = window.electronAPI
   const imageKeyRequired = api.process.platform === 'win32'    || api.process.platform === 'darwin'
     || api.process.platform === 'linux'
@@ -827,6 +846,8 @@ export default function App() {
     setExportSessionsLoading(true)
     try {
       const result = await api.chat.getSessions()
+      // 失败不能当成「0 个会话」：issue #64 里用户看到的空列表就是这里吞掉的错误。
+      if (result?.success === false) throw new Error(result.error || '数据库连接失败')
       const seen = new Set<string>()
       const sessions: ExportSessionPickerItem[] = []
       for (const raw of result?.sessions || []) {
@@ -864,7 +885,9 @@ export default function App() {
     } catch (error) {
       setExportSessions([])
       setSelectedExportSessionIds(new Set())
-      pushToast('err', '加载导出会话失败', String(error))
+      const message = error instanceof Error ? error.message : String(error)
+      setConnectionFailure(message)
+      pushToast('err', '无法读取会话列表', `${message}\n请到「连接微信」重新连接；如仍失败，可重置这个账号的连接。`, 10000)
     } finally {
       setExportSessionsLoaded(true)
       setExportSessionsLoading(false)
@@ -934,7 +957,7 @@ export default function App() {
     const key = rawKey.trim()
     const path = dbPath.trim()
     const wxid = selectedWxid.trim()
-    if (!isValidDecryptKey(key)) return { success: false, error: '请输入完整的 64 位十六进制密钥' }
+    if (!isValidDecryptKey(key)) return { success: false, error: '请输入完整的 64 位数据库密钥' }
     if (!path) return { success: false, error: '请先选择微信数据目录' }
     if (!wxid) return { success: false, error: '请先选择微信账号' }
 
@@ -942,29 +965,38 @@ export default function App() {
       const current = await api.config.get(configKey)
       if (current === value) return
       const result = await api.config.set(configKey, value)
-      if (result?.success === false) throw new Error(`保存${configKey}失败`)
+      if (result?.success === false) {
+        const label = ({ dbPath: '微信数据目录', myWxid: '微信账号', decryptKey: '数据库密钥' } as Record<string, string>)[configKey] || '设置'
+        throw new Error(`${label}没有保存成功，请重试`)
+      }
     }
 
     try {
       await ensureConfig('dbPath', path)
       await ensureConfig('myWxid', wxid)
       await ensureConfig('decryptKey', key)
-      if (!await saveAccountKey(wxid, key)) return { success: false, error: '账号密钥保存失败' }
+      if (!await saveAccountKey(wxid, key)) return { success: false, error: '数据库密钥保存失败' }
 
       setReadVerified(false)
       const connection = await api.chat.connect()
       if (!connection?.success) {
-        return { success: false, error: connection?.error || '数据库连接失败' }
+        const error = connection?.error || '数据库连接失败'
+        setConnectionFailure(error)
+        return { success: false, error }
       }
       const sessions = await api.chat.getSessions()
       if (!sessions?.success || !Array.isArray(sessions.sessions)) {
-        return { success: false, error: sessions?.error || '数据库已打开，但会话读取失败' }
+        const error = sessions?.error || '数据库已打开，但会话读取失败'
+        setConnectionFailure(error)
+        return { success: false, error }
       }
       await loadAccountKey(wxid)
-      if (selectedWxidRef.current === wxid) setReadVerified(true)
+      if (selectedWxidRef.current === wxid) { setReadVerified(true); setConnectionFailure(null) }
       return { success: true }
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : String(error) }
+      const message = error instanceof Error ? error.message : String(error)
+      setConnectionFailure(message)
+      return { success: false, error: message }
     }
   }, [api, dbPath, saveAccountKey, selectedWxid, loadAccountKey])
 
@@ -1041,7 +1073,7 @@ export default function App() {
       // 或者两个账号同机时模板取错了账号）就永远不出现在界面上。
       const cacheError = result.success ? '' : String(result.error || '').trim()
       if (!result.success) {
-        setImageKeyStatus('缓存读取失败，正在用内存扫描兜底（请先在微信中打开 2-3 张图片大图）…')
+        setImageKeyStatus('正在改用另一种方式读取图片密钥。请先在微信里打开 2–3 张聊天图片。')
         result = await api.key.scanImageKeyFromMemory(dbPath || '')
       }
       if (result.success && typeof result.xorKey === 'number' && result.aesKey) {
@@ -1050,16 +1082,21 @@ export default function App() {
         if (result.verified === false) {
           // keyService 未能用本账号自己的 *_t.dat 模板校验密钥归属（目录里还没有图片
           // 缓存，或账号目录没定位到）——明确提示而不是静默当作成功。
-          pushToast('info', '图片密钥已保存（未校验）', `未能确认密钥属于账号 ${selectedWxid}；若导出图片仍失败，请用该账号在微信中打开几张图片后重新获取`, 12000)
+          pushToast('info', '图片密钥已保存，尚未验证', '若导出后图片无法显示，请用该账号打开几张聊天图片后重新获取。', 12000)
         } else {
           pushToast('ok', '图片密钥获取成功', `已按账号 ${selectedWxid} 校验并保存，现在可以导出图片了`)
         }
       } else if (result.success) {
         pushToast('err', '图片密钥不完整', '未取得完整的 XOR/AES 密钥，请重试或使用内存扫描')
       } else {
-        // 两条路径的说明都带上：缓存路径解释"为什么没推导出来"，内存扫描解释"下一步"。
-        const detail = [cacheError, String(result.error || '').trim()].filter(Boolean).join(' ')
-        pushToast('err', '图片密钥获取失败', detail || '请先在微信中查看几张图片后重试', 20000)
+        // 两条路径的说明都放进「查看详情」，主提示只保留一条原因和建议。
+        const detail = [cacheError, String(result.error || '').trim()].filter(Boolean).join('\n')
+        pushToast('err', '未获取到图片密钥', '请确认微信已登录目标账号，并在微信里打开几张聊天图片后重试。', 12000, {
+          action: {
+            label: '查看详情',
+            run: () => pushToast('info', '图片密钥获取详情', detail || '没有更多信息', 20000),
+          },
+        })
       }
     } catch (e) {
       pushToast('err', '图片密钥获取失败', String(e), 10000)
@@ -1344,7 +1381,7 @@ export default function App() {
     setBusy(true)
     setKeyHookReady(false)
     setBusyLabel('正在连接微信进程…')
-    pushToast('info', '开始提取密钥', '先检查已有密钥；需要重新获取时，请等待就绪提示后登录微信。', 7000)
+    pushToast('info', '开始提取密钥', '正在检查已保存的密钥。若需要重新获取，请在看到「准备就绪」后登录微信。', 7000)
     try {
       const result = await acquireKeyForSelectedAccount(
         api.config,
@@ -1366,7 +1403,7 @@ export default function App() {
           pushToast('err', '密钥已获取，但数据库连接失败', connection.error, 10000)
         }
       } else {
-        pushToast('err', '密钥提取失败', result.error || '请按左侧说明重试', 10000)
+        pushToast('err', '密钥提取失败', result.error || '请按页面上的步骤重试，或手动填写密钥。', 10000)
       }
     } catch (e) {
       pushToast('err', '密钥提取失败', String(e), 10000)
@@ -1377,10 +1414,34 @@ export default function App() {
     }
   }
 
+  const [confirmResetConnection, setConfirmResetConnection] = useState(false)
+  async function resetAccountConnection() {
+    const wxid = selectedWxid.trim()
+    if (!wxid || resettingConnection) return
+    if (!confirmResetConnection) { setConfirmResetConnection(true); return }
+    setConfirmResetConnection(false)
+    setResettingConnection(true)
+    try {
+      const result = await api.config.resetAccountConnection(wxid)
+      if (!result?.success) {
+        pushToast('err', '重置失败', result?.error || '', 8000)
+        return
+      }
+      setConnectionFailure(null)
+      setReadVerified(false)
+      setExportSessions([])
+      setExportSessionsLoaded(false)
+      await loadAccountKey(wxid)
+      pushToast('ok', '已重置这个账号的连接', '请重新获取或粘贴数据库密钥，然后点「确认密钥并连接」。', 8000)
+    } finally {
+      setResettingConnection(false)
+    }
+  }
+
   async function confirmKeyAndConnect() {
     if (busy) return
     if (!keyOk) {
-      pushToast('err', '密钥格式不正确', '请输入完整的 64 位十六进制密钥')
+      pushToast('err', '密钥格式不正确', '请输入完整的 64 位数据库密钥')
       return
     }
     setBusy(true)
@@ -1417,7 +1478,7 @@ export default function App() {
    * 它在哪个标签下 —— 这个按钮把那一步省掉。取消则直接复用各功能已有的取消
    * 通道（导出按 taskId、克隆走 weclone.cancel）。
    */
-  const handleOpenTaskTab = useCallback((target: 'connect' | 'export' | 'archive' | 'weclone' | 'settings' | 'search' | 'diagnostics' | 'storage' | 'reader') => {
+  const handleOpenTaskTab = useCallback((target: 'connect' | 'export' | 'archive' | 'weclone' | 'settings' | 'search' | 'diagnostics' | 'storage' | 'reader' | 'analytics') => {
     setTab(target === 'diagnostics' || target === 'storage' ? 'settings' : target)
     if (target === 'diagnostics') setSettingsSection('diagnostics')
     if (target === 'storage') { setSettingsSection('data'); setStorageSettingsOpen(true) }
@@ -1467,7 +1528,7 @@ export default function App() {
       return
     }
     if (!keyOk) {
-      pushToast('err', '请先提取或粘贴 64 位解密密钥')
+      pushToast('err', '请先获取或粘贴 64 位数据库密钥')
       return
     }
     if (exportSelectionMode === 'selected' && selectedExportSessionIds.size === 0) {
@@ -1733,7 +1794,7 @@ export default function App() {
       setMcpStatus({ running: result.running, port: result.port, host: result.host, tokenConfigured: result.tokenConfigured })
       setMcpCopied(true)
       window.setTimeout(() => setMcpCopied(false), 2000)
-      pushToast('ok', '已复制 MCP 客户端配置', '粘进 claude_desktop_config.json 后重启宿主', 6000)
+      pushToast('ok', '已复制 MCP 客户端配置', '粘进 claude_desktop_config.json 后重启 MCP 客户端', 6000)
     } catch (e) {
       pushToast('err', '复制失败', String((e as Error)?.message || e), 8000)
     }
@@ -2357,6 +2418,16 @@ export default function App() {
     }
   }
 
+  function exportMacDiagnostics() {
+    if (!macDiag) return
+    const url = URL.createObjectURL(new Blob([macDiag.summary], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'Weport-macOS.txt'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
+
   async function copyMacDiagnostics(): Promise<void> {
     if (!macDiag) return
     try {
@@ -2465,7 +2536,7 @@ export default function App() {
         <div className="rail-foot" aria-label="连接状态">
           <StatusChip ok={dbReady} label={dbReady ? '数据目录' : '未连接目录'} />
           <StatusChip ok={accountReady} label={accountReady ? '账号已选' : '未选账号'} />
-          <StatusChip ok={keyOk} label={keyOk ? readVerified ? '会话已验证' : '密钥格式正确' : '缺少密钥'} />
+          <StatusChip ok={keyOk} error={Boolean(connectionFailure)} label={connectionFailure ? '连接失败' : keyOk ? readVerified ? '已连接' : '密钥已填写' : '缺少密钥'} />
         </div>
       </GlassSurface>
 
@@ -2584,7 +2655,7 @@ export default function App() {
                   <Users size={14} />
                   选择微信账号
                   <span className="exp-sec-meta">
-                    {accounts.length > 0 ? <span className="card-sub">{accounts.length} 个</span> : null}
+                    {accounts.length > 0 ? <span className="card-sub">{accounts.length}</span> : null}
                     {accountReady ? <span className="badge ok">已选择</span> : <span className="badge">待选择</span>}
                   </span>
                 </div>
@@ -2638,7 +2709,7 @@ export default function App() {
                 <div className="exp-sec-head">
                   <span className="exp-num">3</span>
                   <KeyRound size={14} />
-                  解密密钥
+                  数据库密钥
                   <span className="exp-sec-meta">
                     {keyOk ? <span className="badge ok">格式正确</span> : <span className="badge">待提取</span>}
                   </span>
@@ -2655,7 +2726,7 @@ export default function App() {
                       className="path-input"
                       type={showKey ? 'text' : 'password'}
                       value={decryptKey}
-                      placeholder="64 位十六进制密钥…"
+                      placeholder="粘贴 64 位密钥…"
                       onChange={(e) => {
                         const v = e.target.value.trim()
                         setDecryptKey(v)
@@ -2695,10 +2766,31 @@ export default function App() {
 
                 {keyHookReady && busy && (
                   <div className="callout ready" role="status">
-                    Hook 已就绪 — 请现在登录微信，或退出账号后重新登录（可在手机上确认）。
+                    准备就绪。请现在登录微信；如已登录，请退出后重新登录，并在手机上确认。
                   </div>
                 )}
                 {keyStatus && <p className="hint">{keyStatus}</p>}
+
+                {connectionFailure && (
+                  <div className="callout error" role="alert">
+                    <strong>连接不可用</strong>
+                    <span>{connectionFailure}</span>
+                    <span>如果密钥已经失效，可以只重置这个账号的连接：清除它保存的数据库密钥和图片密钥，其他账号、导出文件和设置都会保留。</span>
+                  </div>
+                )}
+                {(connectionFailure || keyOk) && accountReady && (
+                  <div className="btn-row connection-reset-row">
+                    <button
+                      className={connectionFailure ? 'secondary-btn' : 'ghost-btn'}
+                      type="button"
+                      onClick={() => void resetAccountConnection()}
+                      onBlur={() => setConfirmResetConnection(false)}
+                      disabled={busy || resettingConnection}
+                    >
+                      {resettingConnection ? '正在重置…' : confirmResetConnection ? '确认重置这个账号的连接' : '重置这个账号的连接'}
+                    </button>
+                  </div>
+                )}
 
                 <div className="steps-details">
                   <div className="steps-details-title">如何获取密钥？</div>
@@ -2713,8 +2805,7 @@ export default function App() {
                     <li>
                       <span className="step-num">2</span>
                       <span>
-                        点击上方<strong>「提取密钥」</strong>，等待出现「已准备就绪」提示——
-                        此时 Weport 已挂接微信进程，正在等待登录
+                        点击<strong>「提取密钥」</strong>，等待出现「准备就绪」提示。此时请回到手机登录微信。
                       </span>
                     </li>
                     <li>
@@ -2725,13 +2816,13 @@ export default function App() {
                     </li>
                     <li>
                       <span className="step-num">4</span>
-                      <span>也可直接粘贴已有的 64 位十六进制密钥（从旧版本或其他工具获取）</span>
+                      <span>也可直接粘贴已有的 64 位数据库密钥（从旧版本或其他工具获取）</span>
                     </li>
                   </ol>
                   <p className="hint">
                     {keyOk
                       ? '密钥格式正确，请点击「确认密钥并连接」验证当前账号数据库。'
-                      : '密钥在登录瞬间捕获，不是从已登录会话直接读取。'}
+                      : '密钥只会在登录微信的瞬间获取。请按上面的步骤重新登录。'}
                   </p>
                 </div>
               </div>
@@ -2755,9 +2846,12 @@ export default function App() {
                     {macDiagBusy ? '检查中…' : '开始检查'}
                   </button>
                   {macDiag ? (
+                    <>
+                    <button className="secondary-btn" type="button" onClick={exportMacDiagnostics}>导出 Mac 诊断</button>
                     <button className="secondary-btn" type="button" onClick={() => void copyMacDiagnostics()}>
                       复制诊断信息
                     </button>
+                    </>
                   ) : null}
                 </div>
 
@@ -2823,7 +2917,7 @@ export default function App() {
                 </strong>
                 <span>
                   {exportIntegrity.sourceIdCollisions > 0
-                    ? `源 server_id 冲突 ${exportIntegrity.sourceIdCollisions} 组（不同源行均已保留）`
+                    ? `有 ${exportIntegrity.sourceIdCollisions} 组消息编号重复，原始记录均已保留。`
                     : null}
                   {!exportIntegrity.ok
                     ? `${exportIntegrity.sourceIdCollisions > 0 ? ' · ' : ''}总数不符 ${exportIntegrity.mismatches} · 缺失媒体 ${exportIntegrity.missingMedia} · 重复 ${exportIntegrity.duplicates}`
@@ -2999,7 +3093,7 @@ export default function App() {
                   )}
                   {exportMedia.images && <label className="ui-field">图片画质
                     <select className="ui-input" aria-label="导出图片画质" value={exportMediaPolicy} disabled={exportBusy} onChange={event => { const mediaPolicy = event.target.value as typeof exportMediaPolicy; setExportMediaPolicy(mediaPolicy); saveExportOptions({ mediaPolicy }) }}>
-                      <option value="best-available">本地最佳画质（允许显示版与缩略图）</option>
+                      <option value="best-available">优先使用最佳可用画质（缺少原图时使用压缩图）</option>
                       <option value="original-only">仅原图（无法确认原图时保留占位）</option>
                     </select>
                   </label>}
@@ -3453,7 +3547,7 @@ export default function App() {
                     ? `还需完成：${[
                         ['微信数据目录', dbReady],
                         ['微信账号', accountReady],
-                        ['解密密钥', keyOk],
+                        ['数据库密钥', keyOk],
                       ].filter(([, ok]) => !ok).map(([label]) => label as string).join('、')}`
                     : api.process.platform === 'linux' && linuxNotificationMode === 'force-dbus'
                       ? '始终尝试由桌面通知服务显示（mako / dunst / swaync 等）'
@@ -3629,10 +3723,10 @@ export default function App() {
               <div className="panel-head">
                 <h2>
                   <Sparkles size={15} />
-                  通知玻璃
+                  通知背景效果（玻璃）
                 </h2>
               </div>
-              <Suspense fallback={<div className="wp-loading">正在加载玻璃设置…</div>}>
+              <Suspense fallback={<div className="wp-loading">正在加载通知背景效果设置…</div>}>
                 <NotificationCaptureSetting />
                 <NotificationGlassPanel />
               </Suspense>
@@ -3661,7 +3755,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="setting-inline">
-                  <button className="secondary-btn" type="button" onClick={() => void openMuteReport()}>
+                  <button className="secondary-btn" type="button" data-mute-report onClick={() => void openMuteReport()}>
                     {muteReportBusy ? <Loader2 size={13} className="spin" /> : <Search size={13} />}
                     检测结果…
                   </button>
@@ -3710,15 +3804,15 @@ export default function App() {
               <input type="search" className="ui-input" placeholder="查找设置" aria-label="查找设置" value={settingsFilter} onChange={e => setSettingsFilter(e.target.value)} />
               {(
                 [
-                  { id: 'general', label: '常规', hint: '启动与后台 · 开机 · 关闭 · 托盘', icon: Rocket },
+                  { id: 'general', label: '常规', hint: '界面语言 Language · 启动与后台 · 托盘', icon: Rocket },
                   { id: 'appearance', label: '外观', hint: '背景 · 强调色 · 主题', icon: Images },
-                  { id: 'ai', label: 'AI 服务', hint: '提供商 · 模型 · 密钥', icon: Sparkles },
+                  { id: 'ai', label: 'AI 服务', hint: '服务商 · 模型 · API 密钥', icon: Sparkles },
                   { id: 'assign', label: '服务分配', hint: '功能面用哪个服务', icon: PlugZap },
                   { id: 'semantic', label: '语义搜索', hint: '索引 · 本机嵌入模型 · E5', icon: Sparkles },
                   { id: 'connectors', label: '连接器', hint: 'Todoist 等第三方工具', icon: Plug },
                   { id: 'data', label: '数据', hint: '备份 · 存储与迁移 · 路径 · 缓存 · 清理', icon: Archive },
                   { id: 'connect', label: '接口', hint: 'HTTP API · MCP · 客户端授权', icon: Server },
-                  { id: 'privacy', label: '隐私', hint: '本机处理 · 数据使用说明', icon: Info },
+                  { id: 'privacy', label: '隐私', hint: '已锁定的聊天与消息 · 数据使用说明', icon: Info },
                   { id: 'diagnostics', label: '诊断', hint: '连接 · 数据健康 · 运行自检', icon: DiagnosticsIcon },
                   { id: 'report', label: '问题反馈', hint: '本机编辑 · GitHub 手动提交', icon: Bug },
                   { id: 'about', label: '关于', hint: '版本与更新', icon: Info },
@@ -3730,6 +3824,7 @@ export default function App() {
                     key={item.id}
                     type="button"
                     className="settings-nav-item"
+                    data-nav-label={item.label}
                     data-active={settingsSection === item.id}
                     aria-current={settingsSection === item.id ? 'page' : undefined}
                     title={item.hint}
@@ -3748,7 +3843,20 @@ export default function App() {
 
             <div className="settings-pane" ref={settingsPaneRef}>
               {settingsSection === 'semantic' && <section className="panel"><SemanticSearchControls settings mode="lexical" onModeChange={() => {}} onChanged={() => {}} canBuild={false}/></section>}
-              {settingsSection === 'privacy' && <PrivacySettings />}
+              {settingsSection === 'privacy' && <PrivacySettings onOpen={(target) => {
+                setReaderOpenRequest({
+                  accountId: selectedWxid,
+                  requestId: Date.now(),
+                  sessionId: target.sessionId,
+                  sessionName: target.sessionName,
+                  localId: target.localId || '0',
+                  ts: target.createTime || 0,
+                  latest: !target.localId,
+                  // 只有整个聊天锁定时才是「锁定的聊天」；查看锁定消息时聊天本身仍在列表里。
+                  privacyLocked: !target.localId,
+                })
+                setTab('reader')
+              }} />}
               {settingsSection === 'diagnostics' && (
                 <>
                   <Suspense fallback={<LazyFallback label="诊断" />}>
@@ -3764,6 +3872,8 @@ export default function App() {
                       启动与后台行为
                     </h2>
                   </div>
+
+              <LanguageSetting />
 
               <div className="setting-row">
                 <div className="setting-label">
@@ -4219,7 +4329,7 @@ export default function App() {
                       <Sparkles size={15} />
                       AI 服务
                     </h2>
-                    <span>提供商与密钥只在这里配置，WeportAI · WeBot · WeClone 共用</span>
+                    <span>服务商与密钥只在这里配置，WeportAI · WeBot · WeClone 共用</span>
                   </div>
 
                   {aiSetupFailed ? (
@@ -4253,7 +4363,7 @@ export default function App() {
                   {!aiAssignments.success ? (
                     <div className="wp-error" role="alert">读取服务分配失败 <button className="chip" onClick={() => void refreshAiAssignments()}>重试</button></div>
                   ) : aiAssignments.profiles.length === 0 ? (
-                    <div className="empty">还没有配置任何 AI 服务。到「AI 服务」添加一个提供商与模型，这里就会出现。</div>
+                    <div className="empty">还没有配置任何 AI 服务。到「AI 服务」添加一个服务商与模型，这里就会出现。</div>
                   ) : (
                     <>
                       {/* 三个功能面各一行。它们默认都跟随「默认服务」，所以绝大多数
@@ -4363,7 +4473,7 @@ export default function App() {
                   <HardDrive size={14} />
                   <div>
                     <strong>创建备份</strong>
-                    <span className="hint">把消息/联系人/朋友圈等数据库表快照打包为压缩存档（可选包含图片视频文件）</span>
+                    <span className="hint">把消息、联系人、朋友圈等数据打包成压缩备份，可选择同时备份图片和视频。</span>
                   </div>
                 </div>
                 <div className="backup-actions">
@@ -4390,7 +4500,7 @@ export default function App() {
                   <RotateCcw size={14} />
                   <div>
                     <strong>恢复备份</strong>
-                    <span className="hint">从备份存档恢复数据库表（会覆盖当前数据，请先确认）</span>
+                    <span className="hint">从备份恢复聊天数据。此操作会覆盖当前数据，继续后会要求确认。</span>
                   </div>
                 </div>
                 <div className="backup-actions">
@@ -4449,7 +4559,7 @@ export default function App() {
                       <Server size={15} />
                       MCP 服务
                     </h2>
-                    <span>给 Claude Desktop 等支持 MCP 的宿主调用同一批只读接口</span>
+                    <span>给 Claude Desktop 等支持 MCP 的客户端调用同一批只读接口</span>
                   </div>
                   <div className="setting-row">
                     <div className="setting-label">
@@ -4474,7 +4584,7 @@ export default function App() {
                   </div>
                   <p className="setting-note">
                     复制得到的是 Claude Desktop 的 <code>mcpServers</code> 片段，粘进
-                    <code>claude_desktop_config.json</code> 后重启宿主即可。
+                    <code>claude_desktop_config.json</code> 后重启 MCP 客户端即可。
                   </p>
                 </section>
                 <DataAccessSettings />
@@ -4649,8 +4759,7 @@ export default function App() {
             )}
             {muteReport.success && !muteReport.nativeAvailable && (
               <p className="mute-report-note fail">
-                原生接口没有就绪（{muteReport.error || '接口未就绪'}），因此**任何会话都不会被判定为免打扰** ——
-                通知会照常弹出。这是「跟随微信免打扰」失效最常见的原因。
+                无法读取微信的免打扰状态，因此所有会话都会照常弹出通知。请重新连接微信后再检测。
               </p>
             )}
             {muteReport.success && muteReport.nativeAvailable && muteReport.returnedKeyCount === 0 && (
@@ -4665,8 +4774,7 @@ export default function App() {
             )}
             {muteReport.success && muteReport.unknownStatusCount > 0 && (
               <p className="mute-report-note warn">
-                有 {muteReport.unknownStatusCount} 个会话的状态没查到。v1.0.0 之前「状态未知」会被当成「未免打扰」，
-                这些会话的免打扰设置不会生效 —— 现在会在每次同步时补查（补查后带标记的会话：{muteReport.flagBefore} → {muteReport.flagAfter}）。
+                有 {muteReport.unknownStatusCount} 个会话无法确认免打扰状态。Weport 会在同步时自动重试。
               </p>
             )}
 
@@ -4694,7 +4802,7 @@ export default function App() {
                 <Copy size={13} />
                 复制结果
               </button>
-              <button className="secondary-btn" type="button" onClick={() => void openMuteReport()}>
+              <button className="secondary-btn" type="button" data-mute-report onClick={() => void openMuteReport()}>
                 <RefreshCw size={13} />
                 重新检测
               </button>
@@ -4850,7 +4958,7 @@ export default function App() {
             <p style={{ marginTop: 8 }}>
               导出写入 <code>TXT/</code> 与 <code>JSON/</code> 子目录；根目录 <code>export_log.txt</code> 记录上次导出时间。
             </p>
-            <p style={{ marginTop: 8 }}>数据仅在本地处理。路径与密钥会保存在本机，关闭应用后自动恢复。</p>
+            <p style={{ marginTop: 8 }}>聊天数据默认在本机处理。启用 AI 或连接器时，所需内容会发送给你配置的服务。</p>
             <p
               style={{
                 marginTop: 10,

@@ -64,6 +64,14 @@ export function decryptSecret(stored: string): string {
   }
 }
 
+export interface PrivacyLockAccount {
+  sessions: Record<string, { name?: string; lockedAt: number }>
+  /** messages[sessionId][`${localId}@${createTime}`] */
+  messages: Record<string, Record<string, { localId: string; createTime: number; serverId?: string; lockedAt: number }>>
+  /** Chat names for chats that have locked messages (shown in Settings → Privacy). */
+  messageSessionNames?: Record<string, string>
+}
+
 interface ConfigSchema {
   // 数据库相关
   dbPath: string
@@ -116,6 +124,8 @@ interface ConfigSchema {
   exportDefaultDisplayNamePreference: 'group-nickname' | 'remark' | 'nickname'
   /** Session favorites are scoped by WeChat wxid so separate accounts stay independent. */
   analyticsExcludedUsernames: string[]
+  /** v1.3.5 锁定：按账号记录锁定的聊天与消息（只存标识与锁定时间，不存消息内容）。见 privacyLockService.ts。 */
+  privacyLocks: Record<string, PrivacyLockAccount>
   /** Automatically install anti-revoke triggers for groups discovered after activation. */
   antiRevokeAutoApplyNewGroups: boolean
 
@@ -366,6 +376,7 @@ export class ConfigService {
       exportDefaultPathStyle: 'auto',
       exportDefaultDisplayNamePreference: 'remark',
       analyticsExcludedUsernames: [],
+      privacyLocks: {},
       antiRevokeAutoApplyNewGroups: false,
       authEnabled: false,
       authPassword: '',
@@ -557,9 +568,20 @@ export class ConfigService {
     return !this.isLockMode() || this.unlockedKeys.size > 0
   }
 
+  private lockCache?: ConfigSchema['privacyLocks']
+
   // === get / set ===
 
   get<K extends keyof ConfigSchema>(key: K): ConfigSchema[K] {
+    if (key === 'privacyLocks') {
+      if (!this.lockCache) {
+        const stored = this.store.get('privacyLocks') as unknown
+        const data = typeof stored === 'string' ? JSON.parse(this.safeDecrypt(stored)) : stored
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('无法读取锁定列表')
+        this.lockCache = data
+      }
+      return this.lockCache as ConfigSchema[K]
+    }
     if (key === 'cachePath' || key === 'exportPath') {
       const profile = this.getUserDataPath()
       const configured = String(this.store.get(key) || '')
@@ -650,6 +672,10 @@ export class ConfigService {
       }
     }
 
+    if (key === 'privacyLocks') {
+      toStore = this.safeEncrypt(JSON.stringify(value)) as ConfigSchema[K]
+      this.lockCache = undefined
+    }
     this.store.set(key, toStore)
   }
 
@@ -1349,6 +1375,7 @@ export class ConfigService {
   }
 
   clear(): void {
+    this.lockCache = undefined
     this.store.clear()
     this.cacheMapStore?.clear()
     this.unlockedKeys.clear()

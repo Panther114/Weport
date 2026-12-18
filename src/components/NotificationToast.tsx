@@ -372,7 +372,7 @@ export function NotificationToast({
                 nativeBackdrop={nativeBackdrop}
                 hoverEffect={false}
             >
-                <div className="notification-content">
+                <div className="notification-content" translate="no">
                     <div className="notification-avatar">
                         <Avatar
                             src={currentData.avatarUrl}

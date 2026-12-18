@@ -58,7 +58,7 @@ const STATUS_META: Record<
 
 const SOURCE_LABEL: Record<NonNullable<KeyHealthEntry['source']>, string> = {
   scan: '免登录扫描',
-  hook: '登录捕获',
+  hook: '登录时自动获取（登录捕获）',
   manual: '手动粘贴',
   config: '历史配置',
 }
@@ -66,13 +66,13 @@ const SOURCE_LABEL: Record<NonNullable<KeyHealthEntry['source']>, string> = {
 /** 上一次取密钥用的模式（契约里的 `KeyHealthReport.mode`）。 */
 const MODE_LABEL: Record<'scan' | 'hook' | 'manual' | 'none', string> = {
   scan: '免登录扫描',
-  hook: '登录捕获',
+  hook: '登录时自动获取（登录捕获）',
   manual: '手动粘贴',
   none: '尚无',
 }
 
 /** 粘贴语法的占位提示：四种写法都给出示例，用户不用猜。 */
-const PASTE_PLACEHOLDER = "粘贴 64 位密钥：xxxx…（也支持 0x… / x'…' / 带 salt 的 96 位）"
+const PASTE_PLACEHOLDER = '粘贴 64 位密钥'
 
 function timeAgo(ts?: number): string {
   if (!ts) return '—'
@@ -184,7 +184,7 @@ export default function KeyHealthPanel({ accountDir, onChanged, blockers }: KeyH
     }
     try {
       await navigator.clipboard.writeText(`${entry.kind} ${entry.fingerprint || ''}`)
-      setNotice(`已复制 ${entry.kind} 的指纹。完整密钥永远不会离开主进程，所以无法复制完整值。`)
+      setNotice(`已复制 ${entry.kind} 的密钥标识。界面不显示完整密钥，因此无法复制完整值。`)
     } catch {
       setNotice('浏览器拒绝了剪贴板访问。')
     } finally {
@@ -246,7 +246,7 @@ export default function KeyHealthPanel({ accountDir, onChanged, blockers }: KeyH
 
       {loading ? (
         <p className="wkh-empty">
-          <Loader2 size={13} className="wkh-spin" /> 正在校验每个库的首页 HMAC…
+          <Loader2 size={13} className="wkh-spin" /> 正在逐个检查数据库密钥是否匹配…
         </p>
       ) : databases.length === 0 ? (
         <p className="wkh-empty">还没有可检查的数据库。请先在「连接微信」里选择微信数据目录。</p>
@@ -302,6 +302,10 @@ export default function KeyHealthPanel({ accountDir, onChanged, blockers }: KeyH
                     <button className="primary-btn" type="button" disabled={busy === entry.kind} onClick={() => void submitPaste(entry.kind)}>
                       {busy === entry.kind ? '校验中…' : '保存到该库'}
                     </button>
+                    <details className="wkh-format-help">
+                      <summary>支持的格式</summary>
+                      <p>64 位密钥（可带 0x 前缀或 x'…' 写法），以及带 salt 的 96 位密钥。</p>
+                    </details>
                   </div>
                 ) : null}
 
@@ -324,8 +328,7 @@ export default function KeyHealthPanel({ accountDir, onChanged, blockers }: KeyH
       ) : null}
 
       <p className="hint">
-        密钥只在本机使用：写入走合并流程（一个库失败不会影响其它库），完整密钥永不出主进程，界面与日志里只有
-        <code>b62d…6768</code> 这样的指纹。
+        密钥只保存在本机，界面和日志中只显示部分字符（如 <code>b62d…6768</code>）。
       </p>
     </section>
   )

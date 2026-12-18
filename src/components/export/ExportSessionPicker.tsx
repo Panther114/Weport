@@ -105,7 +105,7 @@ export default function ExportSessionPicker({
           </div>
         </div>
         <div className="export-session-status">
-          <span role="status">{loading ? '正在读取会话…' : allMode ? '全部 ' + totalSessions + ' 个 · 筛选仅影响预览' : '已选 ' + selectedIds.size + ' 个 · 显示 ' + sessions.length + ' 个'}</span>
+          <span role="status">{loading ? '正在读取会话…' : allMode ? '全部 ' + totalSessions + ' 个（筛选只影响列表显示，不改变导出范围）' : '已选 ' + selectedIds.size + ' 个 · 显示 ' + sessions.length + ' 个'}</span>
           {!allMode && <button className="ghost-btn compact" type="button" disabled={disabled || loading || sessions.length === 0} onClick={onToggleVisible}>
             {allVisibleSelected ? '取消全选当前' : '全选当前'}
           </button>}
@@ -117,7 +117,7 @@ export default function ExportSessionPicker({
         {loading ? (
           <div className="export-session-empty">正在加载会话…</div>
         ) : sessions.length === 0 ? (
-          <div className="export-session-empty">没有匹配的会话</div>
+          <div className="export-session-empty">没有匹配的会话。请更换关键词或清除筛选条件。</div>
         ) : (
           <Virtuoso
             data={sessions}

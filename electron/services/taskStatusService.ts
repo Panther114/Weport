@@ -153,6 +153,9 @@ export const TASK_KEY = {
   quoteReferences: 'reader.references',
   searchIndex: 'search.index',
   databaseMaintenance: 'db.maintenance',
+  annualReport: 'analytics.annualReport',
+  dualReport: 'analytics.dualReport',
+  snsCacheMigration: 'sns.cacheMigration',
 } as const
 
 export const taskStatusService = new TaskStatusService()

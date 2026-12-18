@@ -3,6 +3,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { installLiveTaskWiring } from './utils/liveTaskWiring'
+import { bootLanguage } from './i18n/boot'
 
 /**
  * 长任务的进度接线在**应用启动时**装好，不等任何页面挂载。
@@ -42,6 +43,7 @@ if (hash.startsWith('#/notification-window')) {
       document.documentElement.style.background = 'transparent'
       document.body.style.background = 'transparent'
       createRoot(rootEl).render(<NotificationWindow />)
+      bootLanguage()
     })
     .catch((error: unknown) => {
       // 弹窗起不来时至少在控制台留一句：否则这个窗口只剩一片透明，什么都看不出来
@@ -49,5 +51,6 @@ if (hash.startsWith('#/notification-window')) {
     })
 } else {
   createRoot(rootEl).render(<App />)
+  bootLanguage()
   setTimeout(warmLazyPages, 1200)
 }

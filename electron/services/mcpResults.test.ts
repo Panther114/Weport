@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { mkdtemp, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { PrivacyLockService, setPrivacyLocksForTest } from './privacyLockService'
 import { attachText, describeMessage, messagePage, SessionPages } from './mcpResults'
 
 it('retains numeric codes and native timestamps alongside readable fields', () => {
@@ -12,6 +13,20 @@ it('retains numeric codes and native timestamps alongside readable fields', () =
   expect(describeMessage({localType:3,rawContent:'<caption><![CDATA[海边]]></caption>'}).caption).toBe('海边')
   expect(messagePage({success:true,hasMore:true,nextOffset:3},3).success).toBe(false)
   expect(messagePage({success:true,hasMore:true,nextOffset:7,messages:[]},3).nextOffset).toBe(7)
+})
+
+it('rechecks session locks when consuming a previously issued cursor', () => {
+  const pages = new SessionPages()
+  const cursor = pages.start('a', [{ username: 'first' }, { username: 'secret' }, { username: 'visible' }], 1).nextCursor!
+  const locks = new PrivacyLockService(null)
+  locks.useSnapshot('a', { sessions: {}, messages: {} })
+  setPrivacyLocksForTest(locks)
+  try {
+    locks.lockSessions([{ id: 'secret' }])
+    expect(pages.next('a', cursor)).toMatchObject({ sessions: [{ username: 'visible' }], nextCursor: null })
+  } finally {
+    setPrivacyLocksForTest(null)
+  }
 })
 
 it('binds continuation to account and expires consumed tokens', () => {

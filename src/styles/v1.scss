@@ -392,6 +392,10 @@ input[type='range'] {
   &[data-state='warn'] {
     color: var(--warn);
   }
+
+  &[data-state='error'] {
+    color: var(--danger);
+  }
 }
 
 .status-chip-dot {
@@ -402,6 +406,10 @@ input[type='range'] {
 
   .status-chip[data-state='warn'] & {
     background: var(--warn);
+  }
+
+  .status-chip[data-state='error'] & {
+    background: var(--danger);
   }
 }
 

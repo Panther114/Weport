@@ -281,6 +281,7 @@ interface ElectronApi {
     set: (key: string, value: any) => Promise<{ success: boolean; error?: string }>
     clear: () => Promise<{ success: boolean }>
     updateWxidEntry: (wxid: string, patch: Record<string, unknown>) => Promise<{ success: boolean; error?: string }>
+    resetAccountConnection: (wxid: string) => Promise<{ success: boolean; error?: string }>
   }
   notification: {
     show: (data: any) => Promise<void>
@@ -853,6 +854,14 @@ interface ElectronApi {
    * 只出指纹（首 4…末 4）—— 完整密钥永不回到渲染层。写入是合并语义：
    * 某个库保存失败不会覆盖其它库已验证通过的好密钥。
    */
+  privacy: {
+    list: () => Promise<{ success: boolean; error?: string; sessions?: Array<{ id: string; name?: string; lockedAt: number }>; messages?: Array<{ sessionId: string; name?: string; count: number; lastLockedAt: number; locked: Array<{ localId: string; createTime: number }> }> }>
+    lockSessions: (entries: Array<{ id: string; name?: string }>) => Promise<{ success: boolean; error?: string }>
+    unlockSessions: (ids: string[]) => Promise<{ success: boolean; error?: string }>
+    lockMessages: (sessionId: string, refs: Array<{ localId: string | number; createTime: number; serverId?: string }>, sessionName?: string) => Promise<{ success: boolean; added?: number; error?: string }>
+    unlockMessages: (sessionId: string, refs?: Array<{ localId: string | number; createTime: number; serverId?: string }>) => Promise<{ success: boolean; error?: string }>
+    onChanged: (callback: () => void) => () => void
+  }
   keyHealth: {
     get: () => Promise<KeyHealthReport>
     rescan: (payload?: { kinds?: string[] }) => Promise<KeyHealthReport>

@@ -66,14 +66,14 @@ const SessionItem = memo(function SessionItem({
       <Avatar className="reader-session-avatar" src={session.avatarUrl} name={session.name} size={34} lazy />
       <div className="reader-session-main">
         <div className="reader-session-top">
-          <span className="reader-session-name">{session.name}</span>
+          <span className="reader-session-name" translate="no">{session.name}</span>
           <span className="reader-session-time">{formatRelativeTime(session.lastAt)}</span>
         </div>
         <div className="reader-session-sub">
-          <span className="reader-session-summary">{session.summary || '（没有可显示的摘要）'}</span>
+          <span className="reader-session-summary">{session.summary ? <span translate="no">{session.summary}</span> : '（没有可显示的摘要）'}</span>
           <div className="reader-session-foot">
           <span className="reader-session-count" title="消息条数">
-            {formatCount(session.messageCount)} 条
+            {formatCount(session.messageCount)}
           </span>
           {session.unreadCount > 0 ? <span className="reader-session-unread">{session.unreadCount}</span> : null}
           {session.isMuted ? (

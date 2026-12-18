@@ -90,6 +90,13 @@ class GroupAnalyticsService {
   private readonly groupMembersPanelCacheTtlMs = 10 * 60 * 1000
   private readonly groupMembersPanelMembersTimeoutMs = 12 * 1000
   private readonly groupMembersPanelFullTimeoutMs = 25 * 1000
+  /** v1.3.5 锁定变化后清空派生缓存，锁定的内容不能从缓存里漏出去。 */
+  clearDerivedCaches(): void {
+    this.groupMembersPanelCache.clear()
+    this.groupStatsCache.clear()
+    this.groupActivityHeatmapCache.clear()
+  }
+
   private readonly groupMembersPanelCache = new Map<string, { updatedAt: number; data: GroupMembersPanelEntry[] }>()
   private readonly groupMembersPanelInFlight = new Map<
     string,

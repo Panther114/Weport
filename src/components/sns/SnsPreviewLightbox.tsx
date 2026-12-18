@@ -39,6 +39,8 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
   const stateRef = useRef({ zoom, offset })
   stateRef.current = { zoom, offset }
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
+  /** 这次按下之后是否真的拖动过：拖完松手产生的 click 不能当成"点空白关闭"。 */
+  const draggedRef = useRef(false)
 
   useEffect(() => {
     setZoom(MIN_ZOOM)
@@ -131,6 +133,7 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    draggedRef.current = false
     if (isVideo || stateRef.current.zoom <= MIN_ZOOM) return
     dragRef.current = { x: e.clientX, y: e.clientY, ox: stateRef.current.offset.x, oy: stateRef.current.offset.y }
     setDragging(true)
@@ -140,6 +143,7 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current
     if (!drag) return
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) draggedRef.current = true
     setOffset({ x: drag.ox + (e.clientX - drag.x), y: drag.oy + (e.clientY - drag.y) })
   }
 
@@ -204,6 +208,11 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        // 点在图片/视频（含视频控制条）上、或拖动放大图之后松手，都不是"点空白关闭"。
+        onClick={(e) => {
+          if (draggedRef.current || e.target !== e.currentTarget) e.stopPropagation()
+          draggedRef.current = false
+        }}
         onDoubleClick={() => {
           if (isVideo) return
           if (zoom > MIN_ZOOM) {

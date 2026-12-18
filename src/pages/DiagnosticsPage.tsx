@@ -89,7 +89,7 @@ export default function DiagnosticsPage() {
   const collect = useCallback(
     async (options: { full?: boolean } = {}) => {
       if (typeof api?.collect !== 'function') {
-        setError('当前运行形态没有提供 diagnostics.collect 接口，无法检测。安装版与开发版都支持。')
+        setError('当前版本无法运行检测。请重新安装 Weport 后再试。')
         return
       }
       setBusy(true)
@@ -97,7 +97,7 @@ export default function DiagnosticsPage() {
       try {
         const next = await api.collect({ full: options.full === true })
         if (!next?.supported) {
-          setError('后端报告当前平台不支持跨平台诊断（supported=false）。这一条不该出现，请把日志发给维护者。')
+          setError('当前平台不支持诊断。请把日志发给维护者。')
           setReport(null)
           return
         }
@@ -201,7 +201,7 @@ export default function DiagnosticsPage() {
         </div>
 
         <div className="dx-head-actions">
-          <label className="dx-toggle" title="完整模式会逐个库校验首页 HMAC（更慢，但能确认每一把密钥）">
+          <label className="dx-toggle" title="完整检测会逐个检查数据库密钥是否匹配（更慢，但能确认每一把密钥）">
             <input
               type="checkbox"
               checked={full}
@@ -323,14 +323,14 @@ export default function DiagnosticsPage() {
           <>
             <div className="dx-monitor-cards">
               <div><span>Weport RSS</span><b>{formatBytes(monitor.runtime.rssBytes)}</b></div>
-              <div><span>JS 堆内存</span><b>{formatBytes(monitor.runtime.heapUsedBytes)}</b></div>
+              <div><span>内存占用</span><b>{formatBytes(monitor.runtime.heapUsedBytes)}</b></div>
               <div><span>CPU</span><b>{monitor.runtime.cpuPercent === null ? '采样中…' : `${monitor.runtime.cpuPercent.toFixed(1)}%`}</b></div>
               <div><span>数据库文件</span><b>{monitor.totals.files} 个 · {formatBytes(monitor.totals.bytes)}</b></div>
               <div><span>文件大小增长</span><b>{monitor.totals.sizeGrowthBytesPerSecond === null ? '采样中…' : `${formatBytes(monitor.totals.sizeGrowthBytesPerSecond)}/s`}</b></div>
               <div><span>后台任务</span><b>{monitor.tasks.filter((task) => task.status === 'running').length} 个运行中</b></div>
             </div>
             <div className="dx-monitor-subsystems">
-              <span data-state={monitor.subsystems.wcdbReady === null ? 'unknown' : monitor.subsystems.wcdbReady ? 'ok' : 'fail'}>WCDB 宿主 {monitor.subsystems.wcdbReady === null ? '未知' : monitor.subsystems.wcdbReady ? '就绪' : '未就绪'}</span>
+              <span data-state={monitor.subsystems.wcdbReady === null ? 'unknown' : monitor.subsystems.wcdbReady ? 'ok' : 'fail'}>数据库服务 {monitor.subsystems.wcdbReady === null ? '未知' : monitor.subsystems.wcdbReady ? '就绪' : '未就绪'}</span>
               <span data-state={monitor.subsystems.databaseConnected === null ? 'unknown' : monitor.subsystems.databaseConnected ? 'ok' : 'warn'}>数据库 {monitor.subsystems.databaseConnected === null ? '未知' : monitor.subsystems.databaseConnected ? '已连接' : '未连接'}</span>
               <span data-state={monitor.subsystems.imageKeyConfigured === null ? 'unknown' : monitor.subsystems.imageKeyConfigured ? 'ok' : 'warn'}>图片密钥 {monitor.subsystems.imageKeyConfigured === null ? '未知' : monitor.subsystems.imageKeyConfigured ? '已配置' : '未配置'}</span>
             </div>
@@ -346,7 +346,7 @@ export default function DiagnosticsPage() {
                   </div>
                 ))}
               </div>
-            ) : <p className="dx-note">尚未找到当前账号的数据库文件；选择数据目录并连接账号后会显示 db / WAL / SHM 变化。</p>}
+            ) : <p className="dx-note">尚未找到当前账号的数据库文件；选择数据目录并连接账号后会显示数据库文件变化。</p>}
             {monitor.tasks.length > 0 ? (
               <div className="dx-monitor-tasks">
                 {monitor.tasks.filter((task) => task.status === 'running').map((task) => (
@@ -365,13 +365,11 @@ export default function DiagnosticsPage() {
 
       <LogTailPanel />
 
-      <p className="dx-note">
-        「复制脱敏连接结论」仅复制连接阶段与计数，不含账号、路径、密钥或聊天内容。
-        「导出详细本地诊断包」生成的是一个本地 zip（diagnostics.json / checks.md / 日志尾巴 /
-        脱敏后的配置）。配置只按**白名单**收录，白名单外的键只保留键名；
-        任何密钥或令牌形状的字符串都会被替换成 <code>«redacted:sha256:first8»</code>。
-        详细包仍可能包含个人路径、账号标识及日志信息，分享前请自行审阅。包不会自动上传，也不会自动发给任何人。
-      </p>
+      <ul className="dx-note">
+        <li>复制内容：「复制脱敏连接结论」仅复制连接阶段与计数，不含账号、路径、密钥或聊天内容。</li>
+        <li>诊断包内容：本地 zip，包含 diagnostics.json、checks.md、日志尾部与脱敏配置。配置只按白名单收录，白名单外的键只保留键名；密钥或令牌形状的字符串会替换为 <code>«redacted:sha256:first8»</code>。</li>
+        <li>分享前请检查：详细包可能包含个人路径、账号标识及日志信息。诊断包不会自动上传或发送。</li>
+      </ul>
     </div>
   )
 }

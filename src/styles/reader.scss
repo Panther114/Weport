@@ -594,6 +594,60 @@
   }
 }
 
+/* v1.3.5 锁定的消息：折叠成一行占位，点开才显示内容（调色板着色，见 AGENTS.md）。 */
+.reader-bubble.reader-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, transform .12s ease;
+  svg { color: var(--accent); }
+  &:hover, &:focus-visible { background: var(--accent-soft); color: var(--text); }
+  &:active { transform: scale(.98); }
+  .reader-row[data-send='true'] & { background: transparent; }
+}
+.reader-bubble-content { display: contents; }
+.reader-locked-hint { color: var(--text-faint); font-size: 11.5px; }
+.reader-locked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  color: var(--accent);
+  font-size: 11px;
+}
+.reader-lock-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 12px 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  svg { color: var(--accent); flex: none; }
+  span { flex: 1; }
+}
+/* 锁定聊天的确认浮层 */
+.reader-lock-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  strong { font-size: 13px; }
+  ul { margin: 0; padding-left: 18px; color: var(--text-dim); }
+  p { margin: 0; }
+}
+.reader-lock-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .reader-bubble.reader-locked:active { transform: none; } }
+
 .reader-row .reader-time {
   align-self: center;
   flex: none;

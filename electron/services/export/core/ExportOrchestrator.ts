@@ -1,3 +1,4 @@
+import { privacyLocks } from '../../privacyLockService'
 import { ExportOptions, ExportProgress, ExportTaskControl } from '../types';
 import * as fs from 'fs'
 import * as path from 'path'
@@ -274,6 +275,8 @@ export class ExportOrchestrator {
         voiceFailedFiles?: number
         error?: string
         }> {
+        // v1.3.5 锁定：锁定的聊天不进入导出（数据库层也会拒绝，这里提前去掉以免算作失败）。
+        if (privacyLocks().hasAnyLock()) sessionIds = sessionIds.filter((id) => !privacyLocks().isSessionLocked(id))
         let successCount = 0;
         let failCount = 0;
         const successSessionIds: string[] = [];

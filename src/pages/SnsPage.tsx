@@ -30,6 +30,8 @@ import { useEscape } from '../utils/useEscape'
 import FloatingLayer from '../components/ui/FloatingLayer'
 import { EmptyState } from '../components/EmptyState'
 import { isSnsVideoUrl } from '../utils/snsParse'
+import { useLiveTask } from '../hooks/useLiveTask'
+import { LIVE_TASK, liveTask } from '../utils/liveTask'
 
 const PAGE_SIZE = 20
 const SNS_PAGE_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -96,8 +98,19 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   }, [])
   const antiDeleteOperationRef = useRef(false)
   const [migration, setMigration] = useState<CacheMigrationStatus | null>(null)
-  const [migrationProgress, setMigrationProgress] = useState<{ current: number; total: number; status: string } | null>(null)
-  const [migrationBusy, setMigrationBusy] = useState(false)
+  const migrationTask = useLiveTask(LIVE_TASK.snsCacheMigration)
+  const migrationBusy = migrationTask.status === 'running'
+  const migrationProgress =
+    migrationTask.status === 'running' || migrationTask.status === 'failed'
+      ? {
+          current: Math.max(0, Number(migrationTask.detail?.current) || 0),
+          total: Math.max(0, Number(migrationTask.detail?.total) || 0),
+          status:
+            migrationTask.status === 'failed'
+              ? migrationTask.error || migrationTask.message || '迁移失败'
+              : migrationTask.message || '准备迁移…',
+        }
+      : null
   const [exportOpen, setExportOpen] = useState(false)
   const [authorDialog, setAuthorDialog] = useState<SnsAuthor | null>(null)
   const [debugPost, setDebugPost] = useState<SnsPost | null>(null)
@@ -474,6 +487,10 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
     void refreshAntiDeleteState()
     void window.electronAPI.sns.getCacheMigrationStatus().then((r) => {
       if (r.success) setMigration({ needed: r.needed, inProgress: r.inProgress, totalFiles: r.totalFiles || 0, items: r.items || [] })
+      const task = liveTask(LIVE_TASK.snsCacheMigration).getState()
+      if (task.status === 'done' || task.status === 'failed') {
+        liveTask(LIVE_TASK.snsCacheMigration).reset()
+      }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadOverview, loadAuthors, refreshAntiDeleteState])
@@ -663,24 +680,46 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
     }
   }
 
+  useEffect(() => {
+    if (migrationTask.status !== 'done') return
+    setMigration(null)
+  }, [migrationTask.status, migrationTask.finishedAt])
+
   const startMigration = async () => {
-    if (migrationBusy) return
-    setMigrationBusy(true)
-    setMigrationProgress({ current: 0, total: migration?.totalFiles || 0, status: '准备迁移…' })
-    const off = window.electronAPI.sns.onCacheMigrationProgress((p) => {
-      setMigrationProgress({ current: p.current, total: p.total, status: p.message || p.status })
+    const task = liveTask(LIVE_TASK.snsCacheMigration)
+    if (task.getState().status === 'running') return
+    task.start('准备迁移…')
+    task.update({
+      status: 'running',
+      stage: 'copying',
+      detail: { current: 0, total: migration?.totalFiles || 0 },
     })
+    let off: (() => void) | undefined
     try {
+      off = window.electronAPI.sns.onCacheMigrationProgress((p) => {
+        const current = Math.max(0, Number(p?.current) || 0)
+        const total = Math.max(0, Number(p?.total) || 0)
+        task.update({
+          status: 'running',
+          stage: String(p?.phase || 'copying'),
+          progress: total > 0 ? (current / total) * 100 : 0,
+          message: String(p?.message || p?.status || ''),
+          detail: { current, total },
+        })
+      })
       const r = await window.electronAPI.sns.startCacheMigration()
       if (r.success) {
-        setMigration(null)
-        setMigrationProgress(null)
+        task.update({ status: 'done', progress: 100, message: '' })
       } else {
-        setMigrationProgress({ current: 0, total: 0, status: r.error || '迁移失败' })
+        const message = r.error || '迁移失败'
+        task.update({ status: 'failed', error: message, message })
       }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      const text = message || '迁移失败'
+      task.update({ status: 'failed', error: text, message: text })
     } finally {
-      off()
-      setMigrationBusy(false)
+      off?.()
     }
   }
 
@@ -878,9 +917,9 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       )}
       {migrationProgress && (
         <div className="sns-migration-banner">
-          <Loader2 className="spin" size={14} />
+          <Loader2 className={migrationBusy ? 'spin' : ''} size={14} />
           <span>{migrationProgress.status}</span>
-          {migrationProgress.total > 0 && (
+          {migrationBusy && migrationProgress.total > 0 && (
             <div className="progress-track migration-track">
               <div
                 className="progress-fill"
@@ -1139,7 +1178,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
             {authorsLoading || visibleAuthors.length === 0 ? (
               <div className="sns-author-list sns-author-list-state">
                 {authorsLoading && <div className="wp-loading">加载发布者…</div>}
-                {!authorsLoading && authors.length === 0 && <div className="wp-empty">未找到朋友圈数据</div>}
+                {!authorsLoading && authors.length === 0 && <div className="wp-empty">没有找到朋友圈数据。请确认当前账号的朋友圈可用，或点击刷新重试。</div>}
                 {!authorsLoading && authors.length > 0 && visibleAuthors.length === 0 && (
                   <div className="wp-empty">无匹配发布者</div>
                 )}
@@ -1167,7 +1206,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
                       onClick={() => toggleAuthor(a.username)}
                     >
                       <Avatar username={a.username} src={a.avatarUrl} name={a.displayName} size={26} shape="circle" />
-                      <span className="sns-author-name">{a.displayName}</span>
+                      <span className="sns-author-name" translate="no">{a.displayName}</span>
                       <span className="sns-author-count">{a.postCount ?? ''}</span>
                     </button>
                   </div>
@@ -1187,7 +1226,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
             <EmptyState
               icon={Images}
               title={selected.size > 0 || keyword || searchComments || dateJump ? '没有匹配的动态' : '暂无朋友圈数据'}
-              hint={selected.size > 0 || keyword || searchComments || dateJump ? '试试调整筛选条件' : '请确认已连接微信账号'}
+              hint={selected.size > 0 || keyword || searchComments || dateJump ? '试试调整筛选条件' : '请先在「连接微信」完成配置，或清除筛选条件后重试。'}
             />
           )}
 

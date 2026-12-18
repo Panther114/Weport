@@ -236,7 +236,7 @@ export const AnalyticsWordCloud: React.FC<AnalyticsWordCloudProps> = ({
 
   return (
     <section className={`analytics-word-cloud${className ? ` ${className}` : ''}`} aria-label={label}>
-      <div ref={stageRef} className="analytics-word-cloud__stage" role="group" aria-label={`${label}，可点击词语查看详情`}>
+      <div ref={stageRef} className="analytics-word-cloud__stage" translate="no" role="group" aria-label={`${label}，可点击词语查看详情`}>
         {layout.placed.map((item) => {
           const isSelected = selected === item.word
           const isActive = activeWord === item.word

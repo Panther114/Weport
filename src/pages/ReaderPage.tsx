@@ -24,7 +24,7 @@
  * - 页面不订阅导出进度（铁律 3），切页不会丢进度也不会重渲染。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Search } from 'lucide-react'
+import { AlertTriangle, Lock, Search } from 'lucide-react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { useAnnotations } from '../hooks/useAnnotations'
 import { copyTextToClipboard } from '../utils/clipboard'
@@ -72,6 +72,10 @@ export interface ReaderOpenRequest {
   requestId: number
   sessionId: string
   sessionName?: string
+  /** 打开最新消息而不是跳到 `localId`/`ts`（从「设置 → 隐私」打开锁定的聊天）。 */
+  latest?: boolean
+  /** 目标聊天已锁定：不在会话列表里，阅读器为它临时建一行。 */
+  privacyLocked?: boolean
   localId: string | number
   localIdNumber?: number
   idKind?: 'local' | 'server'
@@ -350,11 +354,12 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
         messageCount: null,
         unreadCount: 0,
         summary: openRequest.snippet || '',
+        ...(openRequest.privacyLocked ? { privacyLocked: true } : {}),
       }
       setSessions((current) => current.some((item) => item.id === session!.id) ? current : [...current, session!])
     }
     const target = targetMilliseconds(openRequest.ts)
-    const range = { start: Math.max(0, target - 30_000), end: target + 30_000 }
+    const range = openRequest.latest ? null : { start: Math.max(0, target - 30_000), end: target + 30_000 }
     setSelectedId(session.id)
     setTimeWindow(range)
     setJumpDate('')
@@ -365,7 +370,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     setPicked([])
     setViewerIndex(-1)
     setExportState({ busy: false })
-    void loadFirstPage(session.id, range, openRequest)
+    void loadFirstPage(session.id, range, openRequest.latest ? undefined : openRequest)
   }, [openRequest, sessionsLoading, sessions, loadFirstPage])
 
   const loadOlder = useCallback(async () => {
@@ -524,6 +529,66 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     setPicked([])
   }, [messages, picked])
 
+  // ---- v1.3.5 锁定 ----
+  const [lockNote, setLockNote] = useState('')
+  const lockRef = (message: ReaderMessage) => ({
+    localId: message.idKind === 'server' ? message.localId : (message.messageId || message.localId),
+    createTime: Math.floor(message.ts / 1000),
+    ...(message.serverId ? { serverId: message.serverId } : {}),
+  })
+  const setLocked = useCallback((keys: string[], locked: boolean) => {
+    const set = new Set(keys)
+    setMessages((current) => current.map((message) =>
+      set.has(message.key) ? { ...message, privacyLocked: locked || undefined } : message))
+  }, [])
+  const toggleLock = useCallback(async (message: ReaderMessage) => {
+    const api = window.electronAPI?.privacy
+    if (!api) return
+    const unlocking = message.privacyLocked === true
+    const result = unlocking
+      ? await api.unlockMessages(message.sessionId, [lockRef(message)])
+      : await api.lockMessages(message.sessionId, [lockRef(message)], selected?.name)
+    if (!result?.success) { setLockNote(result?.error || '锁定没有保存，请重试'); return }
+    setLocked([message.key], !unlocking)
+    setLockNote(unlocking ? '已解除锁定' : '已锁定。AI、导出、搜索和外部工具都读不到这条消息。')
+  }, [selected, setLocked])
+  const lockPicked = useCallback(async () => {
+    const api = window.electronAPI?.privacy
+    const chosen = messages.filter((message) => picked.includes(message.key) && !message.privacyLocked)
+    if (!api || !selected || chosen.length === 0) return
+    const result = await api.lockMessages(selected.id, chosen.map(lockRef), selected.name)
+    if (!result?.success) { setLockNote(result?.error || '锁定没有保存，请重试'); return }
+    setLocked(chosen.map((message) => message.key), true)
+    setPickMode(false)
+    setPicked([])
+    setLockNote(`已锁定 ${chosen.length} 条消息。可以在「设置 → 隐私 → 已锁定」中解除。`)
+  }, [messages, picked, selected, setLocked])
+  const lockChat = useCallback(async () => {
+    const api = window.electronAPI?.privacy
+    if (!api || !selected) return
+    const result = await api.lockSessions([{ id: selected.id, name: selected.name }])
+    if (!result?.success) { setLockNote(result?.error || '锁定没有保存，请重试'); return }
+    loadSeqRef.current += 1
+    setSessions((current) => current.filter((session) => session.id !== selected.id))
+    setSelectedId('')
+    setMessages([])
+    setLockNote(`已锁定「${selected.name}」。它不再出现在列表中，可以在「设置 → 隐私 → 已锁定」中打开或解除。`)
+  }, [selected])
+  const unlockChat = useCallback(async () => {
+    const api = window.electronAPI?.privacy
+    if (!api || !selected) return
+    const result = await api.unlockSessions([selected.id])
+    if (!result?.success) { setLockNote(result?.error || '解除锁定没有保存，请重试'); return }
+    setSessions((current) => current.map((session) => session.id === selected.id ? { ...session, privacyLocked: undefined } : session))
+    setLockNote(`已解除锁定「${selected.name}」`)
+    void refreshSessions()
+  }, [refreshSessions, selected])
+  useEffect(() => {
+    if (!lockNote) return
+    const timer = window.setTimeout(() => setLockNote(''), 6000)
+    return () => window.clearTimeout(timer)
+  }, [lockNote])
+
   const onPick = useCallback((message: ReaderMessage) => {
     setPicked((previous) =>
       previous.includes(message.key) ? previous.filter((key) => key !== message.key) : [...previous, message.key],
@@ -573,7 +638,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     [messages, selected, timeWindow],
   )
 
-  const blockActions = useMemo(() => ({ onOpenImage: openImage, onCopy: copyMessage, onReferences: setReferenceTarget }), [openImage, copyMessage])
+  const blockActions = useMemo(() => ({ onOpenImage: openImage, onCopy: copyMessage, onReferences: setReferenceTarget, onToggleLock: toggleLock }), [openImage, copyMessage, toggleLock])
   const headerContext = useMemo<HeaderContext>(
     () => ({ loading: loadingOlder, hasMore, channelMissing }),
     [loadingOlder, hasMore, channelMissing],
@@ -635,7 +700,18 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
           }}
           onCopyPicked={copyPicked}
           onClearPicked={() => setPicked([])}
+          onLockPicked={() => void lockPicked()}
+          onLockChat={() => void lockChat()}
+          onUnlockChat={() => void unlockChat()}
         />
+
+        {selected?.privacyLocked && (
+          <div className="reader-lock-banner" role="note">
+            <Lock size={14} aria-hidden />
+            <span>这个聊天已锁定，只在这里可见。AI、导出、搜索、分析和外部工具都读不到它。</span>
+          </div>
+        )}
+        {lockNote && <div className="reader-toolbar-result" role="status">{lockNote}</div>}
 
         {selected && exportOptionsOpen && <ReaderExportOptions key={selected.id} busy={exportState.busy} onExport={runExport} onClose={() => setExportOptionsOpen(false)} />}
 
