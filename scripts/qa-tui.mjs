@@ -70,7 +70,7 @@ const log = `${run.stdout || ''}${run.stderr || ''}`
 console.log(log.trim().split('\n').slice(0, 20).map((line) => `   ${line}`).join('\n'))
 
 const index = existsSync(join(dumpDir, 'index.txt')) ? readFileSync(join(dumpDir, 'index.txt'), 'utf8') : ''
-const expectedDisconnectedErrors = ['sessions ERROR 请先在设置页面配置微信ID', 'moments ERROR WCDB 未连接', 'analytics ERROR 未配置微信ID']
+const expectedDisconnectedErrors = ['sessions ERROR 请先在“连接微信”中选择账号', 'moments ERROR WCDB 未连接', 'analytics ERROR 未配置微信ID']
 const disconnectedAccepted = !sourceProfile && run.status === 1 &&
   index.split(/\r?\n/).filter(line => line.includes('ERROR')).length === expectedDisconnectedErrors.length &&
   expectedDisconnectedErrors.every(line => index.split(/\r?\n/).includes(line))
