@@ -482,6 +482,7 @@ interface ElectronApi {
     checkAntiRevokeTriggers: (sessionIds: string[]) => Promise<{ success: boolean; rows?: Array<{ sessionId: string; success: boolean; installed?: boolean; error?: string }>; error?: string }>
     installAntiRevokeTriggers: (sessionIds: string[]) => Promise<{ success: boolean; rows?: Array<{ sessionId: string; success: boolean; alreadyInstalled?: boolean; error?: string }>; error?: string }>
     uninstallAntiRevokeTriggers: (sessionIds: string[]) => Promise<{ success: boolean; rows?: Array<{ sessionId: string; success: boolean; error?: string }>; error?: string }>
+    onAntiRevokeAutoInstalled: (callback: (sessionIds: string[]) => void) => () => void
   }
   export: {
     exportSessions: (outputRoot: string, options?: ExportRequest) => Promise<any>

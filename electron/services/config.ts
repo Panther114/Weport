@@ -126,8 +126,10 @@ interface ConfigSchema {
   analyticsExcludedUsernames: string[]
   /** v1.3.5 锁定：按账号记录锁定的聊天与消息（只存标识与锁定时间，不存消息内容）。见 privacyLockService.ts。 */
   privacyLocks: Record<string, PrivacyLockAccount>
-  /** Automatically install anti-revoke triggers for groups discovered after activation. */
+  /** Automatically install anti-revoke triggers for every contact and group (the key predates contacts). */
   antiRevokeAutoApplyNewGroups: boolean
+  /** Sessions the user turned off by hand, per account; automatic install skips them. */
+  antiRevokeOptOuts: Record<string, string[]>
 
   // 安全相关
   authEnabled: boolean
@@ -378,6 +380,7 @@ export class ConfigService {
       analyticsExcludedUsernames: [],
       privacyLocks: {},
       antiRevokeAutoApplyNewGroups: false,
+      antiRevokeOptOuts: {},
       authEnabled: false,
       authPassword: '',
       authUseHello: false,

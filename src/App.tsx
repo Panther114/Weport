@@ -75,6 +75,7 @@ import {
 import type { SetupInfo } from './components/weportAi/aiPanelTypes'
 import type { AnalyticsSection } from './pages/analytics/AnalyticsModule'
 import { Avatar } from './components/Avatar'
+import { AntiRevokeConfirmDialog } from './components/AntiRevokeConfirmDialog'
 import ExportProgressBar, { type ExportProgressBarHandle } from './components/export/ExportProgressBar'
 import BackgroundTasks from './components/BackgroundTasks'
 import { UpdateDownloadLabel, UpdateDownloadProgress } from './components/settings/UpdateDownloadStatus'
@@ -527,10 +528,12 @@ export default function App() {
   /** 待确认清空的内容。目录与清单一起保存：确认时删的必须正是列出时读的那个目录。 */
   const [clearTarget, setClearTarget] = useState<{ root: string; items: string[] }>({ root: '', items: [] })
   const [antiRevokeSessions, setAntiRevokeSessions] = useState<AntiRevokeSession[]>([])
+  const antiRevokeSessionsRef = useRef(antiRevokeSessions)
+  antiRevokeSessionsRef.current = antiRevokeSessions
   const [antiRevokeInstalled, setAntiRevokeInstalled] = useState<Record<string, AntiRevokeStatus>>({})
   const [antiRevokeStatusError, setAntiRevokeStatusError] = useState('')
   const [antiRevokeBusy, setAntiRevokeBusy] = useState(false)
-  const [antiRevokeNewGroupsEnabled, setAntiRevokeNewGroupsEnabled] = useState(false)
+  const [antiRevokeAutoEnabled, setAntiRevokeAutoEnabled] = useState(false)
   const [antiChecked, setAntiChecked] = useState(0)
   const [antiPreview, setAntiPreview] = useState<{ install:boolean; ids:string[] }>()
   useEffect(() => {
@@ -1178,7 +1181,7 @@ export default function App() {
         setCloseToTray(close !== 'quit')
         try {
           const autoApply = await api.config.get('antiRevokeAutoApplyNewGroups')
-          setAntiRevokeNewGroupsEnabled(autoApply === true)
+          setAntiRevokeAutoEnabled(autoApply === true)
         } catch { /* default-off */ }
 
         // 导出选项
@@ -2049,6 +2052,21 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, allReady, selectedWxid])
 
+  // 后台自动开启后同步本页状态；列表里还没有的新会话重新读取列表。
+  useEffect(() => api.chat.onAntiRevokeAutoInstalled?.((ids) => {
+    const known = new Set(antiRevokeSessionsRef.current.map((session) => session.username))
+    if (known.size === 0) return
+    setAntiRevokeInstalled((current) => ({ ...current, ...Object.fromEntries(ids.map((id) => [id, 'installed' as const])) }))
+    if (ids.every((id) => known.has(id))) return
+    const account = selectedWxidRef.current
+    void api.chat.getAntiRevokeSessions().then((result) => {
+      if (selectedWxidRef.current !== account || !result?.success || !Array.isArray(result.sessions)) return
+      setAntiRevokeSessions(result.sessions)
+      void enrichAntiRevokeContacts(result.sessions)
+    }).catch(() => { /* 下次刷新时补上 */ })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [])
+
   async function refreshAntiRevoke() {
     setAntiPreview(undefined)
     setAntiRevokeBusy(true)
@@ -2180,14 +2198,14 @@ export default function App() {
     }
   }
 
-  async function toggleAntiRevokeNewGroups(on: boolean) {
-    setAntiRevokeNewGroupsEnabled(on)
+  async function toggleAntiRevokeAuto(on: boolean) {
+    setAntiRevokeAutoEnabled(on)
     try {
       const result = await api.config.set('antiRevokeAutoApplyNewGroups', on)
       if (result?.success === false) throw new Error('配置保存失败')
-      pushToast('ok', on ? '已开启新群聊自动防撤回' : '已关闭新群聊自动防撤回')
+      pushToast('ok', on ? '已开启自动防撤回' : '已关闭自动防撤回')
     } catch (e) {
-      setAntiRevokeNewGroupsEnabled(!on)
+      setAntiRevokeAutoEnabled(!on)
       pushToast('err', '自动防撤回设置失败', String(e))
     }
   }
@@ -2219,30 +2237,26 @@ export default function App() {
   }, [antiRevokeSessions, antiRevokeInstalled, antiRevokeQuery, antiRevokeFilter])
 
   const antiTargets = (install:boolean) => filteredAntiRevokeSessions.filter(row => antiRevokeInstalled[row.username] === (install ? 'uninstalled' : 'installed')).map(row => row.username)
+  // 一个会话与点击该行按钮等价，直接执行；多个会话才需要确认。
+  const runAntiBatch = (install: boolean) => {
+    const ids = antiTargets(install)
+    if (ids.length > 1) setAntiPreview({ install, ids })
+    else void (install ? installAntiRevoke : uninstallAntiRevoke)(ids)
+  }
   const antiRevokeActions = () => (
     <div className="panel-actions">
       <span className="hint">
         {antiChecked ? '上次检查 ' + formatTimeOfDay(antiChecked) : '尚未检查'}
       </span>
       <div className="panel-actions-buttons">
-        <button
-          className="secondary-btn"
-          type="button"
-          disabled={!allReady || antiRevokeBusy || !antiTargets(true).length}
-          onClick={() => setAntiPreview({install:true,ids:antiTargets(true)})}
-        >
+        {antiTargets(true).length > 0 && <button className="secondary-btn" type="button" disabled={!allReady || antiRevokeBusy} onClick={() => runAntiBatch(true)}>
           <ShieldPlus size={14} />
           开启列表中的 {antiTargets(true).length} 个
-        </button>
-        <button
-          className="danger-btn"
-          type="button"
-          disabled={!allReady || antiRevokeBusy || !antiTargets(false).length}
-          onClick={() => setAntiPreview({install:false,ids:antiTargets(false)})}
-        >
+        </button>}
+        {antiTargets(false).length > 0 && <button className="danger-btn" type="button" disabled={!allReady || antiRevokeBusy} onClick={() => runAntiBatch(false)}>
           <Undo2 size={14} />
           关闭列表中的 {antiTargets(false).length} 个
-        </button>
+        </button>}
       </div>
     </div>
   )
@@ -3331,6 +3345,28 @@ export default function App() {
               </div>
             )}
 
+            <section className="panel anti-revoke-auto">
+              <div className="setting-row">
+                <div className="setting-label">
+                  <ShieldPlus size={14} />
+                  <div>
+                    <strong>自动开启防撤回</strong>
+                    <span className="hint">为所有联系人和群聊开启，包括之后新出现的会话。手动关闭的会话保持关闭。</span>
+                  </div>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    aria-label="自动开启防撤回"
+                    checked={antiRevokeAutoEnabled}
+                    disabled={!allReady || antiRevokeBusy}
+                    onChange={(e) => void toggleAntiRevokeAuto(e.target.checked)}
+                  />
+                  <span className="track" />
+                </label>
+              </div>
+            </section>
+
             <section className="panel">
               <div className="panel-head">
                 <h2>
@@ -3374,15 +3410,16 @@ export default function App() {
               </div>
 
               {antiRevokeActions()}
-              {antiPreview && <div className="archive-estimate" role="group" aria-label="批量操作预览">
-                {antiPreview.install ? `将为 ${antiPreview.ids.length} 个会话开启防撤回。` : `将为 ${antiPreview.ids.length} 个会话关闭防撤回。`}
-                <details><summary>查看会话</summary><div translate="no" style={{maxHeight:120,overflow:'auto'}}>{antiPreview.ids.map(id => antiRevokeSessions.find(s => s.username === id)?.displayName || id).join('、')}</div></details>
-                <button className="secondary-btn" onClick={() => setAntiPreview(undefined)}>取消</button>
-                <button className="primary-btn" disabled={antiRevokeBusy || !allReady} onClick={() => {
+              {antiPreview && <AntiRevokeConfirmDialog
+                install={antiPreview.install}
+                sessions={antiPreview.ids.map(id => antiRevokeSessions.find(s => s.username === id) || { username: id })}
+                disabled={antiRevokeBusy || !allReady}
+                onClose={() => setAntiPreview(undefined)}
+                onConfirm={() => {
                   setAntiPreview(undefined)
                   void (antiPreview.install ? installAntiRevoke : uninstallAntiRevoke)(antiPreview.ids)
-                }}>确认</button>
-              </div>}
+                }}
+              />}
 
               {allReady && antiRevokeSessions.length === 0 && !antiRevokeBusy && (
                 <div className="empty" style={{ marginTop: 12 }}>
@@ -3452,33 +3489,6 @@ export default function App() {
                   </button>
                 </div>
               )}
-            </section>
-
-            <section className="panel">
-              <div className="panel-head">
-                <h2>
-                  <Undo2 size={15} />
-                  自动与批量
-                </h2>
-              </div>
-              <div className="setting-row">
-                <div className="setting-label">
-                  <ShieldPlus size={14} />
-                  <div>
-                    <strong>新群聊自动开启</strong>
-                    <span className="hint">加入新群聊后自动为它开启防撤回</span>
-                  </div>
-                </div>
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={antiRevokeNewGroupsEnabled}
-                    disabled={!allReady || antiRevokeBusy}
-                    onChange={(e) => void toggleAntiRevokeNewGroups(e.target.checked)}
-                  />
-                  <span className="track" />
-                </label>
-              </div>
             </section>
           </div>
         )}

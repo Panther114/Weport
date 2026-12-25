@@ -85,6 +85,7 @@ import {
   isNoLoginDbKeyScanEnabled,
 } from './services/v12StablePolicy'
 import { MessagePushService } from './services/messagePushService'
+import { recordAntiRevokeChoice } from './services/antiRevokeOptOut'
 import { weportAiService } from './services/weportAiService'
 import { latestAnswer, plainExcerpt } from './services/ai/turnAnswer'
 
@@ -962,6 +963,9 @@ function setupNotificationPipeline() {
     // 延迟到真正出弹窗时才注册，避免静默启动时过早拉起网络服务子进程
     ensureWeChatRequestHeaderInterceptor()
     void showNotification(buildPopupData(payload))
+  })
+  messagePushService.onAntiRevokeInstalled((sessionIds) => {
+    try { mainWindow?.webContents.send('chat:antiRevokeAutoInstalled', sessionIds) } catch { /* window reclaimed */ }
   })
   setNotificationNavigateHandler(() => {
     // 静默启动不建主窗口：通知点击时按需创建/显示
@@ -3091,10 +3095,19 @@ export function registerIpcHandlers() {
   // Reversible trigger DDL uses the same serialized, account-checked WCDB path
   // as automatic installs. Full-account snapshots blocked live WeChat and
   // copied every database for each individual trigger change.
-  ipcMain.handle('chat:installAntiRevokeTriggers', (_e, sessionIds: string[]) =>
-    chatService.installAntiRevokeTriggers((sessionIds || []).map(String)))
-  ipcMain.handle('chat:uninstallAntiRevokeTriggers', (_e, sessionIds: string[]) =>
-    chatService.uninstallAntiRevokeTriggers((sessionIds || []).map(String)))
+  // Manual choices are remembered so automatic install never undoes them.
+  ipcMain.handle('chat:installAntiRevokeTriggers', async (_e, sessionIds: string[]) => {
+    const account = configService!.getMyWxidCleaned()
+    const result = await chatService.installAntiRevokeTriggers((sessionIds || []).map(String))
+    recordAntiRevokeChoice(configService!, account, result.rows, false)
+    return result
+  })
+  ipcMain.handle('chat:uninstallAntiRevokeTriggers', async (_e, sessionIds: string[]) => {
+    const account = configService!.getMyWxidCleaned()
+    const result = await chatService.uninstallAntiRevokeTriggers((sessionIds || []).map(String))
+    recordAntiRevokeChoice(configService!, account, result.rows, true)
+    return result
+  })
 
   // 导出
   ipcMain.handle('export:exportSessions', async (_e, outputRoot: string, formatOrOptions?: any, legacyOptions?: any) => {

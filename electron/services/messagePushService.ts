@@ -1,4 +1,6 @@
 import { ConfigService } from './config'
+import { readAntiRevokeOptOuts } from './antiRevokeOptOut'
+import { isOfficialSession } from '../../src/utils/sessionKind'
 import { sessionKindOf } from '../../src/utils/sessionKind'
 import { chatService, type AntiRevokeConnectionContext, type ChatSession, type Message } from './chatService'
 import { wcdbService } from './wcdbService'
@@ -75,14 +77,14 @@ export class MessagePushService {
   private readonly freshPushWindowSeconds = 120
   /** Refresh mute flags often enough to follow changes made in WeChat. */
   private readonly sessionStatusRefreshIntervalMs = 30_000
-  /** 防撤回自动应用只在显式开启后工作；新群聊发现后延迟处理，避免抢占消息同步。 */
-  private readonly antiRevokeNewGroupsDebounceMs = 1500
-  private readonly antiRevokeNewGroupsRetryDelaysMs = [5000, 15000, 60000]
+  /** 自动防撤回只在显式开启后工作；发现会话后延迟处理，避免抢占消息同步。 */
+  private readonly antiRevokeAutoDebounceMs = 1500
+  private readonly antiRevokeAutoRetryDelaysMs = [5000, 15000, 60000]
   private debounceTimer: ReturnType<typeof setTimeout> | null = null
   private messageTableRescanTimer: ReturnType<typeof setTimeout> | null = null
-  private antiRevokeNewGroupsTimer: ReturnType<typeof setTimeout> | null = null
+  private antiRevokeAutoTimer: ReturnType<typeof setTimeout> | null = null
   private processing = false
-  private antiRevokeNewGroupsProcessing = false
+  private antiRevokeAutoProcessing = false
   private rerunRequested = false
   private started = false
   private baselineReady = false
@@ -91,8 +93,15 @@ export class MessagePushService {
   private lastSessionStatusFailureLogAt = 0
   private messageTableScanRequested = false
   private readonly pendingMessageTableNames = new Set<string>()
-  private readonly pendingAntiRevokeNewGroupsSessionIds = new Set<string>()
-  private readonly antiRevokeNewGroupsAttempts = new Map<string, number>()
+  private readonly pendingAntiRevokeSessionIds = new Set<string>()
+  private readonly antiRevokeAutoAttempts = new Map<string, number>()
+  /**
+   * Sessions automatic anti-revoke is done with. Infinity: installed. Otherwise the
+   * activity time at which retries ran out (for example a new contact without a
+   * message table yet); the session is tried again once it has newer activity.
+   */
+  private readonly antiRevokeSettled = new Map<string, number>()
+  private antiRevokeListeners: Array<(sessionIds: string[]) => void> = []
   /** Invalidates in-flight auto-install work when the opt-in or account changes. */
   private antiRevokeQueueGeneration = 0
   /** 兜底轮询：数据库监控管道失效时仍能发现新消息（30 秒一次，开销极低） */
@@ -151,6 +160,12 @@ export class MessagePushService {
     }
   }
 
+  /** 自动开启防撤回后通知界面。返回取消订阅函数。 */
+  onAntiRevokeInstalled(listener: (sessionIds: string[]) => void): () => void {
+    this.antiRevokeListeners.push(listener)
+    return () => { this.antiRevokeListeners = this.antiRevokeListeners.filter((item) => item !== listener) }
+  }
+
   /** 推送出口：替代原 WeFlow 的 SSE 广播（Weport 不内置 HTTP 服务）。 */
   private emitPush(payload: MessagePushPayload): void {
     for (const listener of this.pushListeners) {
@@ -200,16 +215,19 @@ export class MessagePushService {
 
   async handleConfigChanged(key: string): Promise<void> {
     if (!PUSH_CONFIG_KEYS.has(String(key || '').trim())) return
-    if (key === 'antiRevokeAutoApplyNewGroups') this.antiRevokeQueueGeneration += 1
+    if (key === 'antiRevokeAutoApplyNewGroups') {
+      this.antiRevokeQueueGeneration += 1
+      this.antiRevokeSettled.clear()
+    }
     if (key === 'messagePushRespectWechatMute') {
       this.sessionStatusesRefreshRequested = true
     }
-    if (key === 'antiRevokeAutoApplyNewGroups' && !this.isAntiRevokeNewGroupsEnabled()) {
-      this.pendingAntiRevokeNewGroupsSessionIds.clear()
-      this.antiRevokeNewGroupsAttempts.clear()
-      if (this.antiRevokeNewGroupsTimer) {
-        clearTimeout(this.antiRevokeNewGroupsTimer)
-        this.antiRevokeNewGroupsTimer = null
+    if (key === 'antiRevokeAutoApplyNewGroups' && !this.isAntiRevokeAutoEnabled()) {
+      this.pendingAntiRevokeSessionIds.clear()
+      this.antiRevokeAutoAttempts.clear()
+      if (this.antiRevokeAutoTimer) {
+        clearTimeout(this.antiRevokeAutoTimer)
+        this.antiRevokeAutoTimer = null
       }
       return
     }
@@ -231,7 +249,7 @@ export class MessagePushService {
 
   /** Automatic anti-revoke needs the database monitor even when notifications are off. */
   private isMonitoringEnabled(): boolean {
-    return this.isPushEnabled() || this.isAntiRevokeNewGroupsEnabled()
+    return this.isPushEnabled() || this.isAntiRevokeAutoEnabled()
   }
 
   private shouldRespectWechatMute(): boolean {
@@ -299,7 +317,7 @@ export class MessagePushService {
   }
 
   /** The toggle is read at queue time so it never adds work to notifications. */
-  private isAntiRevokeNewGroupsEnabled(): boolean {
+  private isAntiRevokeAutoEnabled(): boolean {
     try {
       const getConfigValue = (this.configService as unknown as { get: (key: string) => unknown }).get
       return getConfigValue.call(this.configService, 'antiRevokeAutoApplyNewGroups') === true
@@ -322,8 +340,9 @@ export class MessagePushService {
     this.lastSessionStatusFailureLogAt = 0
     this.messageTableScanRequested = false
     this.pendingMessageTableNames.clear()
-    this.pendingAntiRevokeNewGroupsSessionIds.clear()
-    this.antiRevokeNewGroupsAttempts.clear()
+    this.pendingAntiRevokeSessionIds.clear()
+    this.antiRevokeSettled.clear()
+    this.antiRevokeAutoAttempts.clear()
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer)
       this.debounceTimer = null
@@ -332,9 +351,9 @@ export class MessagePushService {
       clearTimeout(this.messageTableRescanTimer)
       this.messageTableRescanTimer = null
     }
-    if (this.antiRevokeNewGroupsTimer) {
-      clearTimeout(this.antiRevokeNewGroupsTimer)
-      this.antiRevokeNewGroupsTimer = null
+    if (this.antiRevokeAutoTimer) {
+      clearTimeout(this.antiRevokeAutoTimer)
+      this.antiRevokeAutoTimer = null
     }
   }
 
@@ -349,6 +368,9 @@ export class MessagePushService {
       return
     }
 
+    // Poll even if this first connection fails (WeChat still starting, file locked):
+    // the poll reconnects and builds the baseline, otherwise nothing would retry.
+    this.startFallbackPolling()
     const connectResult = await chatService.connect()
     if (chatService.isReadOnlySnapshot()) {
       this.stopFallbackPolling()
@@ -361,19 +383,17 @@ export class MessagePushService {
       return
     }
 
-    this.startFallbackPolling()
-
-    await this.bootstrapBaseline(reason === 'startup' || reason === 'config:antiRevokeAutoApplyNewGroups' || !this.baselineReady)
+    await this.bootstrapBaseline()
   }
 
-  private async bootstrapBaseline(scanGroups: boolean): Promise<void> {
+  private async bootstrapBaseline(): Promise<void> {
     const generation = this.antiRevokeQueueGeneration
     const sessionsResult = await chatService.getSessions()
     if (!this.started || generation !== this.antiRevokeQueueGeneration || !sessionsResult.success || !sessionsResult.sessions) return
     const sessions = sessionsResult.sessions as ChatSession[]
     if (this.isPushEnabled()) await this.refreshSessionStatuses(sessions, true)
     if (!this.started || generation !== this.antiRevokeQueueGeneration) return
-    if (scanGroups) this.enqueueNewObservedAntiRevokeGroups(sessions, new Map())
+    this.enqueueAntiRevokeCandidates(sessions)
     this.setBaseline(sessions)
     this.baselineReady = true
   }
@@ -451,7 +471,7 @@ export class MessagePushService {
         chatService.applyKnownSessionStatuses(sessions)
       }
       if (!this.baselineReady) {
-        this.enqueueNewObservedAntiRevokeGroups(sessions, new Map())
+        this.enqueueAntiRevokeCandidates(sessions)
         this.setBaseline(sessions)
         this.baselineReady = true
         return
@@ -460,10 +480,9 @@ export class MessagePushService {
       const previousBaseline = new Map(this.sessionBaseline)
       const messageTableTargetSessionIds = this.resolveMessageTableTargetSessionIds(sessions, pendingMessageTableNames)
 
-      // Only a session absent from the previous sync is a newly observed
-      // group. Enqueue without awaiting so notification/session processing is
-      // never held up by anti-revoke trigger installation.
-      this.enqueueNewObservedAntiRevokeGroups(sessions, previousBaseline)
+      // Enqueue without awaiting so notification/session processing is never
+      // held up by anti-revoke trigger installation.
+      this.enqueueAntiRevokeCandidates(sessions)
 
       // Discovery is sufficient for automatic anti-revoke. Do not process or
       // emit notifications unless the user explicitly enabled message push.
@@ -591,66 +610,70 @@ export class MessagePushService {
     return lastTimestamp > previous.lastTimestamp || unreadCount !== previous.unreadCount
   }
 
-  private enqueueNewObservedAntiRevokeGroups(
-    sessions: ChatSession[],
-    previousBaseline: Map<string, SessionBaseline>
-  ): void {
-    if (!this.isAntiRevokeNewGroupsEnabled()) return
+  /** Queue every contact and group whose protection is not settled yet. */
+  private enqueueAntiRevokeCandidates(sessions: ChatSession[]): void {
+    if (!this.isAntiRevokeAutoEnabled()) return
 
+    const optedOut = readAntiRevokeOptOuts(this.configService)
     let queued = false
     for (const session of sessions) {
       const sessionId = String(session.username || '').trim()
-      if (!sessionId || !sessionId.toLowerCase().endsWith('@chatroom')) continue
-      if (previousBaseline.has(sessionId)) continue
-      if (this.pendingAntiRevokeNewGroupsSessionIds.has(sessionId)) continue
-      if (this.antiRevokeNewGroupsAttempts.has(sessionId)) continue
+      if (!sessionId || isOfficialSession(sessionId) || optedOut.has(sessionId)) continue
+      if (this.pendingAntiRevokeSessionIds.has(sessionId) || this.antiRevokeAutoAttempts.has(sessionId)) continue
+      const settledAt = this.antiRevokeSettled.get(sessionId)
+      if (settledAt !== undefined && Number(session.lastTimestamp || 0) <= settledAt) continue
 
-      this.pendingAntiRevokeNewGroupsSessionIds.add(sessionId)
+      this.pendingAntiRevokeSessionIds.add(sessionId)
       queued = true
     }
 
-    if (queued) this.scheduleAntiRevokeNewGroupsApply()
+    if (queued) this.scheduleAntiRevokeAutoApply()
   }
 
-  private scheduleAntiRevokeNewGroupsApply(delayMs = this.antiRevokeNewGroupsDebounceMs): void {
-    if (!this.started || !this.isAntiRevokeNewGroupsEnabled()) return
-    if (this.pendingAntiRevokeNewGroupsSessionIds.size === 0) return
+  private settleAntiRevoke(sessionId: string, installed: boolean): void {
+    this.antiRevokeAutoAttempts.delete(sessionId)
+    this.antiRevokeSettled.set(sessionId, installed ? Infinity : this.sessionBaseline.get(sessionId)?.lastTimestamp || 0)
+  }
 
-    if (this.antiRevokeNewGroupsTimer) clearTimeout(this.antiRevokeNewGroupsTimer)
-    this.antiRevokeNewGroupsTimer = setTimeout(() => {
-      this.antiRevokeNewGroupsTimer = null
-      void this.flushAntiRevokeNewGroupsQueue()
+  private scheduleAntiRevokeAutoApply(delayMs = this.antiRevokeAutoDebounceMs): void {
+    if (!this.started || !this.isAntiRevokeAutoEnabled()) return
+    if (this.pendingAntiRevokeSessionIds.size === 0) return
+
+    if (this.antiRevokeAutoTimer) clearTimeout(this.antiRevokeAutoTimer)
+    this.antiRevokeAutoTimer = setTimeout(() => {
+      this.antiRevokeAutoTimer = null
+      void this.flushAntiRevokeAutoQueue()
     }, delayMs)
-    this.antiRevokeNewGroupsTimer.unref?.()
+    this.antiRevokeAutoTimer.unref?.()
   }
 
-  private async flushAntiRevokeNewGroupsQueue(): Promise<void> {
-    if (!this.started || !this.isAntiRevokeNewGroupsEnabled()) {
-      this.pendingAntiRevokeNewGroupsSessionIds.clear()
+  private async flushAntiRevokeAutoQueue(): Promise<void> {
+    if (!this.started || !this.isAntiRevokeAutoEnabled()) {
+      this.pendingAntiRevokeSessionIds.clear()
       return
     }
-    if (this.pendingAntiRevokeNewGroupsSessionIds.size === 0) return
+    if (this.pendingAntiRevokeSessionIds.size === 0) return
 
     // Let the normal monitor flush finish first. If it is still active, defer
     // this low-priority work instead of adding another WCDB request burst.
-    if (this.processing || this.antiRevokeNewGroupsProcessing) {
-      this.scheduleAntiRevokeNewGroupsApply()
+    if (this.processing || this.antiRevokeAutoProcessing) {
+      this.scheduleAntiRevokeAutoApply()
       return
     }
 
-    const sessionIds = Array.from(this.pendingAntiRevokeNewGroupsSessionIds).slice(0, 64)
-    for (const sessionId of sessionIds) this.pendingAntiRevokeNewGroupsSessionIds.delete(sessionId)
+    const sessionIds = Array.from(this.pendingAntiRevokeSessionIds).slice(0, 256)
+    for (const sessionId of sessionIds) this.pendingAntiRevokeSessionIds.delete(sessionId)
     for (const sessionId of sessionIds) {
-      this.antiRevokeNewGroupsAttempts.set(sessionId, (this.antiRevokeNewGroupsAttempts.get(sessionId) || 0) + 1)
+      this.antiRevokeAutoAttempts.set(sessionId, (this.antiRevokeAutoAttempts.get(sessionId) || 0) + 1)
     }
 
-    this.antiRevokeNewGroupsProcessing = true
+    this.antiRevokeAutoProcessing = true
     let nextRetryDelay: number | null = null
     const queueGeneration = this.antiRevokeQueueGeneration
     let connectionContext: AntiRevokeConnectionContext | null = null
     const isQueueGenerationCurrent = () =>
       this.started &&
-      this.isAntiRevokeNewGroupsEnabled() &&
+      this.isAntiRevokeAutoEnabled() &&
       queueGeneration === this.antiRevokeQueueGeneration
     const isQueueContextCurrent = () => Boolean(
       connectionContext &&
@@ -664,25 +687,31 @@ export class MessagePushService {
       const check = await chatService.checkAntiRevokeTriggers(sessionIds, lease)
       if (!isQueueContextCurrent()) return
       const checked = classifyAntiRevokeCheckRows(sessionIds, check.rows)
-      for (const sessionId of checked.installedIds) this.antiRevokeNewGroupsAttempts.delete(sessionId)
+      for (const sessionId of checked.installedIds) this.settleAntiRevoke(sessionId, true)
 
       const retryIds: string[] = []
       for (const sessionId of checked.unknownIds) {
-        const attempt = this.antiRevokeNewGroupsAttempts.get(sessionId) || 1
-        if (attempt < this.antiRevokeNewGroupsRetryDelaysMs.length && this.started && this.isAntiRevokeNewGroupsEnabled()) {
-          this.pendingAntiRevokeNewGroupsSessionIds.add(sessionId)
+        const attempt = this.antiRevokeAutoAttempts.get(sessionId) || 1
+        if (attempt < this.antiRevokeAutoRetryDelaysMs.length && this.started && this.isAntiRevokeAutoEnabled()) {
+          this.pendingAntiRevokeSessionIds.add(sessionId)
           retryIds.push(sessionId)
         } else {
-          this.antiRevokeNewGroupsAttempts.delete(sessionId)
+          this.settleAntiRevoke(sessionId, false)
           const row = (check.rows || []).find((item) => String(item.sessionId || '').trim() === sessionId)
           console.warn(`[MessagePushService] Auto anti-revoke status check failed for ${sessionId}:`, row?.error || check.error || 'no status row')
         }
       }
       if (retryIds.length > 0) {
-        const attempt = this.antiRevokeNewGroupsAttempts.get(retryIds[0]) || 1
-        nextRetryDelay = this.antiRevokeNewGroupsRetryDelaysMs[Math.min(attempt, this.antiRevokeNewGroupsRetryDelaysMs.length - 1)]
+        const attempt = this.antiRevokeAutoAttempts.get(retryIds[0]) || 1
+        nextRetryDelay = this.antiRevokeAutoRetryDelaysMs[Math.min(attempt, this.antiRevokeAutoRetryDelaysMs.length - 1)]
       }
-      const missingSessionIds = checked.missingIds
+      // The user may have turned a session off while it was waiting in the queue.
+      const optedOut = readAntiRevokeOptOuts(this.configService)
+      const missingSessionIds = checked.missingIds.filter((sessionId) => {
+        if (!optedOut.has(sessionId)) return true
+        this.antiRevokeAutoAttempts.delete(sessionId)
+        return false
+      })
       if (missingSessionIds.length === 0) return
 
       // The service checks this lease again after connect/list filtering and
@@ -696,27 +725,32 @@ export class MessagePushService {
       if (!isQueueContextCurrent()) return
       const rowsBySessionId = new Map((result.rows || []).map((row) => [String(row.sessionId || '').trim(), row]))
       const installRetryIds: string[] = []
+      const installedIds: string[] = []
 
       for (const sessionId of missingSessionIds) {
         const row = rowsBySessionId.get(sessionId)
         if (row?.success === true) {
-          this.antiRevokeNewGroupsAttempts.delete(sessionId)
+          this.settleAntiRevoke(sessionId, true)
+          installedIds.push(sessionId)
           continue
         }
 
-        const attempt = this.antiRevokeNewGroupsAttempts.get(sessionId) || 1
-        if (attempt < this.antiRevokeNewGroupsRetryDelaysMs.length && this.started && this.isAntiRevokeNewGroupsEnabled()) {
-          this.pendingAntiRevokeNewGroupsSessionIds.add(sessionId)
+        const attempt = this.antiRevokeAutoAttempts.get(sessionId) || 1
+        if (attempt < this.antiRevokeAutoRetryDelaysMs.length && this.started && this.isAntiRevokeAutoEnabled()) {
+          this.pendingAntiRevokeSessionIds.add(sessionId)
           installRetryIds.push(sessionId)
         } else {
-          this.antiRevokeNewGroupsAttempts.delete(sessionId)
+          this.settleAntiRevoke(sessionId, false)
           console.warn(`[MessagePushService] Auto anti-revoke apply failed for ${sessionId}:`, row?.error || result.error || 'unknown error')
         }
       }
 
+      if (installedIds.length > 0) {
+        for (const listener of this.antiRevokeListeners) listener(installedIds)
+      }
       if (installRetryIds.length > 0) {
-        const attempt = this.antiRevokeNewGroupsAttempts.get(installRetryIds[0]) || 1
-        const installRetryDelay = this.antiRevokeNewGroupsRetryDelaysMs[Math.min(attempt, this.antiRevokeNewGroupsRetryDelaysMs.length - 1)]
+        const attempt = this.antiRevokeAutoAttempts.get(installRetryIds[0]) || 1
+        const installRetryDelay = this.antiRevokeAutoRetryDelaysMs[Math.min(attempt, this.antiRevokeAutoRetryDelaysMs.length - 1)]
         nextRetryDelay = nextRetryDelay === null ? installRetryDelay : Math.min(nextRetryDelay, installRetryDelay)
       }
     } catch (error) {
@@ -724,21 +758,26 @@ export class MessagePushService {
       console.warn('[MessagePushService] Auto anti-revoke apply queue failed:', error)
       let retryAttempt = 0
       for (const sessionId of sessionIds) {
-        const attempt = this.antiRevokeNewGroupsAttempts.get(sessionId) || 1
-        if (attempt < this.antiRevokeNewGroupsRetryDelaysMs.length && this.started && this.isAntiRevokeNewGroupsEnabled()) {
-          this.pendingAntiRevokeNewGroupsSessionIds.add(sessionId)
+        const attempt = this.antiRevokeAutoAttempts.get(sessionId) || 1
+        if (attempt < this.antiRevokeAutoRetryDelaysMs.length && this.started && this.isAntiRevokeAutoEnabled()) {
+          this.pendingAntiRevokeSessionIds.add(sessionId)
           retryAttempt = Math.max(retryAttempt, attempt)
         } else {
-          this.antiRevokeNewGroupsAttempts.delete(sessionId)
+          this.settleAntiRevoke(sessionId, false)
         }
       }
       if (retryAttempt > 0) {
-        nextRetryDelay = this.antiRevokeNewGroupsRetryDelaysMs[Math.min(retryAttempt, this.antiRevokeNewGroupsRetryDelaysMs.length - 1)]
+        nextRetryDelay = this.antiRevokeAutoRetryDelaysMs[Math.min(retryAttempt, this.antiRevokeAutoRetryDelaysMs.length - 1)]
       }
     } finally {
-      this.antiRevokeNewGroupsProcessing = false
-      if (this.pendingAntiRevokeNewGroupsSessionIds.size > 0) {
-        this.scheduleAntiRevokeNewGroupsApply(nextRetryDelay ?? this.antiRevokeNewGroupsDebounceMs)
+      this.antiRevokeAutoProcessing = false
+      // A cancelled run (reconnect, opt-out) leaves ids neither queued nor settled;
+      // drop their attempt marks so the next session sync can queue them again.
+      for (const sessionId of sessionIds) {
+        if (!this.pendingAntiRevokeSessionIds.has(sessionId)) this.antiRevokeAutoAttempts.delete(sessionId)
+      }
+      if (this.pendingAntiRevokeSessionIds.size > 0) {
+        this.scheduleAntiRevokeAutoApply(nextRetryDelay ?? this.antiRevokeAutoDebounceMs)
       }
     }
   }

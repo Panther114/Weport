@@ -199,6 +199,36 @@
   border-top: 1px solid var(--line);
 }
 
+:root .ui-dialog-head h2 > svg { color: var(--accent); }
+
+/* 只有一个开关的面板：内边距由面板提供，行本身不再重复。 */
+:root .anti-revoke-auto { padding-block: var(--space-3); }
+:root .anti-revoke-auto .setting-row { padding: 0; margin: 0; border: 0; }
+
+/* 批量防撤回确认：说明与按钮固定，只有会话列表滚动。 */
+.anti-revoke-confirm { width: min(100% - var(--space-6), 440px); }
+.anti-revoke-confirm .ui-dialog-body > p { margin: 0; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+.anti-revoke-confirm-list {
+  max-height: min(320px, 45dvh);
+  margin: 0;
+  padding: var(--space-1);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  list-style: none;
+}
+.anti-revoke-confirm-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  color: var(--text);
+  font-size: 13px;
+}
+.anti-revoke-confirm-list span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (max-height: 560px) {
   :root[data-density] .rail-nav {
     overflow: hidden auto;
@@ -298,9 +328,9 @@
 
 .ai-library { display:grid; gap:6px; padding:6px 10px; }
 .ai-library div { display:flex; gap:4px; }
-.ai-library button { flex:1; height:28px; font-size:12px; color:var(--text-muted); border:0; border-radius:6px; background:transparent; }
+.ai-library button { flex:1; height:28px; font-size:12px; color:var(--text-dim); border:0; border-radius:6px; background:transparent; }
 .ai-library button:is(:hover,[aria-pressed=true]) { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%, transparent); }
-.ai-chat-list small,.ai-library small,.ai-handoff { display:block; padding:5px; font-size:12px; color:var(--text-muted); }
+.ai-chat-list small,.ai-library small,.ai-handoff { display:block; padding:5px; font-size:12px; color:var(--text-dim); }
 .ai-chat-list section { min-width:0; }
 .ai-chat-item:not(:hover,:focus-within) .ai-chat-del { display:none; }
 .ai-chat-item:focus-within .ai-chat-del { opacity:1; visibility:visible; pointer-events:auto; }
