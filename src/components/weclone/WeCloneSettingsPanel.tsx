@@ -11,7 +11,7 @@ import type { WeCloneListItem } from '../../types/weclone'
  * 不会留下找不到主人的配置。
  *
  * 界面上刻意把两种模式写成**会发生什么**而不是"开/关"：
- * 「以本人的方式带过去」vs「什么都不回避」。因为这里改的是模型的行为，
+ * 「自然回避」vs「什么都不回避」。因为这里改的是模型的行为，
  * 用"开启/关闭"这种词没人能预料到点了会发生什么。
  */
 interface Props {
@@ -96,9 +96,9 @@ export default function WeCloneSettingsPanel({ clone, onClose, onStale }: Props)
         <div className="wp-dialog-icon">
           <Sparkles size={20} />
         </div>
-        <h3 className="wp-dialog-title">「{clone.displayName || clone.id}」的行为设置</h3>
+        <h3 className="wp-dialog-title">“{clone.displayName || clone.id}”的行为设置</h3>
         <p className="wp-dialog-desc">
-          这些设置只影响这一个克隆，存在它的档案目录里；重新生成会回到默认值。
+          只影响这一个 WeClone，重新生成后恢复默认。
         </p>
 
         {loading ? (
@@ -122,10 +122,9 @@ export default function WeCloneSettingsPanel({ clone, onClose, onStale }: Props)
                 disabled={saving}
                 onClick={() => void change('character')}
               >
-                <strong>以本人的方式带过去</strong>
+                <strong>自然回避</strong>
                 <span>
-                  被问到证件号、住址、或要你评价某个人的感情时，用自己的语气把话岔开。
-                  这是默认值，也是最像真人的一种。
+                  被问到证件号、住址或对他人的看法时，会自然地换个话题（默认）。
                 </span>
               </button>
               <button
@@ -139,8 +138,7 @@ export default function WeCloneSettingsPanel({ clone, onClose, onStale }: Props)
               >
                 <strong>什么都不回避</strong>
                 <span>
-                  提示词里完全不出现"有些事你不说"，问什么答什么。
-                  留意：如果生成时关掉了脱敏，语料里的原文就都在档案里。
+                  问什么答什么。如果生成时没有移除敏感信息，回答中可能出现原文。
                 </span>
               </button>
             </div>
@@ -148,7 +146,7 @@ export default function WeCloneSettingsPanel({ clone, onClose, onStale }: Props)
             {refusal === 'off' && (
               <p className="weclone-settings-warn">
                 <MessageSquareX size={12} />
-                <span>这个克隆不再主动回避任何话题。它仍然只在本机运行，但回答里可能出现你原本不会说的话。</span>
+                <span>不再回避任何话题，回答中可能出现你平时不会说的话。</span>
               </p>
             )}
             {error && <p className="weclone-settings-error">{error}</p>}

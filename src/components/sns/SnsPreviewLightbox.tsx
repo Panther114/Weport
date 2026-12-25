@@ -1,19 +1,19 @@
 import { normalizeLocalMediaUrl } from '../../utils/mediaUrl'
+import { useEscape } from '../../utils/useEscape'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Download, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react'
-
-interface PreviewItem {
-  src: string
-  isVideo?: boolean
-  liveVideoPath?: string
-}
+import { ChevronLeft, ChevronRight, CirclePlay, Download, ImageOff, Loader2, Maximize2, RefreshCw, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { loadSnsAsset, saveSnsAsset, type SnsAsset, type SnsPreviewItem } from '../../utils/snsMedia'
+import { pushToast } from '../ui/ToastStack'
+import './lightbox.css'
 
 interface SnsPreviewLightboxProps {
-  items: PreviewItem[]
+  items: SnsPreviewItem[]
   index: number
   onClose: () => void
   onNavigate: (index: number) => void
+  /** 已看到最后几张：列表仍有更多动态时继续读取。 */
+  onNearEnd?: () => void
 }
 
 const MIN_ZOOM = 1
@@ -27,8 +27,12 @@ const MAX_ZOOM = 6
  * `translate(tx,ty) scale(s)` —— 元素左上角不随缩放移动，于是由当前 rect 反推
  * 未变换的布局原点，就能解出让光标下的像素保持不动的平移量。
  */
-export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, index, onClose, onNavigate }) => {
+export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, index, onClose, onNavigate, onNearEnd }) => {
   const item = items[index]
+  const [asset, setAsset] = useState<{ id: string; value: SnsAsset } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [live, setLive] = useState<{ id: string; src: string; muted: boolean; width?: number; height?: number } | 'loading' | null>(null)
+  const [saving, setSaving] = useState(false)
   const [zoom, setZoom] = useState(MIN_ZOOM)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
@@ -41,14 +45,74 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   /** 这次按下之后是否真的拖动过：拖完松手产生的 click 不能当成"点空白关闭"。 */
   const draggedRef = useRef(false)
+  const shownIdRef = useRef(item?.id)
+  shownIdRef.current = item?.id
+  const autoPlayedRef = useRef('')
 
   useEffect(() => {
     setZoom(MIN_ZOOM)
     setOffset({ x: 0, y: 0 })
     setVideoError(false)
-  }, [index, item?.src])
+    setLive(null)
+  }, [item?.id])
 
-  const isVideo = Boolean(item?.isVideo)
+  // 每一项都在这里解密后才显示。网格没有滚到的图片此前会拿到 CDN 密文链接，
+  // 微信服务器回的是一张“暂时无法查看”的占位图。
+  useEffect(() => {
+    if (!item?.url || item.src) return
+    let active = true
+    setAsset((current) => (current?.id === item.id && current.value.ok ? current : null))
+    void loadSnsAsset(item.url, item.key, attempt > 0).then((value) => {
+      if (!active) return
+      setAsset({ id: item.id, value })
+      // 相邻两张提前取好，翻页时不必等待；视频体积大，不预取。
+      for (const next of [items[index + 1], items[index - 1]]) {
+        if (next?.url && !next.isVideo && !next.src) void loadSnsAsset(next.url, next.key)
+      }
+    })
+    return () => { active = false }
+    // items 随列表增长会换引用，同一张图不需要重取。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id, attempt])
+
+  useEffect(() => {
+    if (index >= items.length - 3) onNearEnd?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, items.length])
+
+  const resolved: SnsAsset | null = item?.src ? { ok: true, src: item.src, isVideo: false, thumbnail: false } : item?.error ? { ok: false, gone: false } : asset?.id === item?.id ? asset?.value ?? null : null
+  const activeLive = live && live !== 'loading' && live.id === item?.id ? live : null
+  const liveSrc = activeLive?.src || ''
+  const isVideo = Boolean(item?.isVideo) || Boolean(liveSrc)
+  const videoSrc = liveSrc || (resolved?.ok ? resolved.src : '')
+  const go = useCallback((delta: number) => {
+    const next = index + delta
+    if (next >= 0 && next < items.length) onNavigate(next)
+  }, [index, items.length, onNavigate])
+
+  /** 打开实况时静音播放一次，随后停在照片上；手动播放带声音。 */
+  const playLive = async (byUser: boolean) => {
+    if (!item?.live || live === 'loading') return
+    const { id } = item
+    setLive('loading')
+    const clip = await loadSnsAsset(item.live.url, item.live.key, byUser)
+    if (shownIdRef.current !== id) return
+    if (!clip.ok) {
+      setLive(null)
+      if (byUser) pushToast('err', '实况照片无法播放', clip.gone ? '微信服务器已清理这段视频' : '请检查网络后重试')
+      return
+    }
+    setZoom(MIN_ZOOM)
+    setOffset({ x: 0, y: 0 })
+    // 视频分辨率低于照片：沿用照片的显示尺寸，切换时画面不跳动。
+    setLive({ id, src: clip.src, muted: !byUser, width: imgRef.current?.offsetWidth, height: imgRef.current?.offsetHeight })
+  }
+
+  const photoReady = (id: string) => {
+    if (!item?.live || autoPlayedRef.current === id) return
+    autoPlayedRef.current = id
+    void playLive(false)
+  }
 
   const zoomTo = useCallback((nextZoom: number, clientX: number, clientY: number) => {
     const img = imgRef.current
@@ -85,17 +149,17 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
     return () => body.removeEventListener('wheel', onWheel)
   }, [isVideo, zoomTo])
 
+  useEscape(onClose)
   const handleKey = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'ArrowLeft') onNavigate((index - 1 + items.length) % items.length)
-      if (e.key === 'ArrowRight') onNavigate((index + 1) % items.length)
+      if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === 'ArrowRight') go(1)
       if (e.key === '0') {
         setZoom(MIN_ZOOM)
         setOffset({ x: 0, y: 0 })
       }
     },
-    [onClose, onNavigate, index, items.length],
+    [go],
   )
 
   useEffect(() => {
@@ -104,31 +168,15 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
   }, [handleKey])
 
   const handleDownload = async () => {
-    if (!item) return
+    if (!resolved?.ok || saving) return
+    setSaving(true)
     try {
-      if (item.src.startsWith('data:')) {
-        const link = document.createElement('a')
-        link.download = `sns_preview_${Date.now()}.jpg`
-        link.href = item.src
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-      } else {
-        const url = item.src
-        const response = await fetch(url)
-        const blob = await response.blob()
-        const objUrl = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        const ext = (item.isVideo ? 'mp4' : blob.type.split('/')[1] || 'jpg')
-        link.download = `sns_preview_${Date.now()}.${ext}`
-        link.href = objUrl
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        window.setTimeout(() => URL.revokeObjectURL(objUrl), 60000)
-      }
-    } catch {
-      /* noop */
+      await saveSnsAsset(liveSrc ? { src: liveSrc, isVideo: true } : resolved)
+      pushToast('ok', !liveSrc && resolved.thumbnail ? '原图已失效，已保存缩略图' : '已保存到下载文件夹')
+    } catch (error) {
+      pushToast('err', '保存失败', error instanceof Error ? error.message : String(error))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -155,32 +203,38 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
   return createPortal(
     // 点击空白（含图片外的整个查看区）关闭：原来只有最外层遮罩可关，而
     // `.lightbox-body` 撑满整屏并吞掉了冒泡，等于点哪里都不关。
-    <div className="wp-overlay lightbox" onClick={onClose}>
+    <div className="wp-overlay lightbox" onClick={(e) => { e.stopPropagation(); onClose() }}>
       <div className="lightbox-toolbar" onClick={(e) => e.stopPropagation()}>
         <div className="lightbox-count">
           {index + 1} / {items.length}
+          {resolved?.ok && resolved.thumbnail && <span className="lightbox-zoom-tag">原图已失效，当前为缩略图</span>}
           {zoom > MIN_ZOOM && <span className="lightbox-zoom-tag">{Math.round(zoom * 100)}%</span>}
         </div>
         <div className="lightbox-actions">
+          {item?.live && (
+            <button type="button" className="lightbox-live" aria-pressed={!!liveSrc} disabled={live === 'loading' || !resolved?.ok} title={liveSrc ? '返回照片' : '播放实况'} onClick={() => liveSrc ? setLive(null) : void playLive(true)}>
+              {live === 'loading' ? <Loader2 size={14} className="spin" /> : <CirclePlay size={14} />}实况
+            </button>
+          )}
           {!isVideo && (
             <>
               <button
                 className="icon-btn-ghost"
-                title="缩小 (滚轮向下)"
+                title="缩小（滚轮向下）"
                 onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - 0.5))}
               >
                 <ZoomOut size={16} />
               </button>
               <button
                 className="icon-btn-ghost"
-                title="放大 (滚轮向上)"
+                title="放大（滚轮向上）"
                 onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 0.5))}
               >
                 <ZoomIn size={16} />
               </button>
               <button
                 className="icon-btn-ghost"
-                title="原始大小 (0)"
+                title="适应窗口（0）"
                 onClick={() => {
                   setZoom(MIN_ZOOM)
                   setOffset({ x: 0, y: 0 })
@@ -190,10 +244,10 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
               </button>
             </>
           )}
-          <button className="icon-btn-ghost" title="下载" onClick={handleDownload}>
-            <Download size={16} />
+          <button className="icon-btn-ghost" title="保存" disabled={!resolved?.ok || saving} onClick={() => void handleDownload()}>
+            {saving ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
           </button>
-          <button className="icon-btn-ghost" title="关闭 (Esc)" onClick={onClose}>
+          <button className="icon-btn-ghost" title="关闭（Esc）" onClick={onClose}>
             <X size={18} />
           </button>
         </div>
@@ -223,28 +277,45 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
           }
         }}
       >
-        {isVideo ? (
+        {!resolved ? (
+          <div className="lightbox-state" role="status"><Loader2 size={22} className="spin" />{isVideo ? '正在加载视频…' : '正在加载图片…'}</div>
+        ) : !resolved.ok ? (
+          <div className="lightbox-state" role="alert" onClick={(e) => e.stopPropagation()}>
+            <ImageOff size={26} />
+            <strong>{isVideo ? '视频无法加载' : '图片无法加载'}</strong>
+            <span>{item.error ? item.error : resolved.gone ? '微信服务器已清理原文件，本机微信也没有保存。' : '请检查网络连接后重试。'}</span>
+            {item.url && <button type="button" className="ghost-btn" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={14} />重试</button>}
+          </div>
+        ) : isVideo ? (
           videoError ? (
             <div className="lightbox-error">视频无法播放</div>
           ) : (
             <video
-              key={item.src}
-              src={normalizeLocalMediaUrl(item.src)}
+              key={videoSrc}
+              src={normalizeLocalMediaUrl(videoSrc)}
               className="lightbox-media"
-              controls
+              style={activeLive ? { width: activeLive.width, height: activeLive.height } : undefined}
+              controls={!activeLive}
               autoPlay
+              muted={activeLive?.muted}
               playsInline
-              onError={() => setVideoError(true)}
+              onEnded={() => { if (activeLive) setLive(null) }}
+              onError={() => {
+                if (!activeLive) return setVideoError(true)
+                setLive(null)
+                if (!activeLive.muted) pushToast('err', '实况照片无法播放')
+              }}
             />
           )
         ) : (
           <img
-            key={item.src}
+            key={item.id}
             ref={imgRef}
-            src={normalizeLocalMediaUrl(item?.src)}
+            src={normalizeLocalMediaUrl(resolved.src)}
             alt=""
             className="lightbox-media"
             draggable={false}
+            onLoad={() => photoReady(item.id)}
             // 大图预览是最重的一张图，异步解码尤其重要。
             decoding="async"
             style={{
@@ -258,23 +329,11 @@ export const SnsPreviewLightbox: React.FC<SnsPreviewLightboxProps> = ({ items, i
 
       {items.length > 1 && (
         <>
-          <button
-            className="lightbox-nav prev"
-            onClick={(e) => {
-              e.stopPropagation()
-              onNavigate((index - 1 + items.length) % items.length)
-            }}
-          >
-            ‹
+          <button type="button" className="lightbox-nav prev" aria-label="上一张" title="上一张（←）" disabled={index <= 0} onClick={(e) => { e.stopPropagation(); go(-1) }}>
+            <ChevronLeft size={22} />
           </button>
-          <button
-            className="lightbox-nav next"
-            onClick={(e) => {
-              e.stopPropagation()
-              onNavigate((index + 1) % items.length)
-            }}
-          >
-            ›
+          <button type="button" className="lightbox-nav next" aria-label="下一张" title="下一张（→）" disabled={index >= items.length - 1} onClick={(e) => { e.stopPropagation(); go(1) }}>
+            <ChevronRight size={22} />
           </button>
         </>
       )}

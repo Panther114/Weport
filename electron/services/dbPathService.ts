@@ -174,7 +174,7 @@ export class DbPathService {
         }
       }
 
-      return { success: false, error: '未找到微信数据目录。请确认已登录微信，或在「连接微信」页手动选择 xwechat_files 文件夹。' }
+      return { success: false, error: '未找到微信数据目录。请确认已登录微信，或在“连接微信”页手动选择 xwechat_files 文件夹。' }
     } catch (e) {
       return { success: false, error: String(e) }
     }

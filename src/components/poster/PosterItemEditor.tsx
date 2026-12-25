@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Crop, Eye, EyeOff, GripVertical, Square } from 'lucide-react'
+import { ArrowDown, ArrowUp, Crop, GripVertical, Square } from 'lucide-react'
 import FloatingLayer from '../ui/FloatingLayer'
 import type { PosterCrop, PosterItem } from './posterTypes.ts'
 import { clampCrop } from './posterLayout.ts'
@@ -90,44 +90,26 @@ export function PosterItemEditor(props: PosterItemEditorProps) {
 
     return (
         <div className="poster-field">
-            <div className="poster-field-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>条目（{items.filter((i) => i.visible).length}/{items.length} 可见）</span>
-                <span className="poster-session-meta">
-                    {reorderEnabled ? '拖动或 ↑↓ 排序' : '该模板按固定顺序取用'}
-                </span>
-            </div>
-            <div className="poster-filter-row">
-                <button type="button" className="poster-mini-btn" onClick={() => props.onSetAllVisible(true)}>
-                    全部显示
-                </button>
-                <button type="button" className="poster-mini-btn" onClick={() => props.onSetAllVisible(false)}>
-                    全部隐藏
-                </button>
-                {cropEnabled ? (
-                    <button
-                        type="button"
-                        className="poster-mini-btn"
-                        title="只保留图片条目可见（九宫格挑图）"
-                        disabled={items.every((item) => item.kind === 'image')}
-                        onClick={() => props.onIsolate(items.filter((item) => item.kind === 'image').map((item) => item.key))}
-                    >
-                        只留图片
+            <div className="poster-items-bar">
+                <button type="button" className="ui-link" onClick={() => props.onSetAllVisible(true)}>全选</button>
+                <button type="button" className="ui-link" onClick={() => props.onSetAllVisible(false)}>全不选</button>
+                {cropEnabled && items.some((item) => item.kind !== 'image') && items.some((item) => item.kind === 'image') ? (
+                    <button type="button" className="ui-link" onClick={() => props.onIsolate(items.filter((item) => item.kind === 'image').map((item) => item.key))}>
+                        只选图片
                     </button>
                 ) : null}
+                <span>{`已选 ${items.filter((i) => i.visible).length} / ${items.length}`}</span>
             </div>
             <div className="poster-item-list" ref={listRef}>
                 {items.map((item, index) => (
                     <div key={item.key} className="poster-item-row" data-item-index={index} data-dragging={dragIndex === index} data-drop={dropIndex === index && dragIndex !== index} data-hidden={!item.visible}>
-                        <button
-                            type="button"
-                            className="poster-mini-btn"
-                            aria-label={item.visible ? '隐藏这一条' : '显示这一条'}
-                            aria-pressed={item.visible}
-                            onClick={() => onToggleVisible(item.key, !item.visible)}
-                        >
-                            {item.visible ? <Eye size={11} /> : <EyeOff size={11} />}
-                        </button>
-                        <span className="poster-item-text" title={itemSummary(item)}>
+                        <input
+                            type="checkbox"
+                            aria-label="放入海报"
+                            checked={item.visible}
+                            onChange={() => onToggleVisible(item.key, !item.visible)}
+                        />
+                        <span className="poster-item-text" translate="no" title={itemSummary(item)}>
                             {itemSummary(item)}
                         </span>
                         {item.imageUnavailable && props.onLoadImage ? (
@@ -220,7 +202,6 @@ export function PosterItemEditor(props: PosterItemEditorProps) {
                         ) : null}
                     </div>
                 ))}
-                {items.length === 0 ? <span className="poster-redaction-note">还没有内容：先在左边选一段会话或写一条引用。</span> : null}
             </div>
 
             {cropItem ? (
@@ -284,7 +265,7 @@ function PosterMaskTool({
     return (
         <FloatingLayer anchor={anchorRef} open placement="top-end" gap={10} width={304} className="poster-float-layer">
             <div className="poster-float-card" role="dialog" aria-label="手动遮挡区域">
-                <span className="poster-float-title">在图片上拖动框选要遮挡的区域</span>
+                <span className="poster-float-title">拖动框选需要遮挡的区域</span>
                 <div
                     ref={frameRef}
                     className="poster-crop-frame poster-mask-frame"
@@ -316,7 +297,7 @@ function PosterMaskTool({
                     {box ? <span className="poster-mask-selection" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} /> : null}
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span className="poster-redaction-note">遮挡框会以实心块写入预览和导出图片。</span>
+                    <span className="poster-redaction-note">导出后无法还原被遮挡的内容。</span>
                     <button type="button" className="poster-mini-btn" onClick={() => setBox(null)}>清除框选</button>
                     <button type="button" className="poster-mini-btn" onClick={onCancel}>取消</button>
                     <button type="button" className="ghost-btn compact" onClick={() => onApply(box)} disabled={!box}>应用</button>
@@ -382,7 +363,7 @@ function PosterCropTool({
     return (
         <FloatingLayer anchor={anchorRef} open placement="top-end" gap={10} width={304} className="poster-float-layer">
             <div className="poster-float-card" role="dialog" aria-label="裁剪图片">
-                <span className="poster-float-title">裁剪（拖框移动，拖右下角把手缩放，方向键微调）</span>
+                <span className="poster-float-title">拖动选框移动，拖动右下角调整大小</span>
                 <div
                     ref={frameRef}
                     className="poster-crop-frame"
@@ -424,7 +405,7 @@ function PosterCropTool({
                     {item.imageSrc ? (
                         <img src={item.imageSrc} alt={item.imageAlt || '待裁剪图片'} draggable={false} />
                     ) : (
-                        <span className="poster-crop-empty">这张图还没解密</span>
+                        <span className="poster-crop-empty">图片尚未载入</span>
                     )}
                     <span className="poster-crop-shade" style={{ left: 0, top: 0, width: '100%', height: `${crop.y * 100}%` }} />
                     <span className="poster-crop-shade" style={{ left: 0, top: `${(crop.y + crop.h) * 100}%`, width: '100%', height: `${Math.max(0, 1 - crop.y - crop.h) * 100}%` }} />

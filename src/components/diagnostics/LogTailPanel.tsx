@@ -109,8 +109,8 @@ export default function LogTailPanel() {
         </div>
         <div className="dx-state-block">
           <AlertTriangle size={22} strokeWidth={1.4} />
-          <span>当前运行形态没有提供 diagnostics.readLog 接口，读不到日志。</span>
-          <span className="dx-note">安装版与开发版都支持；若你看到这一条，说明前端跑在别的宿主里。</span>
+          <span>当前版本无法读取日志。</span>
+          <span className="dx-note">请重新安装 Weport 后再试。</span>
         </div>
       </section>
     )
@@ -188,8 +188,8 @@ export default function LogTailPanel() {
         </div>
       ) : files.length === 0 ? (
         <div className="dx-state-block">
-          <span>日志目录里还没有 .log 文件。</span>
-          <span className="dx-note">刚启动应用时是正常的；发生过一次报错后就会有内容。</span>
+          <span>还没有日志。</span>
+          <span className="dx-note">发生错误后会在这里显示。</span>
         </div>
       ) : content ? (
         <pre className="dx-log-body">{content}</pre>
@@ -200,7 +200,7 @@ export default function LogTailPanel() {
       )}
 
       <div className="dx-log-hint">
-        只显示末尾行，不会自动轮询（避免一边看一边被换掉）；点「刷新」取最新。
+        显示最新的日志内容，点击“刷新”更新。
         {lines.length > 0 ? ` 本次 ${lines.length} 行${errorLines > 0 ? `，其中 ${errorLines} 行像错误` : '，没有错误行'}` : ''}
         {loadedAt ? ` · 读取于 ${new Date(loadedAt).toLocaleTimeString('zh-CN')}` : ''}
       </div>

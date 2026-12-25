@@ -9,7 +9,7 @@ import { Cpu, ShieldCheck } from 'lucide-react'
  * 是按地区拒绝的 —— 于是人格克隆永远报 "Internal server error"，用户的第一反应
  * 只能是"为什么这里会有 muse spark 这个模型"。
  *
- * 现在人格克隆**没有自己的服务**：它和 WeportAI / WeBot 共用「设置 → AI 服务」里
+ * 现在人格克隆**没有自己的服务**：它和 WeportAI / WeBot 共用“设置 → AI 服务”里
  * 用户配好的那一份（默认跟随默认服务）。所以这一块不再需要任何输入控件，只需要
  * 把"当前用的是谁"如实显示出来，并提供改它的入口指向。
  */
@@ -58,23 +58,16 @@ export default function WeCloneModelCard() {
       </div>
       <p className="weclone-model-value">
         {failed ? (
-          '读取 AI 服务配置失败，请到「设置 → AI 服务」确认。'
+          '读取 AI 服务配置失败，请到“设置 → AI 服务”确认。'
         ) : label ? (
           <code>{label}</code>
         ) : (
           <>
             还没有可用的 AI 服务。到
-            <strong>「设置 → AI 服务」</strong>
-            添加一个提供商与密钥，WeClone 会直接用它。
+            <strong>“设置 → AI 服务”</strong>
+            添加服务商与密钥。
           </>
         )}
-      </p>
-      <p className="hint weclone-model-hint">
-        <ShieldCheck size={12} />
-        <span>
-          WeClone 与 WeportAI、WeBot 共用这一份配置；聊天记录、人格档案与语料始终
-          <strong>只在本机</strong>，只有发给这个模型的那一次请求会出网。
-        </span>
       </p>
     </div>
   )

@@ -72,7 +72,7 @@ export function useAnnotations(accountId: string): UseAnnotationsResult {
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined
     const annotations = api?.annotations
     if (!annotations?.list) {
-      setState({ data: null, loading: false, error: '注解通道不可用', saving: false })
+      setState({ data: null, loading: false, error: '标签与收藏暂不可用', saving: false })
       return
     }
     setState((prev) => ({ ...prev, loading: true, error: null }))
@@ -97,7 +97,7 @@ export function useAnnotations(accountId: string): UseAnnotationsResult {
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined
     const annotations = api?.annotations
     if (!annotations?.mutate) {
-      setState((prev) => ({ ...prev, error: '注解通道不可用' }))
+      setState((prev) => ({ ...prev, error: '标签与收藏暂不可用' }))
       return
     }
     setState((prev) => (prev.saving ? prev : { ...prev, saving: true }))
@@ -185,7 +185,7 @@ export interface UseAnnotationsExportResult {
 }
 
 /**
- * 导出注解。
+ * 导出标签与收藏。
  *
  * 契约里 `annotations:export` 要一个 `path`。宿主没有"保存文件"对话框（只有
  * `dialog:openDirectory` / `openFile`），所以流程是：选目录 -> 拼一个带扩展名的
@@ -200,7 +200,7 @@ export function useAnnotationsExport(accountId: string): UseAnnotationsExportRes
     const api: ElectronApi | undefined = typeof window !== 'undefined' ? window.electronAPI : undefined
     const annotations = api?.annotations
     if (!annotations?.export) {
-      setError('导出通道不可用')
+      setError('导出暂不可用')
       return
     }
     const meta = EXPORT_FORMATS.find((item) => item.value === format)
@@ -209,7 +209,7 @@ export function useAnnotationsExport(accountId: string): UseAnnotationsExportRes
     setError(null)
     void (async () => {
       try {
-        const dir = await api?.dialog?.openDirectory?.({ title: '选择注解导出目录' })
+        const dir = await api?.dialog?.openDirectory?.({ title: '选择保存文件夹' })
         if (!dir) {
           setBusy(false)
           return

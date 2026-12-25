@@ -179,14 +179,12 @@ try {
       await search.fill('一家人')
       const family = page.getByRole('button', { name: '一家人', exact: true })
       await family.click()
-      await page.getByRole('button', { name: '全部会话', exact: true }).click()
-      if(!await family.isDisabled()) throw Error('Individual selection is still active in all-conversations mode')
-      await page.getByRole('button', { name: '仅选中', exact: true }).click()
-      if(await family.getAttribute('aria-pressed') !== 'true') throw Error('Selection was lost when changing scope')
+      if(await family.getAttribute('aria-pressed') !== 'true') throw Error('Chat selection did not register')
       await search.fill('张伟')
-      await page.getByRole('button', { name: '全选当前', exact: true }).click()
+      await page.locator('.export-session-bulk input[type=checkbox]').check()
       await search.clear()
       await page.getByLabel('导出格式', { exact: true }).selectOption('json')
+      if(await page.locator('.exp-collapse').getAttribute('aria-expanded')!=='true') await page.locator('.exp-collapse').click()
       await page.getByLabel('目录结构', { exact: true }).selectOption('C')
       await page.getByRole('button', { name: '自定义', exact: true }).click()
       await page.getByLabel('导出开始时间', { exact: true }).fill('2026-10-01T10:00:01')
@@ -228,9 +226,9 @@ try {
       await page.getByRole('button',{name:'导出本会话',exact:true}).click()
       await page.getByLabel('导出开始时间',{exact:true}).fill('2026-10-01T10:00:01')
       await page.getByLabel('导出结束时间',{exact:true}).fill('2026-10-01T15:00:01')
-      await page.getByLabel('阅读器导出图片策略').selectOption('original-only')
+      await page.locator('.reader-export-options').getByLabel('图片',{exact:true}).selectOption('original-only')
       await capture('reader-export')
-      await page.getByRole('button',{name:'按以上设置导出本会话',exact:true}).click()
+      await page.locator('.reader-export-options').getByRole('button',{name:'导出',exact:true}).click()
       await page.waitForTimeout(300)
       const exported=await app.evaluate(()=>globalThis.__readmeCalls.findLast(c=>c.channel==='export:exportSessions'))
       if(exported?.options.mediaPolicy!=='original-only'||exported.options.dateRange.end-exported.options.dateRange.start!==18000)throw Error('Reader export options lost at IPC')
@@ -276,8 +274,8 @@ try {
     await page.getByRole('dialog', { name: '筛选条件' }).waitFor()
     await page.keyboard.press('Escape')
     if(await filter.getAttribute('aria-expanded')!=='false') throw Error('Filter picker did not dismiss')
-    await page.getByRole('button',{name:'语义模型设置'}).click()
-    await page.getByRole('button',{name:'E5 聊天语义（query/query）',exact:true}).click()
+    await page.getByRole('button',{name:'语义搜索设置'}).click()
+    await page.getByRole('button',{name:'E5 · 聊天',exact:true}).click()
     const prefixes=await page.locator('.sp-semantic-fields input').evaluateAll(inputs=>inputs.slice(3).map(input=>input.value))
     if(prefixes.length!==2||prefixes.some(prefix=>prefix!=='query: '))throw Error('Semantic preset lost preprocessing fields')
     await capture('search-semantic')
@@ -300,19 +298,19 @@ try {
     await page.getByLabel('开始日期',{exact:true}).fill('2026-10-01');
     await page.getByLabel('结束日期',{exact:true}).fill('2026-10-03');
     await app.evaluate(()=>{globalThis.__readmePreviewDelay=400});
-    await page.getByRole('button',{name:'预览选中的上下文',exact:true}).click();
+    await page.getByRole('button',{name:'预览发送内容',exact:true}).click();
     await page.getByLabel('结束日期',{exact:true}).fill('2026-10-02');
     await page.waitForTimeout(550);
     if(await page.locator('.ai-context-boundary pre').count())throw Error('Stale context preview restored after date change');
     await app.evaluate(()=>{globalThis.__readmePreviewDelay=0});
-    await page.getByRole('button',{name:'预览选中的上下文',exact:true}).click();
+    await page.getByRole('button',{name:'预览发送内容',exact:true}).click();
     await page.locator('.ai-context-boundary pre').waitFor();
     await page.getByRole('button',{name:'取消仅预览范围',exact:true}).click();
-    await page.locator('.ai-ref-chips button').first().click();
+    await page.locator('.ai-attached-composer button').first().click();
     checks.push('stale-preview-discarded-after-scope-change');
 
     await capture('ai-scope');
-    await page.locator('.ai-inspector-nav button').filter({hasText:'调查'}).click();
+    await page.locator('.ai-inspector-nav button').filter({hasText:'读取记录'}).click();
     await capture('ai-coverage');
     await page.getByRole('button', {name:'数据范围与发送预览',exact:true}).click();
     await page.getByRole('button',{name:'收起对话侧栏',exact:true}).click();
@@ -333,7 +331,7 @@ try {
     await page.locator('.settings-storage-entry').first().locator(':scope > summary').click();
     await capture('storage-actions');
     await page.locator('.settings-nav-item').filter({has:page.getByText('接口',{exact:true})}).click();
-    await page.locator('.panel').filter({has:page.getByRole('heading',{name:'外部客户端数据范围',exact:true})}).scrollIntoViewIfNeeded();
+    await page.locator('.panel').filter({has:page.getByRole('heading',{name:'外部应用的访问权限',exact:true})}).scrollIntoViewIfNeeded();
     await capture('client-scopes');
     checks.push('settings-controls-reviewed-by-category');
     await page.locator('[data-tab="webot"]').click();
@@ -367,8 +365,9 @@ try {
     await page.locator('[data-tab="poster"]').click()
     const styleStep = page.locator('.poster-workflow-step[data-step="style"]')
     await styleStep.waitFor()
-    if (!await styleStep.isDisabled()) throw Error('Empty poster can advance')
-    await page.getByRole('button',{name:'用示例预览'}).click()
+    if (!await page.locator('.poster-step-export').isDisabled()) throw Error('Empty poster can be exported')
+    await page.getByRole('button',{name:'查看示例'}).click()
+    await styleStep.click()
     await page.getByRole('button',{name:'3:4',exact:true}).click()
     await page.waitForFunction(() => document.querySelector('.poster-stage .pp-page')?.offsetHeight === 1440)
     await capture('poster-sample')

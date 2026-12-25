@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Timer } from 'lucide-react'
 import { WorkspaceDialog } from '../ui/WorkspaceDialog'
+import ChatHistoryCard from './ChatHistoryCard'
 import AiMarkdown from './AiMarkdown'
+import AttachedChats from './AttachedChats'
+import './workspaceControls.css'
 import { formatDuration, formatStamp, runStatusLabel } from '../../utils/weBotFormat'
 import './weBotHistory.css'
 
@@ -63,6 +66,10 @@ export default function WeBotHistory({ run, onClose, onOpenInAi }: {
         <article key={message.id} className={`webot-transcript-${message.role}`}>
           <div className="webot-transcript-meta">{message.role === 'user' ? '任务' : '助手'} · {formatStamp(message.createdAt)}</div>
           {message.content ? <AiMarkdown text={message.content} /> : null}
+          {message.role === 'user' && !message.content && message.context ? <details><summary>查看附加的原文</summary><pre translate="no">{message.context}</pre></details> : null}
+          <AttachedChats references={message.references} contextRange={message.contextRange} />
+          {message.toolCalls?.map(call => call.history ? <ChatHistoryCard key={call.id} history={call.history} /> : null)}
+          {message.incomplete ? <span className="ai-answer-incomplete">回答未完成</span> : null}
           {message.reasoning ? <details><summary>思考过程</summary><AiMarkdown text={message.reasoning} /></details> : null}
           {message.toolCalls?.map(call => <details key={call.id}><summary>{call.friendly || call.name}</summary>
             <pre>{JSON.stringify(call.args, null, 2)}{call.result ? `\n${call.result}` : ''}</pre>

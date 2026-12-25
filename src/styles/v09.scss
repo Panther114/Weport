@@ -83,7 +83,7 @@
   align-items: center;
   gap: 7px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   margin: 0;
   flex: 1;
@@ -106,13 +106,13 @@
 .wp-dialog-title {
   text-align: center;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   margin-bottom: 6px;
 }
 .wp-dialog-desc {
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-faint);
   margin-bottom: 16px;
 }
@@ -159,8 +159,8 @@
   opacity: 0.7;
 }
 .empty-state-title {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-dim);
 }
 .empty-state-hint {
@@ -204,7 +204,7 @@
   align-items: center;
   gap: 8px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   min-width: 0;
 }
@@ -234,11 +234,15 @@
   transform: scale(1.15);
 }
 .v09-stat b {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 500;
   color: var(--text);
 }
-.v09-stat span {
+.v09-stat b span {
+  font: inherit;
+  color: inherit;
+}
+.v09-stat > span {
   font-size: 11px;
   color: var(--text-faint);
 }
@@ -278,8 +282,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
   margin: 0;
 }
@@ -333,1081 +337,6 @@
 }
 
 /* ============================================================
-   朋友圈
-   ============================================================ */
-.sns-main {
-  display: grid;
-  grid-template-columns: 250px 1fr;
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
-}
-
-.sns-sidebar {
-  background: var(--bg-raised);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* 侧栏分区：每段一条小标题。之前三个功能段直接摞在一起，输入框、复选框、
-   日历按钮长得一样，用户看不出哪一块管什么。
-   `flex-shrink: 0` 不能少：侧栏是 flex 列，默认 `flex: 0 1 auto` 会让每一段
-   被压到比内容还矮（搜索段实测 24px，内容是 89px），子元素溢出去正好压在
-   日历按钮和发布者列表上 —— 截图里那团糊在一起的文字就是这么来的。 */
-.sns-side-block {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line, #17171b);
-  flex: 0 0 auto;
-}
-.sns-side-block:last-child {
-  border-bottom: none;
-}
-/**
- * 发布者侧栏的「生长块」不再自己滚动，也不再自己撑高：里面的虚拟滚动列表由
- * JS 按数据算出高度（短列表收缩、长列表封顶），这里只负责不裁掉它。
- *
- * 原来的 `overflow-y: auto` 配 `.sns-author-list` 的百分比高度会塌：(1) 百分比高度
- * 落在内容高度的父盒上解析不出确定值，Virtuoso 拿到 4px；(2) 就算给了确定值，
- * 两层滚动容器也会互相打架。一个滚动容器就够。
- */
-.sns-side-block-grow {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-.sns-side-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-faint);
-}
-.sns-side-label-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-/* 侧栏头部（合并原顶栏：标题 / 统计 / 操作，紧凑单栏布局） */
-.sns-sidebar-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 10px;
-  border-bottom: 1px solid var(--line, #17171b);
-  background: var(--accent-grad, linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent));
-}
-.sns-sidebar-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-}
-.sns-sidebar-title svg {
-  color: var(--accent, #f4f4f5);
-}
-.sns-sidebar-title .v09-sub {
-  margin-left: auto;
-  font-size: 11px;
-}
-.sns-sidebar-stats {
-  display: flex;
-  gap: 4px;
-  justify-content: space-between;
-}
-.sns-sidebar-stats .v09-stat {
-  flex: 1;
-  padding: 5px 4px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  transition: background 0.15s ease;
-}
-.sns-sidebar-stats .v09-stat:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-.sns-sidebar-stats .v09-stat b {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text);
-}
-.sns-sidebar-stats .v09-stat span {
-  font-size: 10.5px;
-  color: var(--text);
-  font-weight: 600;
-}
-.sns-sidebar-actions {
-  display: flex;
-  gap: 6px;
-}
-.sns-sidebar-actions .chip {
-  flex: 1;
-  justify-content: center;
-  padding: 6px 8px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.sns-sidebar-search,
-.sns-sidebar-date {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  background: var(--bg);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius-sm);
-  color: var(--text-faint);
-  position: relative;
-  transition: border-color 0.15s ease;
-}
-.sns-sidebar-search:focus-within,
-.sns-sidebar-date:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-}
-.sns-sidebar-search input,
-.sns-sidebar-date input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--text);
-  font-size: 13px;
-  min-width: 0;
-}
-.sns-sidebar-date input::-webkit-calendar-picker-indicator {
-  filter: invert(0.8);
-}
-.sns-sidebar-clear {
-  display: inline-flex;
-  border: none;
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  padding: 2px;
-  border-radius: 4px;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-.sns-sidebar-clear:hover {
-  color: var(--text);
-}
-.sns-author-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 9px;
-  background: var(--bg);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius-sm);
-  color: var(--text-faint);
-  transition: border-color 0.15s ease;
-}
-.sns-author-search:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-}
-.sns-author-search input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--text);
-  font-size: 12.5px;
-  min-width: 0;
-}
-.sns-author-search input::placeholder {
-  color: var(--text-faint);
-}
-.sns-author-search-clear {
-  display: inline-flex;
-  border: none;
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  padding: 2px;
-  border-radius: 4px;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-.sns-author-search-clear:hover {
-  color: var(--text);
-}
-.sns-sidebar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 12px 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-dim);
-}
-.sns-sidebar-head-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.sns-sidebar-reset {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: none;
-  background: transparent;
-  color: var(--text-faint);
-  font-size: 11.5px;
-  cursor: pointer;
-  padding: 2px 4px;
-  transition: color 0.15s ease;
-}
-.sns-sidebar-reset:hover {
-  color: var(--text);
-}
-.sns-author-list {
-  /* Virtuoso 滚动盒：高度由 JS 按行数给出（内联 style），这里只兜底不发散 */
-  flex: 0 0 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 0 4px;
-}
-/* 加载/空状态分支保持原来的行为（占满剩余空间、纵向堆叠），那一条不是虚拟滚动 */
-.sns-author-list-state {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/**
- * 虚拟滚动里每行的行距**不能用 margin**：Virtuoso 量的是元素自身的盒子高度，
- * margin 不计入，量出来会比实际矮 2px，行与行会叠在一起。用内层 padding 承载。
- */
-.sns-author-row {
-  padding-bottom: 2px;
-}
-.sns-author {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  border: none;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  padding: 5px 7px;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.sns-author:hover {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.sns-author-active {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
-}
-.sns-author-name {
-  flex: 1;
-  font-size: 13px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sns-author-active .sns-author-name {
-  color: var(--text);
-  font-weight: 600;
-}
-.sns-author-count {
-  font-size: 11px;
-  color: var(--text-faint);
-}
-
-/* 当前筛选摘要条 */
-.sns-filter-summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 12px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius-sm);
-}
-.sns-filter-summary-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-faint);
-}
-.sns-filter-summary .chip {
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 5px;
-}
-
-/* 动态流：不套外框。原来一个描边大卡片包住整列，只有两三条动态时底下留出
-   一大片空框，看着像「没加载完」。改成每条动态自己是一张卡，滚动区透明。 */
-.sns-feed {
-  overflow: hidden;
-  min-height: 0;
-  padding: 0 2px 30px 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-/* Virtuoso 虚拟滚动容器（占满 .sns-feed 剩余高度） */
-.sns-feed-scroll {
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  padding-right: 6px;
-}
-.sns-feed-sentinel {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0 2px;
-}
-.sns-feed-end {
-  color: var(--text-faint);
-  font-size: 12px;
-  text-align: center;
-  padding: 8px;
-}
-.sns-newer-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 auto 10px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--accent, #3b82f6);
-  color: var(--accent, #60a5fa);
-  background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-.sns-newer-pill:hover {
-  background: color-mix(in srgb, var(--accent, #3b82f6) 22%, transparent);
-  transform: translateY(-1px);
-}
-
-/* 评论搜索开关 */
-.sns-search-comments {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 2px 0;
-  font-size: 11.5px;
-  color: var(--text-dim);
-  cursor: pointer;
-  user-select: none;
-}
-.sns-search-comments input {
-  accent-color: var(--accent, #3b82f6);
-  cursor: pointer;
-}
-
-/* 日期跳转（日历弹层） */
-.sns-date-jump-btn {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-  padding: 2px 0;
-}
-.sns-date-jump-btn.active {
-  color: var(--accent, #60a5fa);
-}
-.sns-calendar-popover {
-  // 定位交给 components/ui/FloatingLayer（渲染在 body 下）：侧栏卡片是
-  // `overflow: hidden` 的，挂在文档流里的日历会被整块裁掉。
-  width: 100%;
-  background: var(--panel, #151519);
-  border: 1px solid var(--line-strong, #2c2c33);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-  padding: 10px;
-  animation: wp-pop 0.14s ease;
-}
-.sns-calendar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.sns-calendar-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-.sns-calendar-nav {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.sns-calendar-nav:hover {
-  background: var(--bg-hover, #22222a);
-  color: var(--text);
-}
-.sns-calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-}
-.sns-calendar-weekday {
-  text-align: center;
-  font-size: 10.5px;
-  color: var(--text-faint);
-  padding: 2px 0 4px;
-}
-.sns-calendar-day {
-  position: relative;
-  height: 26px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.sns-calendar-day:hover {
-  background: var(--bg-hover, #22222a);
-  color: var(--text);
-}
-.sns-calendar-day.selected {
-  background: color-mix(in srgb, var(--accent, #3b82f6) 22%, transparent);
-  color: var(--accent, #60a5fa);
-  font-weight: 600;
-}
-.sns-calendar-dot {
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent, #60a5fa);
-}
-.sns-calendar-empty {
-  height: 26px;
-}
-.sns-calendar-foot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line, #17171b);
-  font-size: 11px;
-  color: var(--text-faint);
-  min-height: 20px;
-}
-.sns-back-top {
-  position: sticky;
-  bottom: 14px;
-  left: calc(100% - 46px);
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong, #2c2c33);
-  background: var(--panel);
-  color: var(--text-dim);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  transition: color 0.15s ease, transform 0.15s ease;
-}
-.sns-back-top:hover {
-  color: var(--text);
-  transform: translateY(-2px);
-}
-
-/* 动态卡片 */
-.sns-post-item {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  margin: 0 0 10px;
-  background: var(--panel);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-  animation: wp-post-in 0.34s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-}
-.sns-post-item:hover {
-  border-color: var(--line-strong, #33333d);
-  box-shadow: var(--elev-1, 0 6px 18px rgba(0, 0, 0, 0.28));
-}
-@keyframes wp-post-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
-.sns-post-item.post-deleted {
-  opacity: 0.55;
-}
-.post-avatar-col {
-  flex-shrink: 0;
-  width: 36px;
-}
-.author-trigger-btn {
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  display: inline-flex;
-}
-.author-name-trigger {
-  align-items: baseline;
-}
-.post-content-col {
-  flex: 1;
-  min-width: 0;
-}
-.post-header-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.post-author-info {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-.author-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.15s ease;
-}
-.author-name-trigger:hover .author-name {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.post-time {
-  font-size: 11.5px;
-  color: var(--text-faint);
-  white-space: nowrap;
-}
-.post-time-standalone {
-  font-size: 12px;
-}
-.post-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-.sns-post-item:hover .post-header-actions {
-  opacity: 1;
-}
-.post-deleted-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--danger);
-  border: 1px solid rgba(255, 90, 90, 0.35);
-  border-radius: 999px;
-  padding: 2px 8px;
-  margin-right: 4px;
-}
-.post-text {
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.post-location {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-dim);
-  cursor: default;
-}
-
-/* 链接卡片 */
-.post-link-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: var(--bg);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.post-link-card:hover {
-  border-color: var(--line-strong, #2c2c33);
-  background: #121217;
-}
-.link-thumb {
-  width: 56px;
-  height: 56px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--bg-raised);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.link-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.link-thumb-fallback {
-  color: var(--text-faint);
-}
-.link-meta {
-  flex: 1;
-  min-width: 0;
-}
-.link-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.link-url {
-  font-size: 11.5px;
-  color: var(--text-faint);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.link-arrow {
-  color: var(--text-faint);
-  flex-shrink: 0;
-}
-
-/* 媒体网格 */
-.post-media-container {
-  margin-top: 10px;
-}
-.sns-media-grid {
-  display: grid;
-  gap: 4px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.sns-media-grid.grid-1 {
-  grid-template-columns: 1fr;
-  max-width: 360px;
-}
-.sns-media-grid.grid-2 {
-  grid-template-columns: 1fr 1fr;
-  max-width: 480px;
-}
-.sns-media-grid.grid-3,
-.sns-media-grid.grid-4,
-.sns-media-grid.grid-6,
-.sns-media-grid.grid-9 {
-  grid-template-columns: repeat(3, 1fr);
-  max-width: 480px;
-}
-.sns-media-item {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--bg-raised);
-  cursor: zoom-in;
-  transition: opacity 0.15s ease;
-}
-/* 未进入视口的媒体占位：柔和微光骨架 */
-.media-skeleton {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(100deg, #141418 40%, #1d1d24 50%, #141418 60%);
-  background-size: 200% 100%;
-  animation: wp-shimmer 1.4s linear infinite;
-}
-@keyframes wp-shimmer {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -80% 0;
-  }
-}
-.sns-media-item.decrypting {
-  cursor: progress;
-}
-.media-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.failed-media {
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.failed-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--text-faint);
-  font-size: 11.5px;
-  background: var(--bg-raised);
-}
-.failed-placeholder {
-  cursor: pointer;
-  color: var(--text-dim);
-}
-.media-decrypting-mask {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: rgba(0, 0, 0, 0.62);
-  // 这一层永远压**媒体内容**上，与页面明暗无关；文字色必须写死为浅色。跟着
-  // --text-dim 走的话，浅色模式下会变成"深灰字压灰底"（1.33 对比度）。
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 11.5px;
-}
-.media-badge {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  backdrop-filter: blur(3px);
-}
-.media-download-btn {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  backdrop-filter: blur(3px);
-}
-.sns-media-item:hover .media-download-btn {
-  opacity: 1;
-}
-
-/* 点赞 / 评论 */
-.post-interactions {
-  margin-top: 10px;
-  background: var(--bg);
-  border-radius: var(--radius-sm);
-  padding: 9px 12px;
-  max-width: 480px;
-}
-.likes-block {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-}
-.like-icon {
-  color: var(--danger);
-  margin-top: 2px;
-  flex-shrink: 0;
-}
-.likes-text {
-  font-size: 13px;
-  color: var(--text-dim);
-  line-height: 1.5;
-  word-break: break-all;
-}
-.comments-block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 7px;
-  border-top: 1px dashed var(--line, #1e1e23);
-  padding-top: 7px;
-}
-.comment-row {
-  font-size: 13px;
-  line-height: 1.5;
-  word-break: break-word;
-}
-.comment-user {
-  color: var(--text-dim);
-  font-weight: 600;
-}
-.reply-text {
-  color: var(--text-faint);
-  margin: 0 4px;
-  font-size: 12px;
-}
-.comment-colon {
-  color: var(--text-faint);
-}
-.comment-content {
-  color: var(--text);
-}
-.comment-custom-emoji {
-  display: inline-block;
-}
-
-/* 缓存迁移横幅 */
-.sns-migration-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 14px;
-  background: var(--bg-raised);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius-sm);
-  font-size: 12.5px;
-  color: var(--text-dim);
-  flex-wrap: wrap;
-}
-.sns-migration-banner .progress-track {
-  flex: 1;
-  min-width: 120px;
-}
-.migration-track {
-  max-width: 260px;
-}
-
-/* 预览灯箱 */
-.wp-overlay.lightbox {
-  background: rgba(0, 0, 0, 0.92);
-  align-items: center;
-}
-.lightbox-toolbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  z-index: 2;
-}
-.lightbox-count {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-.lightbox-actions {
-  display: flex;
-  gap: 6px;
-}
-.lightbox-actions .icon-btn-ghost {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-}
-.lightbox-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 40px;
-}
-/* 放大后可拖动平移；光标随之变化，用户才知道图能拖。 */
-.lightbox-body[data-zoomed='true'] {
-  cursor: grab;
-}
-.lightbox-body[data-dragging='true'] {
-  cursor: grabbing;
-}
-.lightbox-zoom-tag {
-  margin-left: 8px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: 11px;
-}
-.lightbox-media {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  border-radius: 6px;
-  user-select: none;
-}
-.lightbox-media video {
-  max-height: 88vh;
-}
-.lightbox-error {
-  color: var(--text-dim);
-  font-size: 14px;
-}
-.lightbox-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  font-size: 22px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.15s ease;
-  z-index: 2;
-}
-.lightbox-nav:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-.lightbox-nav.prev {
-  left: 18px;
-}
-.lightbox-nav.next {
-  right: 18px;
-}
-
-/* 作者动态对话框 */
-.author-dialog-overlay {
-  align-items: center;
-}
-.author-dialog {
-  background: var(--panel);
-  border: 1px solid var(--line-strong, #26262c);
-  border-radius: var(--radius);
-  width: 560px;
-  max-width: 94vw;
-  max-height: 86vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-  animation: wp-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
-.author-dialog-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line, #1c1c21);
-}
-.author-dialog-id {
-  flex: 1;
-  min-width: 0;
-}
-.author-dialog-id h3 {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.author-dialog-id p {
-  font-size: 11.5px;
-  color: var(--text-faint);
-  margin: 2px 0 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.author-dialog-count {
-  font-size: 12px;
-  color: var(--text-dim);
-  background: var(--bg);
-  border-radius: 999px;
-  padding: 4px 10px;
-  white-space: nowrap;
-}
-.author-dialog-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 4px 16px 20px;
-}
-.load-more-btn {
-  display: block;
-  margin: 12px auto 0;
-}
-
-/* 调试弹窗 */
-.debug-dialog {
-  width: 640px;
-  max-width: 92vw;
-}
-.debug-pre {
-  background: var(--bg);
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: var(--text-dim);
-  max-height: 60vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-/* ============================================================
    分析模块
    ============================================================ */
 .analytics-page {
@@ -1452,8 +381,8 @@
   50% { transform: translateY(-4px) scale(1.06); }
 }
 .analytics-hub-hero h2 {
-  font-size: 30px;
-  font-weight: 800;
+  font-size: 28px;
+  font-weight: 500;
   letter-spacing: -0.02em;
   margin: 0 0 8px;
 }
@@ -1570,8 +499,8 @@
   background: var(--accent-grad, none);
 }
 .stat-label {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-faint);
   display: inline-flex;
   align-items: center;
@@ -1586,7 +515,7 @@
 }
 .stat-card b {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
 }
@@ -1599,7 +528,7 @@
   text-overflow: ellipsis;
 }
 .stat-cards-compact .stat-card b {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 /* 消息类型构成（每类带图标 + 专属色） */
@@ -1629,7 +558,7 @@
 }
 .media-type-cell b {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -1677,8 +606,8 @@
 .ranking-no {
   width: 24px;
   text-align: center;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-faint);
   flex-shrink: 0;
 }
@@ -1692,8 +621,8 @@
   width: 34%;
 }
 .ranking-name {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -1718,7 +647,7 @@
 }
 .ranking-count {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   min-width: 56px;
   text-align: right;
@@ -1765,7 +694,7 @@
   border: 1px solid var(--line, #1c1c21);
   border-radius: 999px;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
@@ -1813,7 +742,8 @@
   min-height: 0;
   overflow: hidden;
 }
-.group-list-panel .sns-sidebar-search {
+.group-list-panel .ui-search {
+  flex: none;
   margin: 10px 10px 6px;
 }
 .group-sort-row {
@@ -1843,7 +773,7 @@
   background: transparent;
   color: var(--text-faint);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 4px 6px;
   border-radius: 6px;
   cursor: pointer;
@@ -1925,7 +855,7 @@
 }
 .group-item-name {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -1967,7 +897,7 @@
 }
 .group-detail-title h3 {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -1981,7 +911,7 @@
 .group-tabs .chip {
   padding: 6px 12px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .group-member-list {
   display: flex;
@@ -2014,7 +944,7 @@
 .group-member-row:nth-child(8) { animation-delay: 0.16s; }
 .group-member-name {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   min-width: 120px;
   white-space: nowrap;
@@ -2025,8 +955,8 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-faint);
   border: 1px solid var(--line-strong, #2c2c33);
   border-radius: 999px;
@@ -2053,8 +983,8 @@
   border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
 }
 .group-member-count {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
   min-width: 56px;
   text-align: right;
@@ -2136,7 +1066,7 @@
   display: flex;
   gap: 10px;
   padding: 5px 4px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .member-msg-time {
   color: var(--text-faint);
@@ -2177,39 +1107,10 @@
 
 /* 年度报告 */
 .annual-report-view {
-  position: fixed;
-  inset: 0;
-  background: var(--bg);
-  z-index: 900;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  padding: 20px 24px;
-  animation: wp-fade 0.25s ease;
-}
-.annual-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.annual-head h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 19px;
-  font-weight: 800;
-  margin: 0 0 3px;
-}
-.annual-head p {
-  margin: 0;
-}
-.annual-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  min-height: 0;
 }
 .annual-year-row {
   display: flex;
@@ -2218,9 +1119,8 @@
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.annual-year-row .chip {
-  padding: 8px 18px;
-  font-size: 13px;
+.annual-export {
+  margin-left: auto;
 }
 .annual-progress {
   display: flex;
@@ -2258,8 +1158,8 @@
   animation: wp-fade-up 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 .annual-hero-year {
-  font-size: 52px;
-  font-weight: 900;
+  font-size: 48px;
+  font-weight: 500;
   letter-spacing: -0.03em;
   color: var(--text);
   line-height: 1;
@@ -2267,7 +1167,7 @@
 }
 .annual-hero h3 {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 500;
   margin: 0;
 }
 .annual-hero p {
@@ -2310,7 +1210,7 @@
   top: 10px;
   left: 12px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--text-faint);
 }
 .annual-friend-rank:nth-of-type(1)::after {
@@ -2318,7 +1218,7 @@
 }
 .annual-friend-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -2327,7 +1227,7 @@
 }
 .annual-friend-card b {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--text);
 }
 .annual-monthly-list {
@@ -2348,7 +1248,7 @@
 }
 .annual-month {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-faint);
   width: 42px;
   flex-shrink: 0;
@@ -2377,12 +1277,12 @@
 }
 .annual-fun-body b {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--text);
 }
 .annual-fun-body p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--text-dim);
 }
@@ -2399,8 +1299,8 @@
   padding: 12px 0;
 }
 .annual-sns-total b {
-  font-size: 34px;
-  font-weight: 900;
+  font-size: 32px;
+  font-weight: 500;
   color: var(--text);
   display: block;
   text-align: center;
@@ -2427,7 +1327,7 @@
 .ghost-btn svg,
 .secondary-btn svg,
 .v09-toolbar-sub .chip svg {
-  color: var(--accent, currentColor);
+  color: var(--icon-color, currentColor);
 }
 .chip-active svg {
   color: currentColor;
@@ -2484,11 +1384,11 @@
 }
 .sns-topbar-stats .v09-stat:first-child { border-inline-start: 0; padding-inline-start: 0; }
 .sns-topbar-stats .v09-stat b {
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 500;
   color: var(--text);
 }
-.sns-topbar-stats .v09-stat span {
+.sns-topbar-stats .v09-stat > span {
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -2512,49 +1412,23 @@
 .sns-topbar-actions .chip {
   padding: 6px 12px;
   font-size: 12px;
-  font-weight: 600;
-}
-
-.sns-anti-delete-feedback {
-  padding: 0 16px 10px;
-  color: var(--text-dim);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  &.is-error { color: var(--danger); }
-}
-
-/* 侧栏三段之间加分隔线：搜索 / 日期 / 发布者原本只是靠间距分开，
-   连在一起看像一大坨输入框。 */
-.sns-sidebar > * + * {
-  border-top: 1px solid var(--line, #17171b);
-}
-.sns-sidebar-search,
-.sns-sidebar-date {
-  padding: 10px var(--space-3);
+  font-weight: 500;
 }
 
 /* 侧栏不再被拉到和动态流一样高：只有 5 个发布者时会留下一大片空白卡片，
    看起来像还没加载完。让它按内容收缩，超出时自己滚。 */
-.sns-sidebar,
 .group-list-panel {
   align-self: start;
   max-height: 100%;
 }
 
-.sns-main {
-  grid-template-columns: minmax(230px, 250px) 1fr;
-}
 .group-layout {
   grid-template-columns: minmax(230px, 260px) 1fr;
 }
 
 @media (max-width: 900px) {
-  .sns-main,
   .group-layout {
     grid-template-columns: 1fr;
-  }
-  .sns-sidebar {
-    max-height: 320px;
   }
   .group-list-panel {
     max-height: 300px;
@@ -2613,7 +1487,7 @@
 .theme-card-check {
   margin-left: auto;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--accent-strong, var(--text));
 }
 .theme-swatches {
@@ -2631,7 +1505,7 @@
   transform: scale(1.12);
 }
 .theme-card-desc {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -2710,7 +1584,8 @@
   flex-direction: column;
   gap: 4px;
   overflow-y: auto;
-  max-height: min(62vh, 560px);
+  flex: 1;
+  min-height: 0;
   padding-right: 2px;
 }
 .dual-report-friend {
@@ -2745,7 +1620,7 @@
   width: 22px;
   text-align: center;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-faint);
   flex-shrink: 0;
 }
@@ -2762,7 +1637,7 @@
 }
 .dual-report-friend-name {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -2785,8 +1660,8 @@
   flex-shrink: 0;
 }
 .dual-report-friend-count b {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-dim);
 }
 .dual-report-hero {
@@ -2818,7 +1693,7 @@
 }
 .dual-report-hero h2 {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.01em;
   margin: 0;
   display: flex;
@@ -2868,13 +1743,13 @@
 }
 .dual-report-stat-card b {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--text);
 }
-.dual-report-stat-card span:last-child {
+.dual-report-stat-card > span:last-child {
   font-size: 11px;
   color: var(--text-faint);
-  font-weight: 600;
+  font-weight: 500;
 }
 .dual-report-firstchat {
   display: flex;
@@ -2892,7 +1767,7 @@
 .dual-report-firstchat-who {
   flex-shrink: 0;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--accent);
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
@@ -2916,13 +1791,13 @@
   gap: 8px;
   align-items: start;
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   border-bottom: 1px solid var(--line, #1c1c21);
 }
 .chat-mini-line:last-child { border-bottom: none; }
 .chat-mini-line span:first-child {
   color: var(--text-faint);
-  font-weight: 600;
+  font-weight: 500;
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -2930,7 +1805,7 @@
 }
 .chat-mini-line.me span:first-child { color: var(--accent, #60a5fa); }
 .chat-mini-line p { color: var(--text-dim); margin: 0; word-break: break-word; min-width: 0; }
-.chat-mini-time { color: var(--text-faint) !important; font-size: 10.5px !important; text-align: right; min-width: 0 !important; font-weight: 400 !important; }
+.chat-mini-time { color: var(--text-faint) !important; font-size: 11px !important; text-align: right; min-width: 0 !important; font-weight: 400 !important; }
 .dual-report-initiative {
   display: flex;
   flex-direction: column;
@@ -2972,7 +1847,7 @@
   text-align: center;
 }
 .dual-report-response span { font-size: 11px; color: var(--text-faint); }
-.dual-report-response b { font-size: 16px; font-weight: 800; color: var(--text); }
+.dual-report-response b { font-size: 16px; font-weight: 500; color: var(--text); }
 .dual-report-phrases {
   display: flex;
   flex-wrap: wrap;
@@ -2986,7 +1861,7 @@
   background: var(--bg);
   border: 1px solid var(--line, #1c1c21);
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
   animation: wp-fade-up 0.28s both;
@@ -3002,8 +1877,8 @@
 .dual-report-phrase:nth-child(8) { animation-delay: 0.125s; }
 .dual-report-phrase i {
   font-style: normal;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-faint);
   background: var(--bg-raised);
   border: 1px solid var(--line, #1c1c21);

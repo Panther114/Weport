@@ -22,7 +22,7 @@ export default function StorageSettings({ open = false, onOpenChange }: { open?:
   }
   return <section className="panel storage-settings v13-controls settings-management">
     <details className="settings-disclosure settings-disclosure-main" open={open} onToggle={event => onOpenChange?.(event.currentTarget.open)}>
-    <summary><HardDrive size={15} /><span><strong>存储位置与迁移</strong><small>查看目录与占用，按需迁移或清理缓存</small></span><ChevronDown size={15} className="settings-disclosure-chevron" /></summary>
+    <summary><HardDrive size={15} /><span><strong>存储位置与迁移</strong><small>查看文件夹与占用空间，移动数据或清理缓存</small></span><ChevronDown size={15} className="settings-disclosure-chevron" /></summary>
     <div className="settings-disclosure-body">
     <p className="hint">聊天原数据库不会移动。迁移先复制并逐文件校验，重启后再次校验才切换位置，原目录和失败副本保留。</p>
     {error ? <p role="alert">{error}</p> : null}

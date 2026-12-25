@@ -87,7 +87,7 @@ describe('loadReaderSessions', () => {
     const result = await loadReaderSessions()
     expect(result.channelMissing).toBe(true)
     expect(result.sessions).toEqual([])
-    expect(result.error).toContain('chat:getSessions')
+    expect(result.error).toContain('暂时无法读取会话列表')
   })
 
   it('按最近活跃降序，并把 messageCountHint 归一成条数', async () => {
@@ -149,7 +149,7 @@ describe('loadMessagePage', () => {
     const page = await loadMessagePage({ sessionId: 's1' })
     expect(page.channelMissing).toBe(true)
     expect(page.messages).toBeUndefined()
-    expect(page.error).toContain('chat:getMessages')
+    expect(page.error).toContain('暂时无法读取消息')
   })
 
   it('正常一页：归一消息、带上 hasMore 与 nextOffset', async () => {
@@ -223,7 +223,7 @@ describe('exact search hit lookup', () => {
     }) })
     const result = await loadMessageByIdentity({ sessionId: 's1', localId: '12', ts: 1790388300000, db: 'message_2.db', table: 'Msg_abc', idKind: 'local' })
     expect(result.message).toBeUndefined()
-    expect(result.error).toContain('与索引位置不一致')
+    expect(result.error).toContain('搜索索引已过期')
   })
 
   it('passes a large server ID as text without numeric coercion', async () => {
@@ -302,7 +302,7 @@ describe('媒体通道', () => {
     stubChat({})
     const result = await loadMessageImage(normalizeMessage({ localId: 42, createTime: 1790388300, localType: 3 }, 's1'))
     expect(result.url).toBeUndefined()
-    expect(result.error).toContain('chat:getImageDataByIdentity')
+    expect(result.error).toContain('暂时无法读取图片')
   })
 
   it('图片通道携带消息精确身份并返回 base64 → data URL', async () => {
@@ -318,7 +318,7 @@ describe('媒体通道', () => {
     stubChat({ getVoiceData: async () => ({ success: true, data: 'AAAA', mime: 'application/octet-stream' }) })
     const result = await loadMessageVoice('s1', 42, 1790388300000)
     expect(result.url).toBeUndefined()
-    expect(result.error).toContain('silk')
+    expect(result.error).toContain('暂不支持播放')
   })
 
   it('语音：引擎回 wav base64 → 可播放', async () => {

@@ -28,7 +28,7 @@ export const DEFAULT_DEBOUNCE_MS = 120
 
 export interface SearchRequestState {
   coverage?: SearchCoverage
-  /** 引擎通道是否可用。缺失时是 false，界面显示"搜索通道不可用"而不是空结果 */
+  /** 引擎通道是否可用。缺失时是 false，界面显示"搜索暂不可用"而不是空结果 */
   available: boolean
   /** 首屏加载中（界面用骨架屏，不用转圈） */
   loadingFirst: boolean

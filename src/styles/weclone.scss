@@ -47,8 +47,8 @@
 }
 
 .weclone-card-name {
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -56,7 +56,7 @@
 }
 
 .weclone-card-id {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -109,6 +109,7 @@
 .weclone-meta-cell {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 3px;
   padding: 8px 10px;
   border-left: 1px solid var(--line, #1c1c21);
@@ -128,20 +129,20 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--text-faint);
-  white-space: nowrap;
 }
 
 .weclone-meta-cell span svg {
+  flex: none;
   opacity: 0.75;
 }
 
 .weclone-meta-cell b {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -231,13 +232,13 @@
     font-size: 12px;
     letter-spacing: 0.04em;
     color: var(--text-faint);
-    font-weight: 600;
+    font-weight: 500;
   }
 }
 
 .weclone-chat-new {
   padding: 3px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .weclone-chat-list {
@@ -252,7 +253,7 @@
 
 .weclone-chat-list-empty {
   margin: 8px 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -300,7 +301,7 @@
 }
 
 .weclone-chat-item-title {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -308,7 +309,7 @@
 }
 
 .weclone-chat-item-meta {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
 }
 
@@ -329,7 +330,7 @@
   input {
     flex: 1;
     min-width: 0;
-    font-size: 12.5px;
+    font-size: 13px;
     padding: 4px 7px;
   }
 }
@@ -373,12 +374,12 @@
 .weclone-chat-title h3 {
   margin: 0 0 2px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .weclone-chat-title .hint {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
   font-weight: 400;
 }
@@ -397,7 +398,7 @@
   margin: auto;
   text-align: center;
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   max-width: 360px;
 }
 
@@ -453,7 +454,7 @@
   align-items: flex-start;
   gap: 5px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-faint);
 }
@@ -542,7 +543,7 @@
   border-radius: calc(var(--radius, 10px) - 4px);
   padding: 6px 10px;
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: 12px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -572,7 +573,7 @@
   gap: 7px;
   padding: 8px 10px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-dim);
   cursor: pointer;
   user-select: none;
@@ -596,8 +597,8 @@
 
 .weclone-md-missing {
   margin-left: auto;
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--text-faint);
   border: 1px dotted var(--line-strong, #333);
@@ -610,7 +611,7 @@
   padding: 0 12px 12px;
   max-height: 240px;
   overflow-y: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--text-dim);
   white-space: pre-wrap;
@@ -623,7 +624,7 @@
   gap: 7px;
   margin: 0;
   padding: 9px 12px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--danger);
   background: rgba(255, 122, 105, 0.08);
   border: 1px dashed rgba(255, 122, 105, 0.4);
@@ -641,59 +642,10 @@
 .weclone-server-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 1px solid var(--line, #1c1c21);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
+  gap: 6px;
   color: var(--text-faint);
+  font-size: 12px;
   white-space: nowrap;
-  cursor: default;
-  background: color-mix(in srgb, var(--bg) 60%, transparent);
-}
-
-.weclone-server-chip.online {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent, #fff) 40%, var(--line, #1c1c21));
-}
-
-.weclone-server-chip.offline {
-  color: var(--text-dim);
-  border-style: dashed;
-}
-
-.weclone-server-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-faint);
-  flex-shrink: 0;
-}
-
-.weclone-server-chip.online .weclone-server-dot {
-  background: var(--accent, #fff);
-  animation: weclone-pulse 2s ease-in-out infinite;
-}
-
-.weclone-server-chip.offline .weclone-server-dot {
-  background: transparent;
-  border: 1px solid var(--text-faint);
-}
-
-@keyframes weclone-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #fff) 30%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #fff) 6%, transparent);
-  }
-}
-
-/* 截图模式冻结无限动画（两帧校验需要静止画面） */
-.screenshot-mode .weclone-server-chip.online .weclone-server-dot {
-  animation: none;
 }
 
 /* ---------- 生成进度面板 ---------- */
@@ -717,7 +669,7 @@
   gap: 8px;
   margin: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -745,21 +697,21 @@
   border-radius: 999px;
   border: 1px solid var(--line, #1c1c21);
   background: transparent;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-faint);
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 
 .weclone-stage-idx {
-  font-size: 9.5px;
+  font-size: 11px;
   opacity: 0.75;
 }
 
 .weclone-stage.active {
-  color: #000;
-  border-color: #fff;
-  background: #fff;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .weclone-stage.done {
@@ -801,7 +753,7 @@
 
 .weclone-progress-msg span {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -860,8 +812,8 @@
 }
 
 .weclone-generate-main strong {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -899,8 +851,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -909,7 +861,7 @@
 }
 
 .weclone-exp-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -939,8 +891,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -952,8 +904,8 @@
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.05em;
   color: var(--text-faint);
   border: 1px solid var(--line, #1c1c21);
@@ -963,9 +915,9 @@
 }
 
 .weclone-model-pill.set {
-  color: #000;
-  background: #fff;
-  border-color: #fff;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
 }
 
 /* 模型名用等宽体：`deepseek-v4.1-flash` 这类 id 里 - 与 . 很多，等宽更好认。 */
@@ -992,7 +944,7 @@
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -1018,8 +970,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.05em;
   color: var(--text-faint);
   border: 1px solid var(--line, #1c1c21);
@@ -1078,13 +1030,13 @@
   margin: 0;
   padding-top: 10px;
   border-top: 1px solid var(--line, #1c1c21);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--text-faint);
 }
 
 .weclone-server-note code {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
   background: color-mix(in srgb, var(--accent, #fff) 7%, transparent);
   border: 1px solid var(--line, #1c1c21);
@@ -1151,13 +1103,13 @@
   min-width: 0;
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text);
   }
 
   span {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.55;
     color: var(--text-dim);
   }
@@ -1172,7 +1124,7 @@
   margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--warn, #ffd27e);
   background: color-mix(in srgb, var(--warn, #f0a020) 12%, transparent);
@@ -1191,7 +1143,7 @@
   gap: 5px;
   flex-wrap: wrap;
   margin-top: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
 
   > span {
@@ -1233,7 +1185,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -1272,13 +1224,13 @@
   }
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text);
   }
 
   span {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.55;
     color: var(--text-dim);
   }
@@ -1286,7 +1238,7 @@
 
 .weclone-settings-error {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--danger, #e5484d);
 }
 
@@ -1325,7 +1277,7 @@
   gap: 8px;
   flex: 1;
   min-width: 220px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--text-dim);
 
@@ -1349,7 +1301,7 @@
   margin: 8px 0 0;
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--danger, #e5484d);
   background: color-mix(in srgb, var(--danger, #e5484d) 10%, transparent);

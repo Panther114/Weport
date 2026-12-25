@@ -1,3 +1,4 @@
+import { sessionKindOf } from '../../src/utils/sessionKind'
 export type AntiRevokeAction = 'install' | 'uninstall'
 
 export interface AntiRevokeOperationResult {
@@ -27,8 +28,8 @@ export function isAntiRevokeSessionEligible(
   options: { isContact: boolean; hasMessageTables: boolean }
 ): boolean {
   const sessionId = String(username || '').trim()
-  if (!sessionId || sessionId.startsWith('gh_') || sessionId.toLowerCase().includes('placeholder_foldgroup')) return false
-  const isGroup = sessionId.toLowerCase().endsWith('@chatroom')
+  if (!sessionId || sessionKindOf(sessionId) === 'official' || sessionId.toLowerCase().includes('placeholder_foldgroup')) return false
+  const isGroup = sessionKindOf(sessionId) === 'group'
   return (isGroup || options.isContact) && options.hasMessageTables
 }
 

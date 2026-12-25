@@ -1,0 +1,55 @@
+/* 图片查看器：固定深色底，颜色不跟随页面明暗。 */
+.wp-overlay.lightbox {
+  z-index: calc(var(--z-modal) + 10);
+  background: rgb(8 8 10 / .94);
+  color: #f2f2f5;
+}
+.lightbox-toolbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+.lightbox-count { display: flex; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .82); }
+.lightbox-zoom-tag { padding: 2px 8px; border-radius: 5px; background: rgb(255 255 255 / .14); font-size: 12px; }
+.lightbox-actions { display: flex; gap: 6px; }
+:root .lightbox-actions .icon-btn-ghost { width: 32px; height: 32px; background: rgb(255 255 255 / .1); color: #fff; }
+:root .lightbox-actions .icon-btn-ghost:is(:hover:not(:disabled), [aria-pressed='true']) { background: rgb(255 255 255 / .24); }
+:root .lightbox-actions .icon-btn-ghost > svg { color: currentColor; }
+.lightbox-live { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: rgb(255 255 255 / .1); color: #fff; font: inherit; font-size: 13px; cursor: pointer; transition: background .16s ease, transform .16s ease; }
+.lightbox-live:is(:hover:not(:disabled), [aria-pressed='true']) { background: rgb(255 255 255 / .24); }
+.lightbox-live:active:not(:disabled) { transform: scale(.96); }
+.lightbox-live:disabled { cursor: default; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .lightbox-live { transition: none; } }
+.lightbox-body { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 56px 76px 32px; }
+.lightbox-body[data-zoomed='true'] { cursor: grab; }
+.lightbox-body[data-dragging='true'] { cursor: grabbing; }
+.lightbox-media { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; user-select: none; }
+.lightbox-error, .lightbox-state { color: rgb(255 255 255 / .74); font-size: 13px; }
+.lightbox-state { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.lightbox-state strong { color: #fff; font-size: 15px; font-weight: 500; }
+:root .lightbox-state .ghost-btn { margin-top: 4px; border-color: rgb(255 255 255 / .3); color: #fff; }
+:root .lightbox-state .ghost-btn:hover { background: rgb(255 255 255 / .12); }
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .1);
+  color: #fff;
+  cursor: pointer;
+}
+:root .lightbox-nav > svg { color: currentColor; }
+.lightbox-nav:hover:not(:disabled) { background: rgb(255 255 255 / .24); }
+.lightbox-nav:disabled { opacity: .25; }
+.lightbox-nav.prev { left: 16px; }
+.lightbox-nav.next { right: 16px; }

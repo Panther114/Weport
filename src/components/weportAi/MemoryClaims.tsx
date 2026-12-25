@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../utils/clockTime'
 import '../v13Controls.css'
 import { useEffect, useState } from 'react'
 import AiMarkdown from './AiMarkdown'
@@ -18,15 +19,15 @@ export default function MemoryClaims({ chatId }: { chatId: string }) {
   }, [chatId])
   return <details className="ai-memory-claims v13-controls">
     <summary>有据记忆 · {claims.filter(claim => claim.status !== 'superseded').length}</summary>
-    <p>记忆属于当前账号；推断和更正都保留日期及原始记录。</p>
+    <p>记忆只用于当前账号，修改后仍会保留原记录。</p>
     <button className="secondary-btn" onClick={() => void reload()}>刷新记忆</button>
     {error ? <p role="alert">{error}</p> : null}
     {claims.map(claim => <article key={claim.id}>
-      <p><strong>{claim.status === 'superseded' ? '已更正' : claim.kind === 'interpretation' ? '待核实推断' : '有据观察'}</strong> · {new Date(claim.asOf).toLocaleString()}</p>
+      <p><strong>{claim.status === 'superseded' ? '已更正' : claim.kind === 'interpretation' ? '待核实推断' : '有据观察'}</strong> · {formatDateTime(new Date(claim.asOf).getTime())}</p>
       <p>{claim.statement}</p>
       {claim.correction ? <p>更正说明：{claim.correction}</p> : null}
       <AiMarkdown text={claim.evidenceIds.map((id, index) => `[证据 ${index + 1}](weport-evidence:${id})`).join(' · ')} />
-      {claim.counterEvidenceIds.length ? <AiMarkdown text={'反证 / 需重新核实：' + claim.counterEvidenceIds.map((id, index) => `[来源 ${index + 1}](weport-evidence:${id})`).join(' · ')} /> : null}
+      {claim.counterEvidenceIds.length ? <AiMarkdown text={'存在不同的说法：' + claim.counterEvidenceIds.map((id, index) => `[来源 ${index + 1}](weport-evidence:${id})`).join(' · ')} /> : null}
       {claim.status !== 'superseded' ? <button className="secondary-btn" onClick={() => { setSelected(claim.id); setStatement(claim.statement); setReason('') }}>更正这条记忆</button> : null}
     </article>)}
     {selected ? <form onSubmit={async event => {
@@ -37,7 +38,7 @@ export default function MemoryClaims({ chatId }: { chatId: string }) {
     }}>
       <label>更正后的说法<textarea value={statement} onChange={event => setStatement(event.target.value)} required /></label>
       <label>更正原因<textarea value={reason} onChange={event => setReason(event.target.value)} required /></label>
-      <p>手动更正会标为待核实，后续可补充消息证据。</p>
+      <p>更正后会标记为“待核实”。</p>
       <button className="primary-btn" disabled={busy || !statement.trim() || !reason.trim()}>保存更正</button>
       <button type="button" className="secondary-btn" onClick={() => setSelected('')}>取消</button>
     </form> : null}

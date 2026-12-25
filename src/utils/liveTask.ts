@@ -300,6 +300,10 @@ export const LIVE_TASK = {
   databaseMaintenance: 'db.maintenance',
   /** 朋友圈旧缓存迁移 */
   snsCacheMigration: 'sns.cacheMigration',
+  /** 朋友圈图片导出 */
+  snsImageExport: 'sns.imageExport',
+  /** WeportAI 决策模式 */
+  decision: 'ai.decision',
   /** 年度报告生成 */
   annualReport: 'analytics.annualReport',
   /** 双人报告生成 */

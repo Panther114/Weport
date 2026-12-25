@@ -1,15 +1,23 @@
 import { groupTurns } from './turns'
 import { pushToast } from '../ui/ToastStack'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pin, X } from 'lucide-react'
+import { Pin } from 'lucide-react'
+import AttachedChats from './AttachedChats'
+import { latestAnswer } from '../../../electron/services/ai/turnAnswer'
+import type { MessageAttachments } from '../../../electron/services/ai/messageAttachments'
+import DecisionWorkspace, { useDecisionRuns, type DecisionMessageTarget } from '../decision/DecisionWorkspace'
 import ReferencePicker, { type ReferenceCandidate, type ReferencePickerHandle } from '../reference/ReferencePicker'
 import FloatingLayer from '../ui/FloatingLayer'
-import { findActiveMention, referenceKindLabel, rewriteMentionQuery, stripMention, type ChatReference } from '../../utils/mentionTrigger'
+import { useEscape } from '../../utils/useEscape'
+import { useSidePanel } from '../../hooks/useSidePanel'
+import { findActiveMention, rewriteMentionQuery, stripMention, type ChatReference } from '../../utils/mentionTrigger'
 import { loadReferenceCandidates } from '../../utils/sessionCandidates'
 import {
+  ListChecks,
   Sparkles,
   Plus,
   Settings2,
+  SlidersHorizontal,
   Trash2,
   MessageSquareText,
   Timer,
@@ -37,6 +45,7 @@ import {
   XCircle,
   MemoryStick,
   Loader2,
+  Search,
 } from 'lucide-react'
 import AiMarkdown from './AiMarkdown'
 import MemoryClaims from './MemoryClaims'
@@ -48,6 +57,8 @@ import './providerProfiles.css'
 import './workspaceControls.css'
 
 type AiChatMeta = { memoryEnabled?: boolean; id: string; title: string; createdAt: number; updatedAt: number; invocation?: { kind: 'automation'; taskId: string } }
+/** WeBot 的运行记录不是用户与 WeportAI 的对话，只在 WeBot 列表中显示。 */
+const isDirectChat = (chat: AiChatMeta) => chat.invocation?.kind !== 'automation'
 // `ok` 允许缺省：调用还在进行中时既不是成功也不是失败，`undefined` 让
 // ToolChip 渲染转圈而不是把它标成失败。
 type AiToolCall = { id: string; name: string; args: Record<string, unknown>; friendly: string; ok?: boolean; result?: string; imageCount?: number; history?: ChatHistoryDisplay }
@@ -59,7 +70,8 @@ type AiMessage = {
   toolCalls?: AiToolCall[]
   createdAt: number
   timing?: { ttftMs: number; decodeMs: number; outputTokens: number }
-}
+  incomplete?: boolean
+} & MessageAttachments
 type AiEvent =
   | { type: 'status'; chatId: string; running: boolean }
   | { type: 'reasoning_delta'; chatId: string; delta: string }
@@ -183,13 +195,10 @@ function ModelMetaLine({ meta }: { meta: ProviderModelMetadata | null }) {
   if (capabilities?.reasoning) chips.push('思考')
   if (capabilities?.toolCall) chips.push('工具调用')
   if (capabilities?.attachment) chips.push('图片/文件')
-  if (meta.reasoningOptions?.some((option) => option.type === 'effort')) chips.push('推理档位')
-  if (meta.protocol) chips.push(meta.protocol)
   if (chips.length === 0) return null
   return (
     <span className="ai-bar-sub">
       {chips.join(' · ')}
-      {meta.source && meta.source !== 'bundled' ? ` · 元数据 ${meta.source}` : ''}
     </span>
   )
 }
@@ -283,7 +292,7 @@ function ToolChip({ call, live }: { call: AiToolCall; live?: boolean }) {
   )
 }
 
-export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitialChatOpened }: { onOpenSettings?: () => void; initialChatId?: string; onInitialChatOpened?: () => void }) {
+export default function WeportAiPanel({ accountId = '', onOpenMessage, onOpenSettings, initialChatId, onInitialChatOpened }: { accountId?: string; onOpenMessage?: (target: DecisionMessageTarget) => void; onOpenSettings?: () => void; initialChatId?: string; onInitialChatOpened?: () => void }) {
   const api = window.electronAPI
   const [setup, setSetup] = useState<SetupInfo | null>(null)
   const [chats, setChats] = useState<AiChatMeta[]>([])
@@ -341,15 +350,17 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   const [busy, setBusy] = useState(false)
   const [actions, setActions] = useState<AiAction[]>([])
   const [actionsOpen, setActionsOpen] = useState(false)
-  const [wsCollapsed, setWsCollapsed] = useState(() => window.innerWidth < 1150)
-  useEffect(() => {
-    const small = matchMedia('(max-width: 1149px)')
-    const resize = () => setWsCollapsed(small.matches)
-    small.addEventListener('change', resize)
-    return () => small.removeEventListener('change', resize)
-  }, [])
+  /** 会话选项菜单（记忆 / 文件写入 / 压缩） */
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const optionsRef = useRef<HTMLButtonElement | null>(null)
+  const [inspectorOpen, toggleInspector] = useSidePanel('aiInspector', '(max-width: 1149px)')
+  const wsCollapsed = !inspectorOpen
   const [query, setQuery] = useState('')
-  const [automation, setAutomation] = useState(false)
+  const [view, setViewState] = useState<'chat' | 'webot' | 'decision'>(() => !initialChatId && localStorage.getItem('ai.view') === 'decision' ? 'decision' : 'chat')
+  const setView = (next: typeof view) => { setViewState(next); localStorage.setItem('ai.view', next) }
+  const automation = view === 'webot'
+  const deciding = view === 'decision'
+  const decisions = useDecisionRuns(accountId, deciding)
   const [runs, setRuns] = useState<AiChatMeta[]>([])
   const [pins, setPins] = useState<string[]>(() => {
     try { const ids = JSON.parse(localStorage.getItem('ai.pins') || '[]'); return Array.isArray(ids) ? ids : [] } catch { return [] }
@@ -357,8 +368,10 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   const [repair, setRepair] = useState(false)
   const drafts = useRef(new Map<string, { input: string; references: ChatReference[]; top?: number }>())
   const pendingScroll = useRef<number | undefined>(undefined)
-  const failedInputs = useRef(new Map<string, string>())
-  const filtered = (automation ? runs : chats).filter(chat => chat.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const failedInputs = useRef(new Map<string, { text: string; references: ChatReference[] }>())
+  const filtered = (automation ? runs : chats.filter(isDirectChat)).filter(chat => chat.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const decisionRows = decisions.runs.filter(run => run.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const [decisionDeleteId, setDecisionDeleteId] = useState<string | null>(null)
   const groups = [
     { label: '置顶', items: filtered.filter(chat => pins.includes(chat.id)) },
     { label: automation ? 'WeBot 运行记录' : '对话', items: filtered.filter(chat => !pins.includes(chat.id)) },
@@ -505,7 +518,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   )
 
   const ensureChat = useCallback(async () => {
-    const list = await refreshChats()
+    const list = (await refreshChats()).filter(isDirectChat)
     if (list.length === 0) {
       const created = await api.ai.createChat()
       await refreshChats()
@@ -520,7 +533,11 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     if (!activeId && !initializing.current) {
       initializing.current = true
       const pending = initialChatId
-        ? Promise.all([refreshChats(), openChat(initialChatId)]).then(() => onInitialChatOpened?.())
+        ? Promise.all([refreshChats(), openChat(initialChatId)]).then(([list]) => {
+          // 从 WeBot 打开的运行记录属于 WeBot 列表，不混入对话。
+          if (list.some(chat => chat.id === initialChatId && !isDirectChat(chat))) setViewState('webot')
+          onInitialChatOpened?.()
+        })
         : ensureChat()
       void pending.catch(failure => setError(String(failure))).finally(() => { initializing.current = false })
     }
@@ -533,9 +550,10 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
       // 菜单渲染在 body 下的浮层里（不在 actionsRef 内），所以两处都要看：
       // 只查 actionsRef 会让"点菜单项"先把菜单关掉，点击落空。
       const target = e.target as Node
-      if (actionsRef.current?.contains(target)) return
-      if ((target as HTMLElement)?.closest?.('.ai-actions-layer')) return
-      setActionsOpen(false)
+      if (!actionsRef.current?.contains(target) && !(target as HTMLElement)?.closest?.('.ai-actions-layer')) setActionsOpen(false)
+      if (optionsRef.current?.contains(target)) return
+      if ((target as HTMLElement)?.closest?.('.ai-options-layer')) return
+      setOptionsOpen(false)
     }
     document.addEventListener('mousedown', onDocClick)
 
@@ -818,20 +836,18 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     resetInputHeight()
     stickToBottom.current = true
     setError('')
-    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', content: text, createdAt: Date.now() }])
+    // 引用与预览原文只作为附件随消息发出：正文始终是用户自己写的那句话，
+    // 给模型看的说明由主进程拼接，界面、标题与导出都不会出现它。
+    const prepared = preparedContext?.chatId === activeId ? preparedContext.context : undefined
+    const sentReferences = references
+    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', content: text, createdAt: Date.now(),
+      ...(sentReferences.length ? { references: sentReferences } : {}),
+      ...(prepared ? { context: prepared.text, contextRange: { from: prepared.scope.from, to: prepared.scope.to } } : {}) }])
     setLive({ reasoning: '', text: '', tools: [] })
     try {
-      // 引用以**追加**的一小段提示随这条用户消息一起发出，而不是改写系统提示
-      // 或历史 —— 前者会摧毁前缀缓存，而这段提示本身就是本次新增的输入。
-      const prepared = preparedContext?.chatId === activeId ? preparedContext.context : undefined
-      const payload = prepared ? `${text}\n\n${prepared.text}` : references.length > 0
-        ? `${text}\n\n（本次聚焦以下会话，请优先分析它们：${references
-            .map((reference) => `${reference.label} = ${reference.id}`)
-            .join('；')}）`
-        : text
-      const res = await api.ai.send(activeId, payload, { processing: localOnly ? 'local-only' : 'cloud-enabled',
-        ...(prepared ? { tools: 'none', accountId: prepared.scope.accountId, scope: prepared.scope } : {}) })
-      if (!res.success) failedInputs.current.set(sentChatId, text)
+      const res = await api.ai.send(activeId, text, { processing: localOnly ? 'local-only' : 'cloud-enabled', references: sentReferences,
+        ...(prepared ? { context: prepared.text, tools: 'none', accountId: prepared.scope.accountId, scope: prepared.scope } : {}) })
+      if (!res.success) failedInputs.current.set(sentChatId, { text, references: sentReferences })
       if (!res.success && res.error && activeIdRef.current === sentChatId) {
         setError(res.error)
         setLive(null)
@@ -839,7 +855,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         if (data && activeIdRef.current === activeId) setMessages(data.messages || [])
       }
     } catch (e) {
-      failedInputs.current.set(sentChatId, text)
+      failedInputs.current.set(sentChatId, { text, references: sentReferences })
       if (activeIdRef.current === sentChatId) { setError(String(e)); setLive(null) }
     } finally {
       sendPending.current.delete(sentChatId)
@@ -915,7 +931,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     drafts.current.delete(chatId)
     failedInputs.current.delete(chatId)
     if (activeIdRef.current === chatId) activeIdRef.current = null
-    const list = await refreshChats()
+    const list = (await refreshChats()).filter(isDirectChat)
     if (chatId === activeId) {
       setActiveId(null)
       if (list.length > 0) await openChat(list[0].id)
@@ -1028,7 +1044,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
       if (!res.success) {
         setError(res.error || '压缩失败')
       } else if (!res.changed) {
-        pushLocalNotice('当前上下文尚未超过压缩阈值，未做改动')
+        pushLocalNotice('对话还不长，无需压缩')
       } else {
         pushLocalNotice(`已压缩：归档 ${res.dropped ?? 0} 条，保留 ${res.kept ?? 0} 条`)
         const data = await api.ai.getChat(activeId)
@@ -1041,6 +1057,18 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
     }
   }
 
+  useEscape(() => setActionsOpen(false), actionsOpen)
+  useEscape(() => setOptionsOpen(false), optionsOpen)
+  useEscape(() => setViewingNote(null), Boolean(viewingNote))
+  useEscape(() => setNoteDeleteTarget(null), Boolean(noteDeleteTarget))
+  useEscape(() => setDeleteConfirmId(null), Boolean(deleteConfirmId))
+  useEscape(() => setDecisionDeleteId(null), Boolean(decisionDeleteId))
+  useEscape(() => setDebugOpen(false), debugOpen)
+
+  const contextPercent = ctxStats && ctxStats.contextWindow > 0
+    ? Math.round((ctxStats.lastRequestTokens / ctxStats.contextWindow) * 100)
+    : null
+
   function openMemoryFolder() {
     if (memoryDir) void api.shell.openPath(memoryDir)
   }
@@ -1050,19 +1078,29 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
   }
 
   return (
-    <div className={`ai-shell${wsCollapsed ? ' ws-hidden' : ''}`}>
+    <div className={`ai-shell${deciding ? ' decision-mode' : wsCollapsed ? ' ws-hidden' : ''}`}>
       {/* 左栏：对话列表 */}
       <aside className="ai-side">
-        <button className="ai-new-chat" type="button" onClick={() => void handleNewChat().catch(failure => setError(String(failure)))}>
+        <button className="ai-new-chat" type="button" onClick={() => deciding ? decisions.select(null) : void handleNewChat().catch(failure => setError(String(failure)))}>
           <Plus size={14} />
-          新建对话
+          {deciding ? '新建决策' : '新建对话'}
         </button>
         <div className="ai-library">
-          <input type="search" placeholder="搜索对话标题" aria-label="搜索对话标题" value={query} onChange={e => setQuery(e.target.value)} />
-          <div><button aria-pressed={!automation} onClick={() => setAutomation(false)}>对话</button>
-          <button aria-pressed={automation} onClick={() => setAutomation(true)}>WeBot</button></div>
+          <label className="ui-search"><Search size={14} aria-hidden="true" /><input placeholder={deciding ? '搜索决策记录' : '搜索对话'} aria-label={deciding ? '搜索决策记录' : '搜索对话'} value={query} onChange={e => setQuery(e.target.value)} /></label>
+          <div><button aria-pressed={view === 'chat'} onClick={() => setView('chat')}>对话</button>
+          <button aria-pressed={automation} onClick={() => setView('webot')}>WeBot</button>
+          <button aria-pressed={deciding} title="用决策模型筛选或归类聊天记录（实验功能）" onClick={() => setView('decision')}>决策</button></div>
         </div>
-        <div className="ai-chat-list" role="list" aria-label="WeportAI 对话">
+        {deciding ? <div className="ai-chat-list" role="list" aria-label="决策记录">
+          {!decisionRows.length && <small>{query ? '没有匹配的记录' : '暂无记录'}</small>}
+          {decisionRows.map(run => <div key={run.id} className={`ai-chat-item${run.id === decisions.activeId ? ' active' : ''}`} data-active={run.id === decisions.activeId} role="listitem">
+            <button type="button" className="ai-chat-main" title={run.title} onClick={() => decisions.select(run.id)}>
+              {run.status === 'running' ? <Loader2 size={13} className="spin" /> : <ListChecks size={13} strokeWidth={1.8} />}
+              <span translate="no">{run.title}</span>
+            </button>
+            {run.status !== 'running' && <button type="button" className="ai-chat-del" title="删除决策记录" onClick={() => setDecisionDeleteId(run.id)}><Trash2 size={12} /></button>}
+          </div>)}
+        </div> : <div className="ai-chat-list" role="list" aria-label="WeportAI 对话">
           {!filtered.length && <small>{query ? '没有匹配的标题' : '暂无记录'}</small>}
           {groups.map(group => group.items.length > 0 && <section key={group.label}>
             <small>{group.label} · {group.items.length}</small>
@@ -1143,22 +1181,18 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               )}
             </div>
           ))}</section>)}
-        </div>
-        <div className="ai-library">
-          {repair ? <><small>重新收录本账号未列出的本地对话，可能包含删除时残留的文件。</small>
+        </div>}
+        {!deciding && <div className="ai-library">
+          {repair ? <><small>找回本机中未显示在列表里的对话，可能包含已删除的对话。</small>
             <div><button onClick={() => void api.ai.restoreMissing().then(async count => {
               await refreshChats()
               setRepair(false)
               pushToast('info', '已恢复 ' + count + ' 个对话')
             }).catch(e => pushToast('err', String(e)))}>确认恢复</button><button onClick={() => setRepair(false)}>取消</button></div>
-          </> : <div><button onClick={() => setRepair(true)}>找回历史</button>
-            <button disabled={!activeId || chatLoading || running} title="导出用户和助手正文，含已压缩的历史原文" onClick={() => activeId && void api.ai.exportChat(activeId).then(ok => { if (ok) pushToast('ok', '已导出对话') }).catch(e => pushToast('err', String(e)))}>导出对话</button></div>}
-        </div>
+          </> : <div><button onClick={() => setRepair(true)}>找回对话</button>
+            <button disabled={!activeId || chatLoading || running} title="导出当前对话" onClick={() => activeId && void api.ai.exportChat(activeId).then(ok => { if (ok) pushToast('ok', '已导出对话') }).catch(e => pushToast('err', String(e)))}>导出对话</button></div>}
+        </div>}
         <div className="ai-side-foot">
-          <span className="ai-model-tag">
-            <Sparkles size={11} />
-            {setup?.model || '…'}
-          </span>
           <div className="ai-side-foot-row">
             <button
               type="button"
@@ -1185,79 +1219,77 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         </div>
       </aside>
 
+      {deciding ? <DecisionWorkspace runs={decisions} onOpenMessage={onOpenMessage} /> : <>
       {/* 中栏：对话 */}
       <main className="ai-main">
-        {/* 顶栏：会话标题 + 模型 + 上下文/缓存读数。原来主栏没有头，模型名塞在
-            左栏底部，用户回答不出"我现在用的是哪个模型、上下文用了多少"。 */}
+        {/* 顶栏：标题在左；模型与上下文读数、会话选项靠右。 */}
         <div className="ai-topbar">
-          <div className="ai-topbar-title-row">
-            <h1>{chats.find((c) => c.id === activeId)?.title || 'WeportAI'}</h1>
-            <button type="button" className="ghost-btn icon-only ai-ws-toggle"
-              title={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
-              aria-label={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
-              aria-expanded={!wsCollapsed} aria-controls="ai-conversation-inspector"
-              onClick={() => setWsCollapsed(value => !value)}>
-              <PanelRight size={15} />
-            </button>
-          </div>
+          <h1>{chats.find((c) => c.id === activeId)?.title || 'WeportAI'}</h1>
           <div className="ai-topbar-meta">
-            <button type="button" className="ai-memory-toggle" role="switch"
-              aria-label="当前对话记忆" aria-checked={activeMemoryEnabled}
-              disabled={!activeId || chatLoading || memoryUpdating || running}
-              title="为当前对话启用共享记忆；新对话默认关闭"
-              onClick={() => void toggleMemory()}>
-              <span className="ai-memory-track" aria-hidden="true"><span /></span>
-              <span>记忆</span>
-            </button>
-            <div className="ai-coding-control">
-              <button type="button" className="ai-memory-toggle" role="switch" aria-label="文件写入"
-                aria-checked={Boolean(codingDirectory)} disabled={!activeId || chatLoading || codingUpdating || codingScoped}
-                title={codingScoped ? '受限范围对话无法访问工作目录' : codingDirectory || '选择工作目录，允许 AI 读取和修改其文本文件'}
-                onClick={() => void selectCodingDirectory(!codingDirectory)}>
-                <span className="ai-memory-track" aria-hidden="true"><span /></span>
-                <span>文件写入</span>
-              </button>
-              {codingDirectory && <button type="button" className="ai-workspace-picker" disabled={codingUpdating || codingScoped}
-                aria-label="更换工作目录" title={`更换工作目录 · ${codingDirectory}`} onClick={() => void selectCodingDirectory(true)}>
-                <FolderOpen size={14} />
-                <span>{codingDirectory.split(/[\\/]/).filter(Boolean).pop() || codingDirectory}</span>
-              </button>}
-            </div>
             {setup?.model ? (
               <span className="ai-meter ai-meter-model" title={`当前 AI 服务与模型：${setup.model}`}>
-                <span className="ai-meter-label">模型</span>
-                <b>{setup.model}</b>
+                <b translate="no">{setup.model}</b>
               </span>
             ) : null}
-            {ctxStats && ctxStats.contextWindow > 0 ? (
-              <span
-                className="ai-meter"
-                data-tone={ctxStats.lastRequestTokens / ctxStats.contextWindow > 0.75 ? 'warn' : undefined}
-                title="最近一次请求占用的模型窗口。达到约 80% 后可能自动压缩旧轮次，原文保留在历史中。"
-              >
+            {contextPercent !== null ? (
+              <span className="ai-meter ai-meter-context" data-tone={contextPercent > 75 ? 'warn' : undefined}
+                title="最近一次请求使用的上下文。达到约 80% 时会自动压缩较早的对话，原文仍会保留。">
                 <span className="ai-meter-label">上下文</span>
-                <b>{Math.round((ctxStats.lastRequestTokens / ctxStats.contextWindow) * 100)}%</b>
+                <b>{contextPercent}%</b>
               </span>
             ) : null}
-            {/* 压缩上下文的显式入口。自动压缩只在用户回合边界且超过 0.8 窗口时
-                触发，长任务中途想主动腾空间没有别的办法。 */}
-            <button
-              type="button"
-              className="ai-meter ai-meter-action"
-              onClick={() => void compactNow()}
-              disabled={!activeId || chatLoading || compacting || running}
-              title="把较早的轮次折叠进摘要，保留最近一段原文。归档原文不会丢失。"
-            >
-              <span className="ai-meter-label">{compacting ? '压缩中…' : '压缩'}</span>
-              <b>上下文</b>
+            <button type="button" ref={optionsRef} className="ghost-btn ai-options-btn" aria-haspopup="dialog" aria-expanded={optionsOpen}
+              title="记忆、文件写入与上下文压缩" onClick={() => setOptionsOpen(value => !value)}>
+              <SlidersHorizontal size={14} />
+              <span className="ai-options-label">对话选项</span>
+              {activeMemoryEnabled && <span className="ai-options-on" title="此对话已启用记忆"><MemoryStick size={12} aria-label="记忆已启用" /></span>}
+              {codingDirectory && <span className="ai-options-on" title={`可写入 ${codingDirectory}`}><FilePenLine size={12} aria-label="文件写入已启用" /></span>}
             </button>
           </div>
         </div>
-        {codingError && <div className="ai-coding-error" role="alert">{codingError}</div>}
+        {optionsOpen && (
+          <FloatingLayer anchor={optionsRef} open placement="bottom-end" width={320} className="ai-options-layer" role="dialog" aria-label="对话选项">
+            <div className="ai-options-menu">
+              <div className="ai-option">
+                <div><strong>记忆</strong><span>允许此对话读写共享的长期记忆；新对话默认关闭。</span></div>
+                <button type="button" className="ai-memory-toggle" role="switch"
+                  aria-label="当前对话记忆" aria-checked={activeMemoryEnabled}
+                  disabled={!activeId || chatLoading || memoryUpdating || running}
+                  onClick={() => void toggleMemory()}>
+                  <span className="ai-memory-track" aria-hidden="true"><span /></span>
+                </button>
+              </div>
+              <div className="ai-option">
+                <div>
+                  <strong>文件写入</strong>
+                  <span>{codingScoped ? '受限范围对话无法访问工作目录。' : '选择一个工作目录，允许 AI 读取和修改其中的文本文件。'}</span>
+                </div>
+                <button type="button" className="ai-memory-toggle" role="switch" aria-label="文件写入"
+                  aria-checked={Boolean(codingDirectory)} disabled={!activeId || chatLoading || codingUpdating || codingScoped}
+                  onClick={() => void selectCodingDirectory(!codingDirectory)}>
+                  <span className="ai-memory-track" aria-hidden="true"><span /></span>
+                </button>
+                {codingDirectory && <button type="button" className="ai-workspace-picker" disabled={codingUpdating || codingScoped}
+                  aria-label="更换工作目录" title={`更换工作目录 · ${codingDirectory}`} onClick={() => void selectCodingDirectory(true)}>
+                  <FolderOpen size={14} />
+                  <span translate="no">{codingDirectory}</span>
+                </button>}
+              </div>
+              <div className="ai-option">
+                <div><strong>压缩上下文</strong><span>把较早的对话压缩成摘要，原文仍会保留。</span></div>
+                <button type="button" className="secondary-btn compact" onClick={() => { setOptionsOpen(false); void compactNow() }}
+                  disabled={!activeId || chatLoading || compacting || running}>
+                  {compacting ? '压缩中…' : '压缩'}
+                </button>
+              </div>
+            </div>
+          </FloatingLayer>
+        )}
+                {codingError && <div className="ai-coding-error" role="alert">{codingError}</div>}
 
         {setup && !setup.hasApiKey && (
           <div className="ai-warn-banner warn">
-            当前 AI 服务还没有填写密钥。请打开左下角「设置」完成配置。
+            当前 AI 服务还没有填写密钥。请打开左下角“设置”完成配置。
           </div>
         )}
 
@@ -1268,7 +1300,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               <div className="ai-empty-mark">
                 <Sparkles size={22} strokeWidth={1.6} />
               </div>
-              <h2>WeportAI · 聊天历史分析助手</h2>
+              <h2>WeportAI · 聊天记录助手</h2>
               <p>
                 基于所选 AI 服务的本地聊天记录分析环境。它能跨会话查看某一天的完整时间线、搜索任意关键词、统计互动，
                 可将发现保存为当前对话笔记；开启顶栏记忆开关后，还可使用共享长期记忆。
@@ -1276,32 +1308,38 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               <div className="ai-empty-tips">
                 <div><strong>试试这样问：</strong></div>
                 <ul>
-                  <li>「分析我是什么人」— 全量扫描所有会话与时间窗，输出人格画像</li>
-                  <li>「8月8日发生了什么」— 跨会话重建当天完整时间线</li>
-                  <li>「我和小明的聊天关系怎么样」— 互动模式与关系状态分析</li>
-                  <li>「把发现写入 memory/events.md」</li>
+                  <li>“分析我是什么人”— 全量扫描所有会话与时间窗，输出人格画像</li>
+                  <li>“8月8日发生了什么”— 跨会话重建当天完整时间线</li>
+                  <li>“我和小明的聊天关系怎么样”— 互动模式与关系状态分析</li>
+                  <li>“把发现写入 memory/events.md”</li>
                 </ul>
               </div>
             </div>
           )}
 
-          {turns.map(({ prompt, steps, stats }) => {
+          {turns.map(({ prompt, steps, answer, stats }) => {
             const final = steps[steps.length - 1]
-            const activity = final?.toolCalls?.length ? steps : steps.slice(0, -1)
-            const answer = final?.toolCalls?.length ? undefined : final
+            const closing = final?.toolCalls?.length ? undefined : final
+            const activity = closing ? steps.slice(0, -1) : steps
             const calls = activity.flatMap(m => m.toolCalls || [])
             const failures = calls.filter(c => c.ok === false).length
             return <div className="ai-turn" key={prompt?.id || final?.id}>
-              {prompt && <div className="ai-msg user"><div className="ai-msg-bubble" translate="no">{prompt.content}</div></div>}
+              {prompt && <div className="ai-msg user">
+                <AttachedChats references={prompt.references} contextRange={prompt.contextRange} />
+                {prompt.content && <div className="ai-msg-bubble" translate="no">{prompt.content}</div>}
+                {(prompt.contextRange || !prompt.content) && prompt.context && <details className="ai-attached-context">
+                  <summary>查看附加的原文</summary>
+                  <pre translate="no">{prompt.context}</pre>
+                </details>}
+              </div>}
               {!!steps.length && <div className="ai-msg assistant">
                 {!!activity.length && <details className="ai-turn-activity">
                   <summary>处理过程 · {calls.length} 次工具调用{failures ? ' · ' + failures + ' 次失败' : ''}
-                    {calls.some(c => c.history) ? ' · 查看聊天记录' : ''}
                   </summary>
                   {activity.map(m => {
                     const chunks = splitReasoning(m.reasoning || '', m.toolCalls?.length || 0)
                     return <div key={m.id}>
-                      {m.content && <AiMarkdown text={m.content} />}
+                      {m.content && !answer.includes(m) && <AiMarkdown text={m.content} />}
                       {!m.toolCalls?.length && m.reasoning && <pre>{m.reasoning}</pre>}
                     <div className="ai-step-stack">
                       {m.toolCalls?.map((c, i) => {
@@ -1317,7 +1355,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                                 <pre>{chunk}</pre>
                               </details>
                             )}
-                            {c.history ? <ChatHistoryCard history={c.history} /> : <ToolChip call={c} />}
+                            <ToolChip call={c} />
                           </div>
                         )
                       })}
@@ -1325,14 +1363,23 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                     </div>
                   })}
                 </details>}
-                {answer?.reasoning && <details className="ai-reasoning">
+                {closing?.reasoning && <details className="ai-reasoning">
                   <summary><Brain size={12} />思考过程</summary>
-                  <pre>{answer.reasoning}</pre>
+                  <pre>{closing.reasoning}</pre>
                 </details>}
-                {answer?.content && <AiMarkdown text={answer.content} />}
+                {/* 回答正文与「展示聊天记录」的卡片都是给用户看的结果，不能折叠进处理过程。 */}
+                {steps.map(m => {
+                  const cards = m.toolCalls?.filter(c => c.history) || []
+                  if (!answer.includes(m) && !cards.length) return null
+                  return <div className="ai-answer-part" key={m.id}>
+                    {answer.includes(m) && <AiMarkdown text={m.content} />}
+                    {cards.map(c => <ChatHistoryCard key={c.id} history={c.history!} />)}
+                  </div>
+                })}
+                {closing?.incomplete && <span className="ai-answer-incomplete">回答未完成</span>}
                 {stats && <div className="ai-msg-stats" title={`解码 ${(stats.decodeMs / 1000).toFixed(1)} 秒，速度不含工具等待时间`}>
-                  <span>{stats.tokens.toLocaleString()} 词元</span>
-                  <span className="ai-msg-tps">{formatTokensPerSecond(stats.tokens * 1000 / stats.decodeMs)} 词元/秒</span>
+                  <span>{stats.tokens.toLocaleString()} Token</span>
+                  <span className="ai-msg-tps">{formatTokensPerSecond(stats.tokens * 1000 / stats.decodeMs)} Token/秒</span>
                   {stats.elapsedMs > 0 && <span>共 {(stats.elapsedMs / 1000).toFixed(1)} 秒</span>}
                 </div>}
               </div>}
@@ -1383,9 +1430,9 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
           )}
 
           {ctxStats && ctxStats.contextWindow > 0 && ctxStats.lastRequestTokens >= ctxStats.contextWindow * 0.8 && !running &&
-            <div className="ai-handoff">上下文接近上限，可压缩旧轮次或在新对话中检查摘要后继续。
+            <div className="ai-handoff">上下文即将用完，可以压缩较早的对话，或新建对话。
               <button className="secondary-btn" disabled={!!input || chatLoading} onClick={() => {
-                const summary = [...messages].reverse().find(m => m.role === 'assistant' && m.content)?.content
+                const summary = latestAnswer(messages)
                 if (!summary) return pushToast('info', '暂无可接续的回复')
                 void api.ai.createChat('接续对话', { memoryEnabled: false }).then(async created => {
                   drafts.current.set(created.chat.id, { input: '请根据以下上次回复继续：\n' + summary.slice(-4000), references: [] })
@@ -1397,7 +1444,9 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             <div className="ai-msg err">
               <div className="ai-error-bubble">{error}
                 {activeId && failedInputs.current.has(activeId) ? <button className="secondary-btn" disabled={running || !!input} onClick={() => {
-                  setInput(failedInputs.current.get(activeId) || '')
+                  const failed = failedInputs.current.get(activeId)
+                  setInput(failed?.text || '')
+                  if (failed) setReferences(failed.references)
                   setError('')
                   inputRef.current?.focus()
                 }}>恢复输入并检查范围</button> : <button className="secondary-btn" onClick={() => void (activeId ? openChat(activeId) : ensureChat()).catch(e => setError(String(e)))}>重新加载</button>}
@@ -1419,23 +1468,8 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
 
         {/* 引用 chip 与选择器都放在 composer 之外：composer 是横向 flex，
             把弹层塞进去会被裁切。 */}
-        {references.length > 0 && (
-          <div className="ref-chips ai-ref-chips">
-            {references.map((reference) => (
-              <span className="ref-chip" key={reference.id}>
-                @{reference.label}
-                <span className="ai-ref-kind">{referenceKindLabel(reference.kind)}</span>
-                <button
-                  type="button"
-                  onClick={() => setReferences((prev) => prev.filter((item) => item.id !== reference.id))}
-                  aria-label={`移除引用 ${reference.label}`}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
+        <AttachedChats references={references} className="ai-attached-composer"
+          onRemove={reference => setReferences(prev => prev.filter(item => item.id !== reference.id))} />
 
         {mention && (
           <ReferencePicker
@@ -1509,6 +1543,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             placeholder={running ? '正在执行…' : codingDirectory ? '输入要完成的代码或文件任务…' : '分析你的聊天记录…'}
             rows={1}
             onChange={(e) => {
+              setActionsOpen(false)
               handleInputChange(e.target.value)
               syncMention(e.target.value, e.target.selectionStart ?? e.target.value.length)
             }}
@@ -1548,6 +1583,15 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
         </div>
       </main>
 
+      {/* 侧栏开关钉在页面右上角：无论侧栏开合都在同一个位置，再点一次就能还原。 */}
+      <button type="button" className="ghost-btn icon-only ai-ws-toggle"
+        title={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
+        aria-label={wsCollapsed ? '展开对话侧栏' : '收起对话侧栏'}
+        aria-expanded={!wsCollapsed} aria-controls="ai-conversation-inspector"
+        onClick={toggleInspector}>
+        <PanelRight size={15} />
+      </button>
+
       {/* 右栏：记忆与笔记 */}
       <aside id="ai-conversation-inspector" className={`ai-workspace${wsCollapsed ? ' collapsed' : ''}`}>
         <div className="ai-ws-body">
@@ -1564,7 +1608,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
           </div>
           <div className="ui-segmented ai-inspector-nav" role="group" aria-label="对话资料分类">
             <button type="button" aria-pressed={workspaceView === 'notes'} onClick={() => setWorkspaceView('notes')}><FileText size={13} />笔记</button>
-            <button type="button" aria-pressed={workspaceView === 'coverage'} onClick={() => setWorkspaceView('coverage')}><BookOpen size={13} />调查</button>
+            <button type="button" aria-pressed={workspaceView === 'coverage'} onClick={() => setWorkspaceView('coverage')}><BookOpen size={13} />读取记录</button>
             <button type="button" aria-label="数据范围与发送预览" aria-pressed={workspaceView === 'scope'} onClick={() => setWorkspaceView('scope')}><Eye size={13} />{localOnly ? '仅本机' : preparedContext?.chatId === activeId ? '预览范围' : '范围'}</button>
           </div>
           <div className="ai-inspector-panel" hidden={workspaceView !== 'coverage'}>
@@ -1574,14 +1618,11 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             <ContextBoundary key={activeId || 'new'} sessionIds={references.map(reference => reference.id)} disabled={running} localOnly={localOnly} onLocalOnly={setLocalOnly}
           onPrepared={context => setPreparedContext(context && activeId ? { chatId: activeId, context } : null)} />
           </div>
-          <div className="ai-ws-path" title={workspaceDir} hidden={workspaceView !== 'notes'}>
-            {workspaceDir || '—'}
-          </div>
           <div className="ai-ws-list" hidden={workspaceView !== 'notes'}>
-            {activeMemoryEnabled ? <MemoryClaims chatId={activeId || ''} /> : <p className="ai-ws-empty">此对话不能读取或写入共享记忆，可使用当前对话笔记。</p>}
+            {activeMemoryEnabled ? <MemoryClaims chatId={activeId || ''} /> : <p className="ai-ws-empty">此对话未启用长期记忆。</p>}
             {notes.length === 0 ? (
               <div className="ai-ws-empty">
-                工作区暂无文件。笔记（notes/）保存当前对话笔记；启用记忆的对话还可使用共享记忆（memory/）。
+                还没有笔记。AI 在对话中记录的内容会显示在这里。
               </div>
             ) : (
               <>
@@ -1589,7 +1630,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                   <>
                     <div className="ai-ws-group">
                       <MemoryStick size={11} />
-                      记忆（memory/）
+                      长期记忆
                     </div>
                     {memoryNotes.map((n) => (
                       <div className="ai-ws-note" key={n.path}>
@@ -1613,7 +1654,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                   <>
                     <div className="ai-ws-group">
                       <FileText size={11} />
-                      笔记（notes/）
+                      对话笔记
                     </div>
                     {chatNotes.map((n) => (
                       <div className="ai-ws-note" key={n.path}>
@@ -1640,7 +1681,7 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
             <span>上下文与用量</span>
             <div className="ai-bar-row">
               <div className="ai-bar-label">
-                <span>上下文（最近一次请求）</span>
+                <span>上下文</span>
                 <em>
                   {/* No window ⇒ no honest percentage. Render `—` rather than a
                       number computed against a guessed 1M denominator. */}
@@ -1664,13 +1705,13 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                 {ctxStats && ctxStats.contextWindow > 0
                   ? `${ctxStats.lastRequestTokens.toLocaleString()} / ${fmtTokens(ctxStats.contextWindow)}`
                   : ctxStats
-                    ? `${ctxStats.lastRequestTokens.toLocaleString()} / 未知窗口`
+                    ? `${ctxStats.lastRequestTokens.toLocaleString()} / 上限未知`
                     : '—'}
               </span>
             </div>
             <div className="ai-bar-row">
               <div className="ai-bar-label">
-                <span>缓存命中（本次累计）</span>
+                <span>缓存命中</span>
                 <em>
                   {ctxStats ? `${Math.round((ctxStats.cacheHitTokens / Math.max(1, ctxStats.promptTokens)) * 100)}%` : '—'}
                 </em>
@@ -1687,16 +1728,16 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
               </div>
               <span className="ai-bar-sub">
                 {ctxStats
-                  ? `${ctxStats.cacheHitTokens.toLocaleString()} / ${ctxStats.promptTokens.toLocaleString()} · 近3次 ${ctxStats.recentRate}%`
+                  ? `${ctxStats.cacheHitTokens.toLocaleString()} / ${ctxStats.promptTokens.toLocaleString()} · 最近 3 次 ${ctxStats.recentRate}%`
                   : '—'}
               </span>
             </div>
             {usage && (
               <span className="ai-bar-total">
-                本次共 {usage.totalTokens.toLocaleString()} 词元
+                本次共 {usage.totalTokens.toLocaleString()} Token
                 {usage.reasoningTokens > 0 ? `（思考 ${usage.reasoningTokens.toLocaleString()}）` : ''}
                 {usage.promptTokens > 0
-                  ? ` · 提示 ${usage.promptTokens.toLocaleString()} / 补全 ${usage.completionTokens.toLocaleString()}`
+                  ? `，输入 ${usage.promptTokens.toLocaleString()}，输出 ${usage.completionTokens.toLocaleString()}`
                   : ''}
               </span>
             )}
@@ -1760,6 +1801,24 @@ export default function WeportAiPanel({ onOpenSettings, initialChatId, onInitial
                 <Trash2 size={13} />
                 确认删除
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      </>}
+
+      {decisionDeleteId && (
+        <div className="modal-backdrop" onClick={() => setDecisionDeleteId(null)}>
+          <div className="modal danger" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="decision-del-title">
+            <h3 id="decision-del-title"><Trash2 size={15} />删除这次决策记录？</h3>
+            <p>将删除这次的条件与全部结果，聊天记录不受影响。此操作不可恢复。</p>
+            <div className="modal-actions">
+              <button className="secondary-btn" type="button" onClick={() => setDecisionDeleteId(null)}>取消</button>
+              <button className="danger-btn" type="button" onClick={() => {
+                void decisions.remove(decisionDeleteId).catch(failure => setError(String(failure)))
+                setDecisionDeleteId(null)
+              }}><Trash2 size={13} />确认删除</button>
             </div>
           </div>
         </div>

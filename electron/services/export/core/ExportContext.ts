@@ -1793,13 +1793,13 @@ export class ExportContext {
     public async ensureConnected(): Promise<{ success: boolean; cleanedWxid?: string; error?: string }> {
         const wxid = this.getConfiguredMyWxid();
         if (this.weliveRawExportPaths.size > 0) {
-          if (!wxid) return { success: false, error: '请先在设置页面配置微信ID' }
+          if (!wxid) return { success: false, error: '请先在“连接微信”中选择账号' }
           return { success: true, cleanedWxid: this.cleanAccountDirName(wxid) }
         }
         const dbPath = this.getConfiguredDbPath();
-        if (!wxid) return { success: false, error: '请先在设置页面配置微信ID' }
+        if (!wxid) return { success: false, error: '请先在“连接微信”中选择账号' }
 
-        if (!dbPath) return { success: false, error: '请先在设置页面配置数据库路径' }
+        if (!dbPath) return { success: false, error: '请先在“连接微信”中选择微信数据目录' }
 
         const cleanedWxid = this.cleanAccountDirName(wxid);
         const accountDir = this.configService.getAccountDir(dbPath, wxid);

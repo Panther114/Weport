@@ -3,6 +3,8 @@ export interface CompiledPattern {
   regex: RegExp
   /** Characters of fixed text; longer patterns are tried first. */
   literalLength: number
+  /** How many ` · ` separators the template itself contains. */
+  separators: number
   render: (parts: string[]) => string
 }
 
@@ -36,6 +38,7 @@ export function parsePattern(source: string, target: string): CompiledPattern | 
   return {
     regex: compiled,
     literalLength,
+    separators: source.split(' · ').length - 1,
     render: (parts) => target.replace(/\{(\d+)\}/g, (_, index) => {
       const position = order.indexOf(Number(index))
       return position >= 0 ? parts[position] ?? '' : ''

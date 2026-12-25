@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactECharts from 'echarts-for-react'
-import { Calendar, CalendarDays, Camera, Download, Flame, Image as ImageIcon, Loader2, MessageSquare, Moon, Sparkles, Trophy, Users, X } from 'lucide-react'
+import { Calendar, CalendarDays, Camera, Download, Flame, Image as ImageIcon, Loader2, MessageSquare, Moon, Trophy, Users } from 'lucide-react'
 import html2canvas from 'html2canvas'
 import { Avatar } from '../../components/Avatar'
 import { CountUp } from '../../components/CountUp'
+import { pushToast } from '../../components/ui/ToastStack'
+import { prepareCaptureClone, toRgb } from '../../utils/captureColors'
 import { useColorMode } from '../../utils/colorMode'
-import { useEscape } from '../../utils/useEscape'
 import { animationCommon, axisCommon, baseChartTheme, blueRamp, tooltipCommon } from '../../utils/echartsTheme'
 import { useLiveTask } from '../../hooks/useLiveTask'
 import { LIVE_TASK } from '../../utils/liveTask'
-import { DualReportView } from './DualReportView'
 import { useMeasuredBarWidth } from './chartSizing'
 import { getAnnualPendingYear, getAnnualRunResult, runAnnualReport } from './reportRuns'
 
@@ -51,7 +51,7 @@ const heatmapToEcharts = (data: number[][]) => {
 
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const AnnualReportView: React.FC = () => {
   const colorMode = useColorMode()
   const [years, setYears] = useState<number[]>([])
   const [yearsLoading, setYearsLoading] = useState(true)
@@ -69,7 +69,6 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
     generating ? null : getAnnualRunResult()?.error ?? null,
   )
   const [exporting, setExporting] = useState(false)
-  const [dualOpen, setDualOpen] = useState(false)
   const reportRef = useRef<HTMLDivElement>(null)
   const sectionRefs = useRef<Array<HTMLDivElement | null>>([])
   const coreFriendCount = Math.max(1, Math.min(8, report?.coreFriends.length || 1))
@@ -200,22 +199,36 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
       const dir = await window.electronAPI.dialog.openDirectory({ title: '选择图片保存目录' })
       if (!dir) return
       const images: Array<{ name: string; dataUrl: string }> = []
-      for (let i = 0; i < sectionRefs.current.length; i++) {
-        const node = sectionRefs.current[i]
+      const background = toRgb(getComputedStyle(document.body).backgroundColor)
+      let failed = 0
+      // Taken up front: leaving the tab mid-export clears the refs, and those sections
+      // must count as failed instead of being skipped silently.
+      const sections = [...sectionRefs.current]
+      for (let i = 0; i < sections.length; i++) {
+        const node = sections[i]
         if (!node) continue
         try {
-          const canvas = await html2canvas(node, { backgroundColor: '#000000', scale: 2, useCORS: true })
+          const canvas = await html2canvas(node, {
+            backgroundColor: background,
+            scale: 2,
+            useCORS: true,
+            onclone: (document, element) => prepareCaptureClone(document, element),
+          })
           images.push({ name: `annual_report_${report.year}_${i + 1}.png`, dataUrl: canvas.toDataURL('image/png') })
         } catch {
-          /* 跳过捕获失败的分区 */
+          failed += 1
         }
       }
       if (images.length > 0) {
         const r = await window.electronAPI.annualReport.exportImages({ baseDir: dir, folderName: `年度报告_${report.year}`, images })
-        if (r.success && r.dir) {
-          await window.electronAPI.shell.openPath(r.dir)
-        }
+        if (!r.success) throw new Error(r.error || '写入图片失败')
+        if (r.dir) await window.electronAPI.shell.openPath(r.dir)
+        pushToast(failed ? 'info' : 'ok', failed ? `已导出 ${images.length} 张图片，${failed} 个部分未能生成` : `已导出 ${images.length} 张图片`, r.dir)
+      } else {
+        pushToast('err', '报告图片导出失败', '没有任何部分能够生成图片，请重试。')
       }
+    } catch (e) {
+      pushToast('err', '报告图片导出失败', e instanceof Error ? e.message : String(e))
     } finally {
       setExporting(false)
     }
@@ -225,47 +238,8 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
     sectionRefs.current[index] = el
   }
 
-  useEscape(onClose)
-
   return (
     <div className="annual-report-view">
-      <div className="annual-head">
-        <div>
-          <h2>
-            <Sparkles size={18} />
-            年度报告
-          </h2>
-          <p className="v09-sub">基于本地聊天记录生成的年度回顾 · 数据不出本机</p>
-        </div>
-        <div className="annual-actions">
-          {!dualOpen && report && (
-            <button type="button" className="secondary-btn" disabled={exporting} onClick={() => void exportImages()}>
-              <Camera size={14} />
-              {exporting ? '导出中…' : '导出报告图片'}
-            </button>
-          )}
-          <button
-            type="button"
-            className={`chip ${dualOpen ? 'chip-active' : ''}`}
-            aria-pressed={dualOpen}
-            onClick={() => {
-              setDualOpen((prev) => !prev)
-              setError(null)
-            }}
-          >
-            <Users size={13} />
-            {dualOpen ? '返回年度报告' : '双人报告'}
-          </button>
-          <button type="button" className="icon-btn-ghost" aria-label="关闭年度报告" onClick={onClose}>
-            <X size={16} />
-          </button>
-        </div>
-      </div>
-
-      {dualOpen ? (
-        <DualReportView onBack={() => setDualOpen(false)} defaultYear={selectedYear || 0} />
-      ) : (
-        <>
       {error && <div className="wp-error">{error}</div>}
 
       {yearsLoading ? (
@@ -275,7 +249,7 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
         </div>
       ) : (
         <div className="annual-year-row">
-          <span className="v09-sub">选择年份：</span>
+          <span className="v09-sub">选择年份生成报告</span>
           {years.map((y) => (
             <button
               key={y}
@@ -286,10 +260,16 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
               onClick={() => void generate(y)}
             >
               <Calendar size={13} />
-              {y} 年
+              {`${y} 年`}
             </button>
           ))}
           {years.length === 0 && !yearsLoading && <span className="wp-empty">未找到聊天记录年份</span>}
+          {report && (
+            <button type="button" className="secondary-btn annual-export" disabled={exporting} onClick={() => void exportImages()}>
+              <Camera size={14} />
+              {exporting ? '导出中…' : '导出报告图片'}
+            </button>
+          )}
         </div>
       )}
 
@@ -516,7 +496,7 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
           {report.lostFriend && (
             <div className="v09-panel annual-section" ref={(el) => registerSection(el, 10)}>
               <div className="v09-panel-head">
-                <h3>渐行渐远的好友</h3>
+                <h3>联系变少的好友</h3>
               </div>
               <div className="annual-fun-body">
                 <div className="annual-mutual">
@@ -537,8 +517,6 @@ export const AnnualReportView: React.FC<{ onClose: () => void }> = ({ onClose })
             报告由 Weport 本地生成 · 数据仅存储在你的设备
           </div>
         </div>
-      )}
-        </>
       )}
     </div>
   )

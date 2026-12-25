@@ -243,7 +243,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // v1.2 §10.2 ②：导出正确性自检报告（`<格式目录>/integrity-report.json`）。
     integrityReport: (outputRoot: string) => ipcRenderer.invoke('export:integrityReport', outputRoot),
     runIntegrityCheck: (outputRoot: string) => ipcRenderer.invoke('export:runIntegrityCheck', outputRoot),
-    clearLibrary: (outputRoot: string) => ipcRenderer.invoke('export:clearLibrary', outputRoot),
+    listLibrary: (outputRoot: string) => ipcRenderer.invoke('export:listLibrary', outputRoot),
+    clearLibrary: (outputRoot: string, items: string[]) => ipcRenderer.invoke('export:clearLibrary', outputRoot, items),
     onProgress: (callback: (payload: any) => void) => subscribe('export:progress', callback)
   },
 
@@ -266,6 +267,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     downloadImage: (payload: { url: string; key?: string | number }) =>
       ipcRenderer.invoke('sns:downloadImage', payload),
     exportTimeline: (options: any) => ipcRenderer.invoke('sns:exportTimeline', options),
+    countImages: (scope: any) => ipcRenderer.invoke('sns:countImages', scope),
+    exportImages: (options: any) => ipcRenderer.invoke('sns:exportImages', options),
     selectExportDir: () => ipcRenderer.invoke('sns:selectExportDir'),
     getProtectionState: (accountId?: string) => ipcRenderer.invoke('sns:getProtectionState', accountId),
     installBlockDeleteTrigger: (accountId?: string) => ipcRenderer.invoke('sns:installBlockDeleteTrigger', accountId),
@@ -337,6 +340,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   dualReport: {
     generateReport: (friendUsername: string, year: number) => ipcRenderer.invoke('dualReport:generateReport', { friendUsername, year }),
     onProgress: (callback: (payload: any) => void) => subscribe('dualReport:progress', callback)
+  },
+
+  // 决策模式（v1.3.6 实验功能）
+  decision: {
+    status: () => ipcRenderer.invoke('decision:status'),
+    list: () => ipcRenderer.invoke('decision:list'),
+    get: (id: string) => ipcRenderer.invoke('decision:get', id),
+    start: (spec: any) => ipcRenderer.invoke('decision:start', spec),
+    cancel: () => ipcRenderer.invoke('decision:cancel'),
+    delete: (id: string) => ipcRenderer.invoke('decision:delete', id),
+    export: (id: string, minScore: number) => ipcRenderer.invoke('decision:export', id, minScore),
   },
 
   // WeportAI（v0.8 聊天历史分析助手）

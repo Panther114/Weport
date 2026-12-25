@@ -1,4 +1,5 @@
 import { ConfigService } from './config'
+import { sessionKindOf } from '../../src/utils/sessionKind'
 import { chatService, type AntiRevokeConnectionContext, type ChatSession, type Message } from './chatService'
 import { wcdbService } from './wcdbService'
 import { avatarCacheService } from './avatarCacheService'
@@ -1577,14 +1578,8 @@ export class MessagePushService {
   }
 
   private getSessionType(sessionId: string, session: ChatSession): MessagePushPayload['sessionType'] {
-    if (sessionId.startsWith('gh_')) {
-      return 'official'
-    }
-    if (sessionId.endsWith('@chatroom')) {
-      return 'group'
-    }
     void session
-    return 'private'
+    return sessionKindOf(sessionId)
   }
 
   private shouldPushPayload(payload: MessagePushPayload): boolean {

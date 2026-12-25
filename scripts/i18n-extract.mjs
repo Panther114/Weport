@@ -18,10 +18,13 @@ import ts from 'typescript'
 
 const ROOT = process.cwd()
 const CJK = /[\u3400-\u9fff]/
+/** Main-process files whose labels and descriptions are shown as they are in the interface. */
+const MAIN_PROCESS_LABELS = ['electron/services/ai/providerCatalog.ts', 'electron/services/connectors/todoistConnector.ts']
 const files = execSync('git ls-files --cached --others --exclude-standard -- src', { encoding: 'utf8' })
   .split('\n')
   .filter((file) => /\.(tsx?|mts)$/.test(file) && !/\.test\.|\.d\.ts$|__tests__|\/screenshot\/|[Dd]emo|probe/i.test(file))
   .filter((file) => existsSync(join(ROOT, file)))
+  .concat(MAIN_PROCESS_LABELS)
 
 /** Electron files are scanned only for text that is returned to the renderer, not for logs. */
 const isElectron = (file) => file.startsWith('electron/')
@@ -73,6 +76,8 @@ function jsxText(raw) {
 for (const file of files) {
   const source = ts.createSourceFile(file, readFileSync(join(ROOT, file), 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const visit = (node) => {
+    if (isElectron(file) && ts.isPropertyAssignment(node) && ts.isStringLiteral(node.initializer)
+      && !/^(name|label|description|hint|placeholder)$/.test(node.name.getText())) return
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       if (CJK.test(node.text) && !insideIgnoredCall(node)) {
         if (!isElectron(file) || !/^\[|^\s*$/.test(node.text)) add(strings, node.text, file)

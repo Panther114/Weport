@@ -54,7 +54,7 @@
 .seg button[data-active='true'] {
   background: var(--accent-soft);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
@@ -77,7 +77,7 @@
 //
 // Weport 用的是仓耳渔阳体 W03，字体文件里**只有 Regular 一档**（OS/2 fsSelection
 // 只有 REGULAR，name 表里也只有 "Regular"），而且不含 GSUB/GPOS 特性表。于是任何
-// `font-weight: 600+` 都只能由 Chromium 描边合成：小字号 CJK 上表现为笔画边缘发
+// `font-weight: 500+` 都只能由 Chromium 描边合成：小字号 CJK 上表现为笔画边缘发
 // 毛、横竖粗细不均，看起来就像"字体坏了"（朋友圈的统计标签、列表标题最明显）。
 //
 // 关掉合成之后所有粗体回到真正的 Regular 字形，层级靠字号与颜色表达：
@@ -155,7 +155,7 @@ input[type='range'] {
   --fs-page-title: 15px;
   --fs-page-hint: 12px;
   --fs-nav: 13px;
-  --fs-nav-label: 10.5px;
+  --fs-nav-label: 11px;
 
   --rail-w: 176px;
 
@@ -236,7 +236,7 @@ input[type='range'] {
 
   h1 {
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0.6px;
     line-height: 1.2;
   }
@@ -275,7 +275,7 @@ input[type='range'] {
 .rail-group-label {
   padding: 0 var(--space-2) var(--space-1);
   font-size: var(--fs-nav-label);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.9px;
   color: var(--text-faint);
 }
@@ -338,7 +338,7 @@ input[type='range'] {
   &[data-active='true'] {
     background: var(--accent-soft);
     color: var(--text);
-    font-weight: 600;
+    font-weight: 500;
 
     &::before {
       content: '';
@@ -385,7 +385,7 @@ input[type='range'] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   white-space: nowrap;
 
@@ -437,7 +437,7 @@ input[type='range'] {
 
   h2 {
     font-size: var(--fs-page-title);
-    font-weight: 700;
+    font-weight: 500;
     line-height: 1.2;
   }
 
@@ -457,7 +457,9 @@ input[type='range'] {
   flex: 0 0 min(360px, 40vw);
   width: min(360px, 40vw);
   min-width: 0;
+  align-items: center;
   justify-content: flex-end;
+  -webkit-app-region: no-drag;
 }
 
 .status-busy {
@@ -467,7 +469,7 @@ input[type='range'] {
   height: 26px;
   width: 100%;
   max-width: 100%;
-  flex: 0 0 100%;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -935,7 +937,7 @@ textarea,
   background: transparent;
   color: var(--text-dim);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 
@@ -946,7 +948,7 @@ textarea,
   &[data-active='true'] {
     background: var(--accent-soft);
     color: var(--text);
-    font-weight: 600;
+    font-weight: 500;
   }
 }
 
@@ -1028,7 +1030,7 @@ textarea,
 
 .ref-picker-at {
   color: var(--accent-2);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .ref-picker-count {
@@ -1089,7 +1091,7 @@ textarea,
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--line);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
 }
 
@@ -1139,7 +1141,7 @@ textarea,
   padding: 1px 6px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
 
   &[data-kind='group'] {
@@ -1151,18 +1153,7 @@ textarea,
 .ref-picker-empty {
   padding: var(--space-4) var(--space-2);
   text-align: center;
-  font-size: 12.5px;
-  color: var(--text-faint);
-}
-
-// WeportAI 输入框上方的引用区：chips 紧贴输入框，选择器向上弹出（输入框在
-// 页面底部，向下弹出会被视口裁掉）。
-.ai-ref-chips {
-  padding: 0 var(--space-3) var(--space-2);
-}
-
-.ai-ref-kind {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--text-faint);
 }
 
@@ -1215,8 +1206,8 @@ textarea,
 
   strong {
     display: block;
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text);
   }
 
@@ -1307,7 +1298,7 @@ textarea,
 // 卡片补充说明（旧版每个卡片头右侧都有一句复述标题的灰字）现在统一收敛到
 // 小节标题下方，字号更小、位置固定，不再各自飘在卡片右上角。
 .card-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
   line-height: 1.6;
 }
@@ -1341,37 +1332,22 @@ textarea,
 // 15. 折叠式说明（连接页「如何获取密钥？」）
 // =============================================================================
 //
-// 连接页原来把四段编号说明直接摊在卡片顶部，用户必须先读完才能看到「提取密钥」
-// 按钮 —— 一张要人动手的卡片，顺序却是「说明书在前、按钮在后」。现在说明收进
-// details，默认折叠，控件在前。
+// 控件在前、说明在后。还没有密钥时说明默认展开（用户此刻最想知道的就是它），
+// 拿到密钥之后默认收起。
 
-// 按钮 —— 一张要人动手的卡片，顺序却是「说明书在前、按钮在后」。现在控件在前，
-// 说明跟在下面。
-//
-// 说明**不做成可折叠**：用户在连接页最想知道的就是"密钥怎么来"，折叠一次之后就
-// 再也不会被打开，遇到问题只能猜。代价是卡片长一点，换来的是不用点开也能读。
+.steps-details + .hint { margin-top: var(--space-3); }
 
 .steps-details {
   margin-top: var(--space-3);
   border-top: 1px solid var(--line);
   padding-top: var(--space-3);
 
-  .steps-details-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
+  > summary {
+    font-size: 13px;
     color: var(--text-dim);
+    cursor: pointer;
 
-    &::before {
-      content: '';
-      width: 0;
-      height: 0;
-      border-left: 5px solid currentColor;
-      border-top: 4px solid transparent;
-      border-bottom: 4px solid transparent;
-      rotate: 90deg;
-    }
+    &:hover { color: var(--accent); }
   }
 
   .steps {
@@ -1396,7 +1372,7 @@ textarea,
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
   color: var(--text);
   box-shadow: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .account-item[data-active='true']:hover {
@@ -1461,7 +1437,7 @@ textarea,
   color: var(--accent-2);
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 // 连接页的每个编号分区右上角带一个完成状态：整页因此同时是一张进度清单。
@@ -1550,7 +1526,7 @@ textarea,
   padding: 8px var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  font-size: 12.5px;
+  font-size: 13px;
   background: transparent;
   justify-content: flex-start;
   gap: 8px;
@@ -1581,7 +1557,7 @@ textarea,
   }
 
   strong {
-    font-size: 12.5px;
+    font-size: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1590,7 +1566,7 @@ textarea,
   span {
     flex-shrink: 0;
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 11px;
     color: var(--text-faint);
     white-space: nowrap;
   }
@@ -1600,7 +1576,7 @@ textarea,
 // 允许悬停查看完整路径（title 属性已在 JSX 里）。
 .ai-ws-path {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -1614,7 +1590,7 @@ textarea,
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-2);
-    font-size: 11.5px;
+    font-size: 12px;
 
     strong {
       font-family: var(--font-mono);
@@ -1667,21 +1643,20 @@ textarea,
   }
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     line-height: 1.4;
   }
 
   .hint {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.5;
     color: var(--text-faint);
   }
 }
 
 // 开关本身也偏大（34x20 的轨道配 16px 圆点），在紧凑行里显得笨重。
-.switch .track,
-.webot-switch span {
+.switch .track {
   scale: 0.92;
   transform-origin: right center;
 }
@@ -1783,8 +1758,8 @@ textarea,
   }
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text);
   }
 
@@ -1842,7 +1817,7 @@ textarea,
 
 .setting-note {
   margin-top: var(--space-2);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--text-faint);
 
@@ -1915,6 +1890,31 @@ textarea,
 //
 // 状态条同时是三张卡片之间唯一的视觉锚点，所以它比卡片略高、略亮。
 
+.panel-disclosure {
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    list-style: none;
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+
+    > svg:first-child { color: var(--accent); }
+    > small { color: var(--text-faint); font-size: 12px; }
+    &::-webkit-details-marker { display: none; }
+    &:hover > .exp-chevron { color: var(--accent); }
+  }
+
+  &[open] > summary {
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+
+    > .exp-chevron { transform: rotate(180deg); }
+  }
+}
+
 .page-stack {
   display: flex;
   flex-direction: column;
@@ -1962,12 +1962,12 @@ textarea,
 
   strong {
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text);
   }
 
   .hint {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-faint);
   }
 }
@@ -1991,7 +1991,7 @@ textarea,
   flex-basis: 100%;
   order: 9;
   margin: var(--space-2) 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--text-faint);
 }
@@ -1999,7 +1999,7 @@ textarea,
 .status-bar-details {
   flex-basis: 100%;
   order: 9;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 
   summary {
@@ -2033,7 +2033,7 @@ textarea,
   margin-bottom: var(--space-2);
 
   .hint {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-faint);
   }
 }
@@ -2052,7 +2052,7 @@ textarea,
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 
   &::placeholder {
     color: var(--text-faint);
@@ -2100,7 +2100,7 @@ textarea,
 
   b {
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 500;
     color: var(--text);
   }
 
@@ -2165,8 +2165,8 @@ textarea,
   }
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text);
     min-width: 0;
     overflow: hidden;
@@ -2177,7 +2177,7 @@ textarea,
 
 .mute-report-id {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
   flex: 1;
   min-width: 0;
@@ -2215,8 +2215,8 @@ textarea,
   }
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--text);
     flex-shrink: 0;
   }
@@ -2283,7 +2283,7 @@ textarea,
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   text-transform: lowercase;
 
   &:focus {
@@ -2331,7 +2331,7 @@ textarea,
   align-items: center;
   gap: 8px;
   margin: 8px 0 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   cursor: pointer;
   user-select: none;
@@ -2461,10 +2461,9 @@ textarea,
 .ai-topbar {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding: 10px var(--space-5);
+  padding: 8px var(--space-3) 8px var(--space-5);
   border-bottom: var(--hairline) solid var(--stroke-l1);
   background: var(--layer-base);
 
@@ -2474,7 +2473,7 @@ textarea,
     // 在还有空间时就先被压窄（实测截成「和家人…」）。
     flex: 1 1 auto;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text);
     min-width: 0;
     overflow: hidden;
@@ -2489,35 +2488,24 @@ textarea,
   gap: var(--space-2);
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 100%;
-  flex-wrap: wrap;
 }
 
-@container ai-chat (max-width: 520px) {
-  .ai-topbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    padding: 10px 12px;
-  }
-
-  .ai-topbar-meta { gap: 4px; }
+.ai-meter-model b {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-// 中栏在默认窗口只有 ~400px 宽，三个胶囊占掉 286px，标题只剩 50px（截成
-// 「和家人…」）。窄下来时把胶囊的说明文字收掉，只留图标 + 数值 —— 悬浮提示里
-// 仍有完整说明，标题则拿回 150px。
-@media (max-width: 1240px) {
-  .ai-meter-label {
-    display: none;
-  }
+// 中栏变窄时先收文字说明，再收模型名；开关与选项按钮始终在。
+@container ai-chat (max-width: 620px) {
+  .ai-meter-label,
+  .ai-options-label { display: none; }
+  .ai-topbar { padding-left: var(--space-3); }
+}
 
-  .ai-meter-model b {
-    max-width: 96px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+@container ai-chat (max-width: 460px) {
+  .ai-meter-model { display: none; }
 }
 
 // 用量胶囊：标签 + 数值，等宽数字。比原来右栏那张三行统计卡更容易扫。
@@ -2535,7 +2523,7 @@ textarea,
   b {
     font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text);
   }
 
@@ -2695,7 +2683,7 @@ textarea,
 
   .connector-desc {
     margin: 6px 0 0;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--text-dim);
     line-height: 1.5;
   }
@@ -2703,7 +2691,7 @@ textarea,
   .connector-help {
     margin: 10px 0 10px 18px;
     padding: 0;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--text-dim);
     line-height: 1.6;
   }
@@ -2756,7 +2744,7 @@ textarea,
     border: 0;
     background: none;
     color: var(--accent);
-    font-size: 12.5px;
+    font-size: 13px;
     cursor: pointer;
 
     &:hover {
@@ -2772,7 +2760,7 @@ textarea,
     background: var(--layer-3);
     max-height: 200px;
     overflow: auto;
-    font-size: 12.5px;
+    font-size: 13px;
 
     li {
       display: flex;
@@ -2794,7 +2782,7 @@ textarea,
     align-items: center;
     gap: 6px;
     margin: 10px 0 0;
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.5;
   }
 
@@ -2930,7 +2918,7 @@ textarea,
 
   strong {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text);
   }
 }
@@ -2940,7 +2928,7 @@ textarea,
   align-items: center;
   gap: 3px;
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
   white-space: nowrap;
@@ -2963,7 +2951,7 @@ textarea,
 
   b {
     margin-left: auto;
-    font-weight: 600;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--text-faint);
     flex: none;

@@ -122,7 +122,7 @@ async function main() {
         console.log('[report] ' + JSON.stringify({ ...report, fixture: { ...fixture, dataUrl: undefined } }, null, 2))
         if (consoleLines.length > 0) console.log('[console]\n' + consoleLines.join('\n'))
 
-        // ---- 整页夹具：挂真正的 <PosterPage/> 并走一遍"选会话 → 载入 → 导出" --------
+        // ---- 整页夹具：挂真正的 <PosterPage/> 并走一遍"选会话 → 导出" --------
         const pageErrors = []
         const pageConsole = []
         page.on('pageerror', (error) => pageErrors.push(String(error)))
@@ -134,10 +134,10 @@ async function main() {
 
         const sessionsLoaded = await page.locator('.poster-session-row').count()
         await page.locator('.poster-session-row').first().click()
-        await page.getByRole('button', { name: /载入「/ }).click()
         await page.waitForFunction(() => document.querySelectorAll('.pp-bubble').length > 0, null, { timeout: 60_000 })
         const bubbles = await page.locator('.pp-bubble').count()
         const maskCount = await page.locator('.pp-mask').count()
+        await page.locator('.poster-workflow-step[data-step="privacy"]').click()
         const redactionStrip = (await page.locator('.poster-mask-strip').first().innerText()).replace(/\s+/g, ' ').trim()
 
         // 导出：poster.saveImage 故意缺失 → 必须走回退并**如实说明**
@@ -147,7 +147,7 @@ async function main() {
         page.on('response', (response) => {
             if (response.status() === 404) notFound.push(response.url())
         })
-        await page.getByRole('button', { name: /导出 PNG/ }).click()
+        await page.getByRole('button', { name: /导出图片/ }).click()
         // 等**导出结果**这条状态（只看"有没有状态条"会被左边面板的"引擎未接入"提前满足 ——
         // 这是本 harness 自己踩过的坑：第一次读到的就是那条横幅）
         await page.waitForFunction(
@@ -185,4 +185,4 @@ async function main() {
     }
 }
 
-void main()
+void main().then(() => process.exit(0), (error) => { console.error(error); process.exit(1) })

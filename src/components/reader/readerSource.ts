@@ -103,7 +103,7 @@ export interface SessionsResult {
 export async function loadReaderSessions(): Promise<SessionsResult> {
   const chat = chatBridge()
   if (typeof chat?.getSessions !== 'function') {
-    return { sessions: [], error: '会话通道不可用（chat:getSessions）', channelMissing: true }
+    return { sessions: [], error: '暂时无法读取会话列表', channelMissing: true }
   }
   try {
     const payload = await chat.getSessions()
@@ -182,7 +182,7 @@ export const READER_PAGE_SIZE = 60
 export async function loadMessagePage(query: MessagePageQuery): Promise<MessagePageResult> {
   const chat = chatBridge()
   if (typeof chat?.getMessages !== 'function') {
-    return { error: '引擎未提供消息分页通道（chat:getMessages）', channelMissing: true }
+    return { error: '暂时无法读取消息', channelMissing: true }
   }
   const offset = Math.max(0, Math.floor(query.offset || 0))
   const limit = Math.max(1, Math.floor(query.limit || READER_PAGE_SIZE))
@@ -259,12 +259,12 @@ export async function loadMessageByIdentity(query: MessageIdentityQuery): Promis
     return { error: '消息 ID 超出安全整数范围；请使用字符串 ID 精确定位' }
   }
   const chat = chatBridge()
-  if (typeof chat?.getMessageByIdentity !== 'function') return { error: '引擎未提供精确消息通道（chat:getMessageByIdentity）' }
+  if (typeof chat?.getMessageByIdentity !== 'function') return { error: '暂时无法定位消息' }
   try {
     const result = await chat.getMessageByIdentity(query)
-    if (!result?.success || !result.message) return { error: String(result?.error || '未能精确读取搜索命中') }
+    if (!result?.success || !result.message) return { error: String(result?.error || '未能定位到这条搜索结果') }
     const message = normalizeMessage(result.message as EngineMessageLike, query.sessionId)
-    if (!messageMatchesIdentity(message, query)) return { error: '引擎返回的消息与索引位置不一致，请重建搜索索引' }
+    if (!messageMatchesIdentity(message, query)) return { error: '搜索索引已过期，请重建索引' }
     return { message }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
@@ -279,7 +279,7 @@ export async function loadMessageByIdentity(query: MessageIdentityQuery): Promis
 export async function loadMessageImage(message: ReaderMessage, options?: { excludeThumbnail?: boolean }): Promise<{ url?: string; error?: string }> {
   const chat = chatBridge()
   if (typeof chat?.getImageDataByIdentity !== 'function') {
-    return { error: '引擎未提供精确图片通道（chat:getImageDataByIdentity）' }
+    return { error: '暂时无法读取图片' }
   }
   try {
     const payload = await chat.getImageDataByIdentity(identityForMessage(message), ...(options ? [options] : []))
@@ -304,7 +304,7 @@ export async function loadMessageVoice(
 ): Promise<{ url?: string; error?: string }> {
   const chat = chatBridge()
   if (typeof chat?.getVoiceData !== 'function') {
-    return { error: '引擎未提供语音通道（chat:getVoiceData）' }
+    return { error: '暂时无法播放语音' }
   }
   try {
     let payload = await chat.getVoiceData(sessionId, String(localId), Math.floor(createTime / 1000), serverId, senderWxid)
@@ -321,7 +321,7 @@ export async function loadMessageVoice(
     if (!parsed.url) return parsed
     // 裸 silk（`#!SILK`）或非音频 MIME 一律不播：`<audio>` 播不出来，只会静默失败。
     if (parsed.url.startsWith('data:') && !/^data:audio\//i.test(parsed.url)) {
-      return { error: '语音数据不是可直接播放的音频（需要 silk 解码）' }
+      return { error: '这条语音的格式暂不支持播放' }
     }
     return parsed
   } catch (error) {
@@ -331,7 +331,7 @@ export async function loadMessageVoice(
 
 export async function loadMessageVideo(message: ReaderMessage): Promise<{ url?: string; error?: string }> {
   const chat = chatBridge()
-  if (typeof chat?.getVideoData !== 'function') return { error: '引擎未提供视频通道（chat:getVideoData）' }
+  if (typeof chat?.getVideoData !== 'function') return { error: '暂时无法读取视频' }
   try {
     return mediaUrlFromPayload(await chat.getVideoData({
       ...identityForMessage(message),
@@ -343,7 +343,7 @@ export async function loadMessageVideo(message: ReaderMessage): Promise<{ url?: 
 
 export async function loadMessageFile(message: ReaderMessage): Promise<{ url?: string; path?: string; fileName?: string; error?: string }> {
   const chat = chatBridge()
-  if (typeof chat?.getFileData !== 'function') return { error: '引擎未提供文件通道（chat:getFileData）' }
+  if (typeof chat?.getFileData !== 'function') return { error: '暂时无法读取文件' }
   try {
     const payload = await chat.getFileData({
       ...identityForMessage(message),

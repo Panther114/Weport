@@ -14,6 +14,7 @@
  * 以前的 UI 把三者都渲染成同一句「先连接微信」。
  */
 import type { ReferenceCandidate } from '../components/reference/ReferencePicker'
+import { sessionKindOf } from './sessionKind'
 import type { ReferenceKind } from './mentionTrigger'
 
 /** WCDB 会话行里我们真正会读的字段（其余一律不管）。 */
@@ -37,11 +38,7 @@ export interface ReferenceCandidateResult {
   error?: string
 }
 
-export function referenceKindOf(id: string): ReferenceKind {
-  if (id.endsWith('@chatroom')) return 'group'
-  if (id.startsWith('gh_')) return 'official'
-  return 'private'
-}
+export const referenceKindOf = (id: string): ReferenceKind => sessionKindOf(id)
 
 /**
  * 从 `chat:getSessions` 的返回值里取出会话数组。

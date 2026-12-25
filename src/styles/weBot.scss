@@ -36,12 +36,12 @@
   flex-shrink: 0;
 
   h2 {
-    font-size: 13.5px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 500;
   }
 
   .webot-toolbar-sub {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-faint);
   }
 }
@@ -62,7 +62,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--elevated);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   flex-shrink: 0;
 
@@ -116,7 +116,7 @@
 .webot-empty {
   padding: var(--space-5);
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -154,7 +154,7 @@
 
 .webot-card-title {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
   color: var(--text);
   min-width: 0;
@@ -188,7 +188,7 @@
   button {
     flex-shrink: 0;
     margin-left: auto;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 }
 
@@ -207,7 +207,7 @@
 
 .webot-chip-kind {
   margin-left: 4px;
-  font-size: 10px;
+  font-size: 11px;
   // 这个标签坐在 .ref-chip 的强调色淡底上：--text-faint 压在那层底上只有 2.83，
   // 已经是"看不清"的范围（深色模式的对比度审计抓出来的）。
   color: var(--text-dim);
@@ -217,47 +217,6 @@
   color: var(--danger) !important;
 }
 
-.webot-switch {
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-
-  input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  span {
-    width: 34px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--line-strong);
-    position: relative;
-    transition: background 0.16s ease;
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: var(--text-faint);
-      transition: translate 0.16s ease, background 0.16s ease;
-    }
-  }
-
-  input:checked + span {
-    background: var(--accent-soft);
-
-    &::after {
-      translate: 14px 0;
-      background: var(--accent);
-    }
-  }
-}
 
 // -----------------------------------------------------------------------------
 // 编辑器
@@ -282,7 +241,7 @@
 
   h3 {
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 500;
   }
 }
 
@@ -358,7 +317,7 @@
     padding: 0 5px;
     color: var(--text-dim);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
   }
 
   p { margin: 0; line-height: 1.6; }
@@ -384,7 +343,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--text-dim);
   }
 
@@ -396,7 +355,7 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: 13px;
     text-align: center;
 
     &:focus {
@@ -412,12 +371,12 @@
     background: var(--bg);
     color: var(--text);
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 }
 
 .webot-hint {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -448,7 +407,7 @@
 }
 
 .webot-runs-empty {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -493,7 +452,7 @@
   width: 100%;
   align-items: center;
   gap: var(--space-2);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -531,7 +490,7 @@
 
 .webot-run-note {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -545,7 +504,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 
   span {
@@ -554,13 +513,13 @@
   }
 
   strong {
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text);
   }
 
   em {
     font-style: normal;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-faint);
   }
 }
@@ -569,7 +528,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
   cursor: pointer;
 }
@@ -618,8 +577,8 @@
     gap: var(--space-2);
 
     h4 {
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       // Keep the title flexible while the timestamp remains readable.
       flex: 1;
       min-width: 0;
@@ -628,7 +587,7 @@
 
   // 笔记正文按 Markdown 渲染，因此是块级内容（不再是单个 <p>）。
   .webot-note-body {
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.7;
     color: var(--text-dim);
     max-height: 220px;
@@ -655,7 +614,7 @@
     }
 
     code {
-      font-size: 11.5px;
+      font-size: 12px;
     }
   }
 

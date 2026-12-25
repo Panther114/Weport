@@ -3,7 +3,6 @@ import {
     ArrowLeftRight,
     Eye,
     Layers,
-    Maximize2,
     RotateCcw,
     Ruler,
     Sparkles,
@@ -16,7 +15,6 @@ import { ColorPicker } from './ColorPicker'
 import {
     COLOR_PALETTE,
     GRADIENT_PRESETS,
-    NOTIFICATION_CARD_MAX_EXTRA_WIDTH,
     NOTIFICATION_CARD_MAX_WIDTH,
     NOTIFICATION_CARD_MIN_WIDTH,
     NOTIFICATION_GLASS_DEFAULT,
@@ -66,13 +64,13 @@ const SAMPLE_SETS: Array<{ id: string; label: string; title: string; content: st
         id: 'plain',
         label: '普通',
         title: '张同学',
-        content: '预览：这条通知只有卡片填充，文字背后没有任何单独的底色。',
+        content: '预览：明天下午三点开会，记得带上资料。',
     },
     {
         id: 'long-name',
         label: '超长昵称',
         title: '不想上班只想睡觉的咸鱼本鱼（勿扰模式）',
-        content: '昵称太长时，卡片会自己变宽，右上角的时间不会被压住。',
+        content: '昵称较长时，卡片会自动加宽。',
     },
     {
         id: 'long-message',
@@ -85,7 +83,7 @@ const SAMPLE_SETS: Array<{ id: string; label: string; title: string; content: st
         id: 'recall',
         label: '撤回提醒',
         title: '群聊 · 老同学',
-        content: '「老王」撤回了一条消息：明天下午三点，302 会议室。',
+        content: '“老王”撤回了一条消息：明天下午三点，302 会议室。',
     },
 ]
 
@@ -328,7 +326,7 @@ export function NotificationGlassPanel() {
                         <strong>实时预览</strong>
                         <span>
                             卡片 {measured.width}px
-                            {extra > 0 ? `（基础 ${glass.width} + 自适应 ${extra}）` : `（基础 ${glass.width}）`}
+                            {extra > 0 ? `（按昵称加宽 ${extra}px）` : ''}
                         </span>
                     </div>
                     <div className="ng-preview-tools">
@@ -383,9 +381,7 @@ export function NotificationGlassPanel() {
 
                 <footer className="ng-preview-foot">
                     <span>
-                        文字按填充色取{polarity === 'dark' ? '深色' : '浅色'}
-                        {glass.textColor ? '（已手动指定）' : ''}；昵称过长时自动加宽最多 +{NOTIFICATION_CARD_MAX_EXTRA_WIDTH}px，
-                        正文最多 {glass.maxLines} 行。
+                        昵称较长时，卡片会自动加宽。
                     </span>
                     <button className="ng-reset" type="button" onClick={reset}>
                         <RotateCcw size={13} />
@@ -396,8 +392,8 @@ export function NotificationGlassPanel() {
 
             {/* ── 控件：四组，两列 ──────────────────────────────────────── */}
             <div className="ng-groups">
-                <Group icon={<Layers size={14} />} title="填充" hint="整张卡片一层底，不会只垫在文字后面">
-                    <Row label="填充" hint="关掉＝完全透明，只剩文字与光晕">
+                <Group icon={<Layers size={14} />} title="填充" hint="应用于整张卡片">
+                    <Row label="填充" hint="关闭后背景完全透明">
                         <Toggle checked={glass.fill} label="启用填充" onChange={(fill) => update({ fill })} />
                     </Row>
 
@@ -479,7 +475,7 @@ export function NotificationGlassPanel() {
                                     </button>
                                 </div>
                             </Row>
-                            <Row label="渐变预设" hint={`${GRADIENT_PRESETS.length} 组 · 色块本身就是预览 · 上下滚动`}>
+                            <Row label="渐变预设" hint={`${GRADIENT_PRESETS.length} 组`}>
                                 <div className="ng-presets" role="group" aria-label="渐变预设">
                                     {GRADIENT_PRESETS.map((preset) => {
                                         const active =
@@ -509,7 +505,7 @@ export function NotificationGlassPanel() {
 
                     <Slider
                         label="不透明度"
-                        hint="0 = 完全透明，100 = 实色"
+                        hint="0 为完全透明，100 为不透明"
                         value={glass.fillOpacity}
                         min={0}
                         max={100}
@@ -519,8 +515,8 @@ export function NotificationGlassPanel() {
                     />
                 </Group>
 
-                <Group icon={<Type size={14} />} title="文字" hint="描边光晕由自适应引擎负责，保证亮暗桌面上都读得清">
-                    <Row label="文字颜色" hint={glass.textColor ? '当前使用手动颜色' : '自动跟随填充色极性（默认）'}>
+                <Group icon={<Type size={14} />} title="文字" hint="自动添加描边，在深色和浅色桌面上都能看清">
+                    <Row label="文字颜色" hint={glass.textColor ? '当前使用手动颜色' : '自动（默认）'}>
                         <div className="ng-inline">
                             <Toggle
                                 checked={glass.textColor !== ''}
@@ -538,7 +534,7 @@ export function NotificationGlassPanel() {
                             onChange={(textColor) => update({ textColor })}
                         />
                     </Row>
-                    <Row label="当前判断" hint="由填充色算出，不跟随壁纸">
+                    <Row label="当前判断" hint="根据填充色自动选择">
                         {/* 这枚小牌子直接**画出结果**：底色就是这张卡片的填充（渐变取两端
                             中点），字色就是将要用的文字色。只写"深色文字"四个字的话，
                             用户还得自己在脑子里合成一遍。
@@ -564,7 +560,7 @@ export function NotificationGlassPanel() {
                     <Slider label="圆角" value={glass.radius} min={0} max={40} unit="px" onChange={(radius) => update({ radius })} />
                     <Slider
                         label="描边"
-                        hint="0 = 完全没有边"
+                        hint="0 为没有描边"
                         value={glass.borderWidth}
                         min={0}
                         max={3}
@@ -607,7 +603,7 @@ export function NotificationGlassPanel() {
                     />
                     <Slider
                         label="玻璃模糊"
-                        hint="背后磨砂，0 = 清晰"
+                        hint="0 为不模糊"
                         value={glass.frost}
                         min={0}
                         max={100}
@@ -615,7 +611,7 @@ export function NotificationGlassPanel() {
                     />
                 </Group>
 
-                <Group icon={<Ruler size={14} />} title="卡片尺寸" hint="昵称太长会自动加宽，长消息会往下长">
+                <Group icon={<Ruler size={14} />} title="卡片尺寸" hint="根据昵称和消息长度自动调整">
                     <Slider
                         label="基础宽度"
                         hint={`可调 ${NOTIFICATION_CARD_MIN_WIDTH}-${NOTIFICATION_CARD_MAX_WIDTH}px`}
@@ -635,19 +631,12 @@ export function NotificationGlassPanel() {
                         unit="行"
                         onChange={(maxLines) => update({ maxLines })}
                     />
-                    <div className="ng-note" title={`昵称放不下时卡片最多再加宽 ${NOTIFICATION_CARD_MAX_EXTRA_WIDTH}px（上限 ${NOTIFICATION_CARD_MAX_WIDTH}px），上限刻意留得宽松，中等长度的昵称与消息能完整显示。`}>
-                        <Maximize2 size={13} aria-hidden />
-                        <span>
-                            昵称放不下时卡片最多再加宽 {NOTIFICATION_CARD_MAX_EXTRA_WIDTH}px（上限{' '}
-                            {NOTIFICATION_CARD_MAX_WIDTH}px），正文超过 {glass.maxLines} 行才截断。
-                        </span>
-                    </div>
                 </Group>
             </div>
 
             <p className="ng-foot-note">
                 <Sparkles size={13} aria-hidden />
-                <span>设置仅影响新消息弹窗。右键卡片可关闭；可用顶部「测试弹窗」预览。</span>
+                <span>设置仅影响新消息弹窗。右键卡片可关闭；可用顶部“测试弹窗”预览。</span>
             </p>
         </div>
     )

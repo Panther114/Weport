@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, LayoutTemplate, ShieldCheck, ShieldOff } from 'lucide-react'
+import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import { ColorPicker } from '../settings/ColorPicker'
 import { useEscape } from '../../utils/useEscape'
 import type { PosterOptions, PosterTemplateId, RedactionKind, RedactionStrength } from './posterTypes.ts'
 import { POSTER_TEMPLATES } from './posterTemplates.ts'
 import { REDACTION_LABELS, summarizeMatches, type RedactionMatch } from './posterRedaction.ts'
 
-/** Inline template choices keep the primary design decision visible in workflow step 2. */
+/** 版式选择。 */
 export function PosterTemplatePicker({
     options,
     onApply,
@@ -16,14 +16,7 @@ export function PosterTemplatePicker({
     onApply: (id: PosterTemplateId) => void
 }) {
     return (
-        <div className="poster-template-chooser" role="group" aria-label="选择模板">
-            <div className="poster-template-chooser-heading">
-                <LayoutTemplate size={15} aria-hidden="true" />
-                <div>
-                    <strong>选择模板</strong>
-                    <span>先确定内容的排版方式，之后仍可随时切换。</span>
-                </div>
-            </div>
+        <div className="poster-template-chooser" role="group" aria-label="版式">
             <div className="poster-template-grid">
                 {POSTER_TEMPLATES.map((template) => (
                     <button
@@ -50,17 +43,14 @@ export function PosterTemplatePicker({
                     </button>
                 ))}
             </div>
-            <span className="poster-redaction-note">
-                切换模板会更新字号、气泡、头像和时间戳；打码设置、页脚与标题会保留。
-            </span>
         </div>
     )
 }
 
 const STRENGTHS: Array<{ id: RedactionStrength; label: string; hint: string }> = [
-    { id: 'light', label: '轻', hint: '留头 3 尾 2' },
-    { id: 'normal', label: '标准', hint: '留头 1 尾 1' },
-    { id: 'strong', label: '强', hint: '整段遮蔽' },
+    { id: 'light', label: '部分', hint: '只遮住中间部分' },
+    { id: 'normal', label: '标准', hint: '只保留首尾各一个字符' },
+    { id: 'strong', label: '全部', hint: '全部遮住' },
 ]
 
 const KIND_ORDER: RedactionKind[] = ['phone', 'wxid', 'idcard', 'bankcard', 'email', 'address', 'code', 'name']
@@ -102,88 +92,40 @@ export function PosterRedactionPanel({
     }
 
     return (
-        <div className="poster-field">
-            <div className="poster-toggle-row">
-                <span className="poster-redaction-control-icon" data-enabled={enabled}>
-                    {enabled ? <ShieldCheck size={13} /> : <ShieldOff size={13} />}
-                    自动打码
-                </span>
-                <button
-                    type="button"
-                    className="poster-mini-btn"
-                    data-on={enabled}
-                    aria-pressed={enabled}
-                    onClick={() => (enabled ? requestDisable() : onChange({ enabled: true }))}
-                >
-                    {enabled ? '已开启' : '已关闭'}
-                </button>
-            </div>
+        <div className="poster-form">
+            <label className="check-row">
+                <input type="checkbox" checked={enabled} onChange={() => (enabled ? requestDisable() : onChange({ enabled: true }))} />
+                自动遮住文字中的隐私信息
+            </label>
 
-            <div className="poster-field">
-                <span className="poster-field-label">强度</span>
-                <div className="poster-kind-chips">
-                    {STRENGTHS.map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            className="poster-kind-chip"
-                            data-on={strength === item.id}
-                            aria-pressed={strength === item.id}
-                            title={item.hint}
-                            disabled={!enabled}
-                            onClick={() => onChange({ strength: item.id })}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            <div className="poster-field">
-                <span className="poster-field-label">命中种类</span>
+            <div className="poster-line" role="group" aria-label="遮挡内容">
+                <span>遮挡内容</span>
                 <div className="poster-kind-chips">
                     {KIND_ORDER.map((kind) => (
-                        <button
-                            key={kind}
-                            type="button"
-                            className="poster-kind-chip"
-                            data-on={kinds.includes(kind)}
-                            aria-pressed={kinds.includes(kind)}
-                            disabled={!enabled}
-                            onClick={() => toggleKind(kind)}
-                        >
+                        <button key={kind} type="button" className="chip" data-active={enabled && kinds.includes(kind)} aria-pressed={kinds.includes(kind)} disabled={!enabled} onClick={() => toggleKind(kind)}>
                             {REDACTION_LABELS[kind]}
                         </button>
                     ))}
                 </div>
             </div>
 
-            <div className="poster-mask-strip" data-enabled={enabled}>
-                {enabled ? (
-                    summary.length > 0 ? (
-                        <>
-                            <ShieldCheck size={13} />
-                            预览中已遮挡 {matches.length} 处：
-                            {summary.map((item) => `${item.label} ${item.count}`).join(' · ')}
-                        </>
-                    ) : (
-                        <>
-                            <ShieldCheck size={13} />
-                            已开启，当前内容未命中任何规则（手机号 / 微信 ID / 身份证 / 银行卡 / 邮箱 / 地址 / 验证码 / 昵称）
-                        </>
-                    )
-                ) : (
-                    <>
-                        <AlertTriangle size={13} />
-                        打码已关闭：导出的图片会包含原始号码与昵称
-                    </>
-                )}
+            <div className="poster-line" role="group" aria-label="遮挡方式">
+                <span>遮挡方式</span>
+                <div className="ui-segmented">
+                    {STRENGTHS.map((item) => (
+                        <button key={item.id} type="button" aria-pressed={strength === item.id} title={item.hint} disabled={!enabled} onClick={() => onChange({ strength: item.id })}>
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
-            <span className="poster-redaction-note">
-                名片头像与图片里的画面不会被自动遮挡（正则识别不了像素）。图片里的二维码：本机若提供条码识别接口会列出来，
-                否则请在条目编辑里用「遮挡」手动框选 —— 遮挡块会画进导出的图里。
-            </span>
+            <div className="poster-mask-strip" data-enabled={enabled} role="status">
+                {enabled ? <ShieldCheck size={14} /> : <AlertTriangle size={14} />}
+                {!enabled ? '自动打码已关闭，导出的图片会显示原始号码与昵称。'
+                    : summary.length > 0 ? `已遮挡 ${matches.length} 处：${summary.map((item) => `${item.label} ${item.count}`).join('、')}`
+                        : '当前内容中没有需要遮挡的信息。'}
+            </div>
 
             {confirmOpen
                 ? createPortal(
@@ -210,8 +152,7 @@ function ConfirmDisableRedaction({ onCancel, onConfirm }: { onCancel: () => void
             <div className="modal danger" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
                 <h3 id={titleId}>关闭自动打码？</h3>
                 <p className="v09-sub">
-                    关闭后，手机号、微信 ID、身份证、银行卡、邮箱、地址、验证码与昵称都会原样出现在海报与导出的图片里。
-                    这条确认只问一次；之后可以在同一个开关上重新打开。
+                    关闭后，手机号、微信号、身份证号、银行卡号、邮箱、地址、验证码与昵称会原样显示在导出的图片中。
                 </p>
                 <div className="modal-actions">
                     <button type="button" className="ghost-btn" onClick={onCancel}>
@@ -226,107 +167,53 @@ function ConfirmDisableRedaction({ onCancel, onConfirm }: { onCancel: () => void
     )
 }
 
-/** 颜色 + 字号 + 开关的样式区（取色器复用设置页的 `ColorPicker`，同样是浮层）。 */
-export function PosterStylePanel({
-    options,
-    onChange,
-    showAvatarToggle,
-}: {
-    options: PosterOptions
-    onChange: (patch: Partial<PosterOptions>) => void
-    showAvatarToggle: boolean
-}) {
+/** 标题、配色、字号与显示内容（取色器复用设置页的 `ColorPicker`，同样是浮层）。 */
+export function PosterStylePanel({ options, onChange }: { options: PosterOptions; onChange: (patch: Partial<PosterOptions>) => void }) {
+    const toggles = [
+        ['showBubble', '聊天气泡'], ['showAvatar', '头像'], ['showTimestamp', '发送时间'], ['showWatermark', 'Weport 标记'],
+    ] as const
     return (
-        <div className="poster-control-groups">
-            <section className="poster-control-group" aria-label="配色与主题">
-                <div className="poster-control-group-title">配色与主题</div>
-                <div className="poster-field">
-                    <span className="poster-field-label">强调色</span>
-                    <ColorPicker value={options.accent} label="海报强调色" onChange={(hex) => onChange({ accent: hex })} />
+        <>
+            <label className="poster-line">
+                <span>标题</span>
+                <input id="poster-title-text" type="text" className="ui-input" value={options.title} placeholder="默认使用聊天名称" maxLength={40} onChange={(event) => onChange({ title: event.target.value })} />
+            </label>
+            <label className="poster-line">
+                <span>页脚</span>
+                <input id="poster-footer-text" type="text" className="ui-input" value={options.footer} placeholder="例如：2026 年春节" maxLength={60} onChange={(event) => onChange({ footer: event.target.value })} />
+            </label>
+            <div className="poster-line" role="group" aria-label="背景">
+                <span>背景</span>
+                <div className="ui-segmented">
+                    {(['dark', 'light'] as const).map((theme) => (
+                        <button key={theme} type="button" aria-pressed={options.theme === theme} onClick={() => onChange({ theme })}>
+                            {theme === 'dark' ? '深色' : '浅色'}
+                        </button>
+                    ))}
                 </div>
-
-                <div className="poster-field">
-                    <span className="poster-field-label">主题（只影响海报，与 App 主题无关）</span>
-                    <div className="poster-kind-chips">
-                        {(['dark', 'light'] as const).map((theme) => (
-                            <button
-                                key={theme}
-                                type="button"
-                                className="poster-kind-chip"
-                                data-on={options.theme === theme}
-                                aria-pressed={options.theme === theme}
-                                onClick={() => onChange({ theme })}
-                            >
-                                {theme === 'dark' ? '深色' : '浅色'}
-                            </button>
-                        ))}
-                    </div>
+            </div>
+            <div className="poster-line">
+                <span>主色</span>
+                <ColorPicker value={options.accent} label="海报主色" onChange={(hex) => onChange({ accent: hex })} />
+            </div>
+            <label className="poster-line">
+                <span>字号</span>
+                <span className="poster-range">
+                    <input id="poster-font-scale" type="range" min={80} max={160} step={2} value={Math.round(options.fontScale * 100)} aria-label="字号" onChange={(event) => onChange({ fontScale: Number(event.target.value) / 100 })} />
+                    <output>{Math.round(options.fontScale * 100)}%</output>
+                </span>
+            </label>
+            <div className="poster-line" role="group" aria-label="显示内容">
+                <span>显示</span>
+                <div className="poster-checks">
+                    {toggles.map(([key, label]) => (
+                        <label key={key} className="check-row">
+                            <input type="checkbox" checked={options[key]} onChange={(event) => onChange({ [key]: event.target.checked })} />
+                            {label}
+                        </label>
+                    ))}
                 </div>
-            </section>
-
-            <section className="poster-control-group" aria-label="消息排版">
-                <div className="poster-control-group-title">消息排版</div>
-                <div className="poster-field">
-                    <label className="poster-field-label" htmlFor="poster-font-scale">字号 {Math.round(options.fontScale * 100)}%</label>
-                    <input
-                        id="poster-font-scale"
-                        type="range"
-                        min={80}
-                        max={160}
-                        step={2}
-                        value={Math.round(options.fontScale * 100)}
-                        aria-label="字号倍率"
-                        onChange={(event) => onChange({ fontScale: Number(event.target.value) / 100 })}
-                    />
-                </div>
-
-                <Toggle label="微信风格气泡" value={options.showBubble} onChange={(v) => onChange({ showBubble: v })} />
-                {showAvatarToggle ? (
-                    <Toggle label="显示头像占位" value={options.showAvatar} onChange={(v) => onChange({ showAvatar: v })} />
-                ) : null}
-                <Toggle label="显示时间戳" value={options.showTimestamp} onChange={(v) => onChange({ showTimestamp: v })} />
-                <Toggle label="页脚水印" value={options.showWatermark} onChange={(v) => onChange({ showWatermark: v })} />
-            </section>
-
-            <section className="poster-control-group" aria-label="标题与页脚">
-                <div className="poster-control-group-title">标题与页脚</div>
-                <div className="poster-field">
-                    <label className="poster-field-label" htmlFor="poster-footer-text">页脚自由文本</label>
-                    <input
-                        id="poster-footer-text"
-                        type="text"
-                        className="pp-input"
-                        value={options.footer}
-                        placeholder="例如：2026 年春节 · 家庭群"
-                        maxLength={60}
-                        onChange={(event) => onChange({ footer: event.target.value })}
-                    />
-                </div>
-
-                <div className="poster-field">
-                    <label className="poster-field-label" htmlFor="poster-title-text">标题</label>
-                    <input
-                        id="poster-title-text"
-                        type="text"
-                        className="pp-input"
-                        value={options.title}
-                        placeholder="留空则用会话名"
-                        maxLength={40}
-                        onChange={(event) => onChange({ title: event.target.value })}
-                    />
-                </div>
-            </section>
-        </div>
-    )
-}
-
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-    return (
-        <div className="poster-toggle-row">
-            <span>{label}</span>
-            <button type="button" className="poster-mini-btn" data-on={value} aria-pressed={value} onClick={() => onChange(!value)}>
-                {value ? '开' : '关'}
-            </button>
-        </div>
+            </div>
+        </>
     )
 }

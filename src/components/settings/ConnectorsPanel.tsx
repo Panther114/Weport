@@ -1,3 +1,4 @@
+import { formatDateTime, formatTimeOfDay } from '../../utils/clockTime'
 import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, ExternalLink, Plug, RefreshCw, Trash2 } from 'lucide-react'
 
@@ -42,7 +43,7 @@ export default function ConnectorsPanel() {
   }, [refresh])
 
   useEffect(() => {
-    if (message) setRecent(old => [new Date().toLocaleTimeString() + ' · ' + message.id + ' · ' + (message.kind === 'ok' ? message.text : '操作失败'), ...old].slice(0, 5))
+    if (message) setRecent(old => [formatTimeOfDay(Date.now()) + ' · ' + message.id + ' · ' + (message.kind === 'ok' ? message.text : '操作失败'), ...old].slice(0, 5))
   }, [message])
 
   const connect = async (id: string) => {
@@ -60,7 +61,7 @@ export default function ConnectorsPanel() {
         return
       }
       setDrafts((prev) => ({ ...prev, [id]: '' }))
-      setMessage({ id, kind: 'ok', text: '连接成功，令牌已验证并加密存储' })
+      setMessage({ id, kind: 'ok', text: '已连接，令牌加密保存在本机' })
       await refresh()
     } catch (e) { setMessage({ id, kind:'error', text:String(e) }) } finally {
       setBusy('')
@@ -116,7 +117,7 @@ export default function ConnectorsPanel() {
           <Plug size={15} />
           连接器
         </h2>
-        <span className="status-bar-note">让 Weport 把整理结果写进你在用的第三方工具</span>
+        <span className="status-bar-note">把整理结果保存到第三方工具</span>
       </div>
 
       {error && <p role="alert">{error} <button className="chip" onClick={() => void refresh()}>重试</button></p>}
@@ -216,9 +217,9 @@ export default function ConnectorsPanel() {
               <details>
                 <summary>权限与操作预览</summary>
                 <p>读取目标：{descriptor.capabilities.read || descriptor.capabilities.hasTargets ? '支持' : '不支持'} · AI 创建待办：{descriptor.capabilities.write && connected && allowAgentWrite ? '允许' : '不可用'}</p>
-                {connector.lastCheck && <p>上次验证 {new Date(connector.lastCheck.at).toLocaleString()} · {connector.lastCheck.ok ? '通过' : '未通过'}</p>}
+                {connector.lastCheck && <p>上次验证 {formatDateTime(connector.lastCheck.at)} · {connector.lastCheck.ok ? '通过' : '未通过'}</p>}
                 <label>模拟待办（仅本机预览）<input className="ui-input" value={preview} maxLength={120} placeholder="周五整理会议纪要" onChange={e => setPreview(e.target.value)} /></label>
-                <p>示例：在 {descriptor.name} 的默认列表中创建待办「{preview.trim() || '周五整理会议纪要'}」。执行时待办内容会发送给 {descriptor.name}；仅验证令牌不会创建待办。</p>
+                <p>示例：在 {descriptor.name} 的默认列表中创建待办“{preview.trim() || '周五整理会议纪要'}”。执行时待办内容会发送给 {descriptor.name}；仅验证令牌不会创建待办。</p>
               </details>
               {message?.id === connector.id ? (
                 <p className="connector-message" data-kind={message.kind}>
@@ -235,9 +236,9 @@ export default function ConnectorsPanel() {
         <div className="setting-label">
           <AlertCircle size={14} />
           <div>
-            <strong>允许 WeportAI 与定时代理创建待办</strong>
+            <strong>允许 WeportAI 和 WeBot 创建待办</strong>
             <span className="hint">
-              关闭后，AI 只能读取项目/标签列表，不能写入。定时代理（WeBot）通过同一开关受控。
+              关闭后，AI 只能查看项目和标签，不能创建待办。
             </span>
           </div>
         </div>

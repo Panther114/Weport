@@ -8,6 +8,7 @@
  *      真正用到的三个字段 —— 渲染层不需要、也不该缓存整包会话对象。
  */
 import { displayNameOrFallback } from '../../utils/displayName'
+import { isOfficialSession } from '../../utils/sessionKind'
 import type { ScopeParams } from './searchQuery'
 
 export interface SessionCandidate {
@@ -65,7 +66,7 @@ export interface CandidatesResult {
 export async function loadSessionCandidates(): Promise<CandidatesResult> {
   const api = typeof window !== 'undefined' ? window.electronAPI : undefined
   const chat = api?.chat
-  if (!chat?.getSessions) return { list: [], error: '会话通道不可用' }
+  if (!chat?.getSessions) return { list: [], error: '暂时无法读取会话列表' }
   try {
     const res = await chat.getSessions()
     if (!res || res.success === false) return { list: [], error: res?.error || '读取会话失败' }
@@ -79,7 +80,7 @@ export async function loadSessionCandidates(): Promise<CandidatesResult> {
       seen.add(username)
       list.push({ username, displayName: displayNameOrFallback(username, (row as { displayName?: unknown }).displayName) })
     }
-    list.sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-CN'))
+    list.sort((a, b) => Number(isOfficialSession(a.username)) - Number(isOfficialSession(b.username)) || a.displayName.localeCompare(b.displayName, 'zh-CN'))
     return { list }
   } catch (error) {
     return { list: [], error: error instanceof Error ? error.message : String(error) }

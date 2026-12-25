@@ -1,4 +1,6 @@
 import { readTimelinePage, type TimelineCursor } from '../../src/utils/snsPagination'
+import { isSnsVideoUrl } from '../../src/utils/snsMediaUrl'
+import { downloadSnsMedia } from './snsDownload'
 import { wcdbService } from './wcdbService'
 import { ConfigService } from './config'
 import { ContactCacheService } from './contactCacheService'
@@ -6,10 +8,12 @@ import { avatarCacheService } from './avatarCacheService'
 import { chatService } from './chatService'
 import { app, nativeImage } from 'electron'
 import { existsSync, mkdirSync, unlinkSync, renameSync } from 'fs'
-import { readFile, writeFile, mkdir } from 'fs/promises'
+import { open, readFile, rename, writeFile, mkdir } from 'fs/promises'
 import { basename, join } from 'path'
 import crypto from 'crypto'
 import { WasmService } from './wasmService'
+import { imageDecryptService } from './imageDecryptService'
+import { SnsMediaIndex, snsCopyPath, type SnsCopy } from './snsLocalMedia'
 import zlib from 'zlib'
 import { escapeMarkdownLinkText, escapeMarkdownText, toMarkdownUrl } from './export/utils/markdown'
 
@@ -43,29 +47,40 @@ function xorInPlace(data: Buffer, key: Buffer, length: number): void {
     xorChunk(data, data, key, 0, Math.min(length, data.length, key.length))
 }
 
-function xorInto(out: Buffer, data: Buffer, key: Buffer): void {
-    const length = Math.min(out.length, data.length, key.length)
-    xorChunk(out, data, key, 0, length)
-}
-
 // CDN 下载并发上限：朋友圈网格一次可见几十张图，全量并发会互相争抢带宽，
 // 拖慢每张下载并触发超时 → 网格显示「加载失败」。限流后单张下载更快更稳。
-const CDN_DOWNLOAD_CONCURRENCY = 4
-let cdnActive = 0
-const cdnQueue: Array<() => void> = []
-async function withCdnSlot<T>(fn: () => Promise<T>): Promise<T> {
-  if (cdnActive >= CDN_DOWNLOAD_CONCURRENCY) {
-    await new Promise<void>((resolve) => cdnQueue.push(resolve))
-  }
-  cdnActive += 1
-  try {
-    return await fn()
-  } finally {
-    cdnActive -= 1
-    const next = cdnQueue.shift()
-    if (next) next()
+function createDownloadLimit(limit: number) {
+  let active = 0
+  const queue: Array<() => void> = []
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= limit) await new Promise<void>((resolve) => queue.push(resolve))
+    active += 1
+    try {
+      return await fn()
+    } finally {
+      active -= 1
+      queue.shift()?.()
+    }
   }
 }
+const withImageSlot = createDownloadLimit(6)
+// 视频单独排队：点开的视频不必等待网格里几十张图片，图片也不会被大文件堵住。
+const withVideoSlot = createDownloadLimit(3)
+
+const isMp4 = (data: Buffer) => data.length > 12 && data.subarray(4, 8).toString('latin1') === 'ftyp'
+
+async function hasMp4Header(path: string): Promise<boolean> {
+  const file = await open(path, 'r')
+  try {
+    const head = Buffer.alloc(16)
+    await file.read(head, 0, 16, 0)
+    return isMp4(head)
+  } finally {
+    await file.close()
+  }
+}
+
+interface SnsFetchResult { success: boolean; data?: Buffer; contentType?: string; cachePath?: string; status?: number; error?: string; /** 原图已不可用，返回的是缩略图。 */ thumbnail?: boolean }
 
 export interface SnsLivePhoto {
     url: string
@@ -116,6 +131,10 @@ export interface SnsPost {
     linkTitle?: string
     linkUrl?: string
 }
+
+/** 链接、音乐、视频号等分享卡片：媒体地址是网页或音频，不是发布者的照片。 */
+const SHARE_CARD_TYPES = new Set([3, 4, 5, 28, 30, 34, 42, 47])
+export const isSnsShareCard = (post: Pick<SnsPost, 'type'>): boolean => SHARE_CARD_TYPES.has(Number(post.type))
 
 interface SnsContactIdentity {
     username: string
@@ -194,7 +213,8 @@ const fixSnsUrl = (url: string, token?: string, isVideo: boolean = false) => {
     }
 
     // 如果没有提供新token，直接返回
-    if (!token) return fixedUrl
+    // 公众号等外部图片不认朋友圈的 token，附加后反而会被拒绝。
+    if (!token || (!isVideo && !/^https:\/\/[^/]+\/mmsns\//i.test(fixedUrl))) return fixedUrl
 
     // 移除已有的token和idx参数
     const [pathPart, queryPart] = fixedUrl.split('?')
@@ -215,7 +235,7 @@ const fixSnsUrl = (url: string, token?: string, isVideo: boolean = false) => {
     return `${fixedUrl}${connector}token=${token}&idx=1`
 }
 
-const detectImageMime = (buf: Buffer, fallback: string = 'image/jpeg') => {
+export const detectImageMime = (buf: Buffer, fallback: string = 'image/jpeg') => {
     if (!buf || buf.length < 4) return fallback
 
     // JPEG
@@ -262,12 +282,7 @@ const detectImageMime = (buf: Buffer, fallback: string = 'image/jpeg') => {
     return fallback
 }
 
-export const isVideoUrl = (url: string) => {
-    if (!url) return false
-    // 排除 vweixinthumb 域名 (缩略图)
-    if (url.includes('vweixinthumb')) return false
-    return url.includes('snsvideodownload') || url.includes('video') || url.includes('.mp4')
-}
+export const isVideoUrl = isSnsVideoUrl
 
 const extractVideoKey = (xml: string): string | undefined => {
     if (!xml) return undefined
@@ -446,7 +461,12 @@ class SnsService {
         this.configService = new ConfigService()
     }
 
+    /** 图片地址 → 微信本地副本的编号，由 getTimeline 填充。 */
+    private readonly mediaIndex = new SnsMediaIndex()
+    private readonly thumbnailOnly = new Set<string>()
+
     clearMemoryCache(): void {
+        this.mediaIndex.clear()
         this.imageCache.clear()
         this.imageCacheMeta.clear()
         this.inflightMedia.clear()
@@ -480,6 +500,11 @@ class SnsService {
     }
 
     /** 记录失败资源（HTTP 4xx / 坏钥等非瞬态失败，5 分钟内直接快速失败） */
+    /** 知道本地副本编号前后是两个键：编号到手后，先前「服务器没有」的结论不再算数。 */
+    private failureKey(url: string, key?: string | number): string {
+        return `${this.normalizeCacheUrl(url)}|${key ?? ''}|${this.mediaIndex.find(url) ?? ''}`
+    }
+
     private rememberFailedResource(cacheKey: string): void {
         if (!cacheKey) return
         this.failedResourceCache.set(cacheKey, Date.now())
@@ -1423,6 +1448,7 @@ class SnsService {
             const contact = this.contactCache.get(post.username)
             const isVideoPost = post.type === 15
             const rawXml = post.rawXml || ''
+            this.mediaIndex.remember(String(post.id || ''), rawXml)
             const videoKey = extractVideoKey(rawXml)
             const location = this.mergeLocation(
                 this.normalizeLocation((post as { location?: unknown }).location),
@@ -1568,20 +1594,21 @@ class SnsService {
 
 
 
-    async proxyImage(url: string, key?: string | number, options?: { skipFailedCache?: boolean }): Promise<{ success: boolean; dataUrl?: string; videoPath?: string; cachePath?: string; status?: number; error?: string }> {
+    async proxyImage(url: string, key?: string | number, options?: { skipFailedCache?: boolean }): Promise<{ success: boolean; dataUrl?: string; videoPath?: string; cachePath?: string; status?: number; error?: string; thumbnail?: boolean }> {
         if (!url) return { success: false, error: 'url 不能为空' }
         const cacheKey = `${this.normalizeCacheUrl(url)}|${key ?? ''}`
+        const failKey = this.failureKey(url, key)
 
         // 死链/坏钥短期快速失败：不重复下载重试（滚动重挂载会反复触发）。
         // 用户显式点击「重试」时（skipFailedCache）绕过，允许立即重新尝试
         if (options?.skipFailedCache !== true) {
-            const failedAt = this.failedResourceCache.get(cacheKey)
+            const failedAt = this.failedResourceCache.get(failKey)
             if (failedAt && Date.now() - failedAt < this.failedResourceCacheTtlMs) {
                 return { success: false, error: '该资源暂时不可用（失败已被缓存，5 分钟后再试）' }
             }
-            if (failedAt) this.failedResourceCache.delete(cacheKey)
+            if (failedAt) this.failedResourceCache.delete(failKey)
         } else {
-            this.failedResourceCache.delete(cacheKey)
+            this.failedResourceCache.delete(failKey)
         }
 
         // 并发去重：同一资源（网格 + 灯箱 + 下载同时请求）只发起一次下载，
@@ -1609,7 +1636,7 @@ class SnsService {
                                 const p = this.getCacheFilePath(url)
                                 if (existsSync(p)) cachePath = p
                             } catch { /* noop */ }
-                            return { success: true, dataUrl: cachedDataUrl, cachePath }
+                            return { success: true, dataUrl: cachedDataUrl, cachePath, thumbnail: this.thumbnailOnly.has(cacheKey) }
                         }
                     } catch {
                         // ignore and fall through to refetch
@@ -1622,7 +1649,7 @@ class SnsService {
 
         const task = this.fetchAndDecryptImage(url, key).then((result) => {
             if (result.success) {
-                this.failedResourceCache.delete(cacheKey)
+                this.failedResourceCache.delete(failKey)
                 // 如果是视频，返回本地文件路径 (需配合 weport-media:// 自定义协议)
                 if (result.contentType?.startsWith('video/')) {
                     // Return cachePath directly for video
@@ -1632,7 +1659,7 @@ class SnsService {
 
                 if (result.data && result.contentType) {
                     if (!detectImageMime(result.data, '').startsWith('image/')) {
-                        this.rememberFailedResource(cacheKey)
+                        this.rememberFailedResource(failKey)
                         return { success: false, error: '无效图片数据（可能密钥不匹配或缓存损坏）' }
                     }
                     // 网格缩略图：大图经 nativeImage 缩到 720px 再传渲染层，
@@ -1643,7 +1670,9 @@ class SnsService {
                         ? `data:${thumb.mime};base64,${thumb.base64}`
                         : `data:${result.contentType};base64,${result.data.toString('base64')}`
                     this.rememberImageCache(cacheKey, dataUrl)
-                    return { success: true, dataUrl, cachePath: result.cachePath }
+                    if (result.thumbnail) this.thumbnailOnly.add(cacheKey)
+                    else this.thumbnailOnly.delete(cacheKey)
+                    return { success: true, dataUrl, cachePath: result.cachePath, thumbnail: result.thumbnail }
                 }
             }
             return { success: false, status: result.status, error: result.error }
@@ -1653,7 +1682,7 @@ class SnsService {
         return task
     }
 
-    async downloadImage(url: string, key?: string | number): Promise<{ success: boolean; data?: Buffer; contentType?: string; cachePath?: string; error?: string }> {
+    async downloadImage(url: string, key?: string | number): Promise<SnsFetchResult> {
         return this.fetchAndDecryptImage(url, key)
     }
 
@@ -1677,7 +1706,7 @@ class SnsService {
         shouldStop?: () => boolean
         recordCreatedFile?: (filePath: string) => void
         recordCreatedDir?: (dirPath: string) => void
-    }): Promise<{ success: boolean; filePath?: string; postCount?: number; mediaCount?: number; paused?: boolean; stopped?: boolean; error?: string }> {
+    }): Promise<{ success: boolean; filePath?: string; postCount?: number; mediaCount?: number; mediaFailed?: number; paused?: boolean; stopped?: boolean; error?: string }> {
         const { outputDir, format, usernames, keyword, startTime, endTime } = options
         const hasExplicitMediaSelection =
             typeof options.exportImages === 'boolean' ||
@@ -1756,6 +1785,7 @@ class SnsService {
 
             // 2. 如果需要导出媒体，创建 media 子目录并下载
             let mediaCount = 0
+            let mediaFailed = 0
             const mediaDir = join(outputDir, 'media')
 
             if (shouldExportMedia) {
@@ -1772,12 +1802,14 @@ class SnsService {
                 }> = []
                 for (const post of allPosts) {
                     post.media.forEach((media, mi) => {
-                        const isVideo = isVideoUrl(media.url)
-                        if (shouldExportImages && !isVideo && media.url) {
+                        // 分享卡片的 url 是网页或音乐地址，图片只有封面。
+                        const isVideo = !isSnsShareCard(post) && isVideoUrl(media.url)
+                        const imageUrl = isSnsShareCard(post) ? media.thumb : media.url
+                        if (shouldExportImages && !isVideo && imageUrl) {
                             mediaTasks.push({
                                 kind: 'image',
                                 media,
-                                url: media.url,
+                                url: imageUrl,
                                 key: media.key,
                                 postId: post.id,
                                 mi
@@ -1811,6 +1843,7 @@ class SnsService {
                 const concurrency = 5
                 const runTask = async (task: typeof mediaTasks[0]) => {
                     const { media, postId, mi } = task
+                    let saved = false
                     try {
                         const isVideo = task.kind === 'video' || task.kind === 'livephoto' || isVideoUrl(task.url)
                         const ext = isVideo ? 'mp4' : 'jpg'
@@ -1824,7 +1857,7 @@ class SnsService {
                             } else {
                                 ;(media as any).localPath = `media/${fileName}`
                             }
-                            mediaCount++
+                            mediaCount++; saved = true
                         } else {
                             const result = await this.fetchAndDecryptImage(task.url, task.key)
                             if (result.success && result.data) {
@@ -1835,7 +1868,7 @@ class SnsService {
                                 } else {
                                     ;(media as any).localPath = `media/${fileName}`
                                 }
-                                mediaCount++
+                                mediaCount++; saved = true
                             } else if (result.success && result.cachePath) {
                                 const cachedData = await readFile(result.cachePath)
                                 recordCreatedFileBeforeWrite(filePath)
@@ -1845,12 +1878,13 @@ class SnsService {
                                 } else {
                                     ;(media as any).localPath = `media/${fileName}`
                                 }
-                                mediaCount++
+                                mediaCount++; saved = true
                             }
                         }
                     } catch (e) {
                         console.warn(`[SnsExport] 媒体下载失败: ${task.url}`, e)
                     }
+                    if (!saved) mediaFailed++
                     done++
                     progressCallback?.({ current: done, total: mediaTasks.length, status: `正在下载媒体 (${done}/${mediaTasks.length})...` })
                 }
@@ -2053,7 +2087,7 @@ class SnsService {
 
             progressCallback?.({ current: allPosts.length, total: allPosts.length, status: '导出完成！' })
 
-            return { success: true, filePath: outputFilePath, postCount: allPosts.length, mediaCount }
+            return { success: true, filePath: outputFilePath, postCount: allPosts.length, mediaCount, mediaFailed }
         } catch (e: any) {
             console.error('[SnsExport] 导出失败:', e)
             return { success: false, error: e.message || String(e) }
@@ -2316,7 +2350,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 <div class="container">
     <div class="feed-hd"><h2>朋友圈</h2><span class="info">共 ${posts.length} 条${filterInfo ? ` · ${filterInfo}` : ''}</span></div>
     ${postsHtml}
-    <div class="ft">由 WeFlow 导出 · ${new Date().toLocaleString('zh-CN')}</div>
+    <div class="ft">由 Weport 导出 · ${new Date().toLocaleString('zh-CN')}</div>
 </div>
 <div class="lb" id="lb" onclick="closeLb()"><img id="lbi" src=""></div>
 <button class="btt" id="btt" onclick="scrollTo({top:0,behavior:'smooth'})">↑</button>
@@ -2330,251 +2364,104 @@ window.addEventListener('scroll',function(){document.getElementById('btt').class
 </html>`
     }
 
-    private async fetchAndDecryptImage(url: string, key?: string | number): Promise<{ success: boolean; data?: Buffer; contentType?: string; cachePath?: string; status?: number; error?: string }> {
+    /** 微信在本机保存的同一张图片；没有副本或无法解密时返回 null。 */
+    private async readWeChatCopy(url: string, copy: SnsCopy): Promise<{ data: Buffer; contentType: string } | null> {
+        const id = this.mediaIndex.find(url)
+        if (!id) return null
+        try {
+            const data = await imageDecryptService.decryptLocalImage((accountDir) => snsCopyPath(accountDir, id, copy))
+            const contentType = data ? detectImageMime(data, '') : ''
+            return data && contentType.startsWith('image/') ? { data, contentType } : null
+        } catch (error) {
+            console.warn('[SnsService] 读取微信本地图片失败:', error)
+            return null
+        }
+    }
+
+    /** 取图顺序：Weport 缓存 → 微信本地原图 → CDN → 微信本地缩略图。 */
+    private async fetchAndDecryptImage(url: string, key?: string | number): Promise<SnsFetchResult> {
+        const local = !!url && !isVideoUrl(url)
+        const cachePath = local ? this.getCacheFilePath(url) : ''
+        if (local && !existsSync(cachePath)) {
+            const full = await this.readWeChatCopy(url, 'full')
+            if (full) {
+                const saved = await writeFile(cachePath, full.data).then(() => true, () => false)
+                return { success: true, ...full, ...(saved ? { cachePath } : {}) }
+            }
+        }
+        const result = await this.fetchFromCdn(url, key)
+        if (result.success || !local) return result
+        const thumb = await this.readWeChatCopy(url, 'thumb')
+        return thumb ? { success: true, ...thumb, thumbnail: true } : result
+    }
+
+    private async fetchFromCdn(url: string, key?: string | number): Promise<SnsFetchResult> {
         if (!url) return { success: false, error: 'url 不能为空' }
 
         const isVideo = isVideoUrl(url)
         const cachePath = this.getCacheFilePath(url)
         // 失败快速失败缓存键（与 proxyImage 一致）
-        const failKey = `${this.normalizeCacheUrl(url)}|${key ?? ''}`
+        const failKey = this.failureKey(url, key)
         this.migrateLegacyCacheFile(url, cachePath)
 
-        // 1. 优先尝试从当前缓存目录读取
         if (existsSync(cachePath)) {
             try {
-                // 对于视频，不读取整个文件到内存，只确认存在即可
                 if (isVideo) {
-                    return { success: true, cachePath, contentType: 'video/mp4' }
-                }
-
-                const data = await readFile(cachePath)
-                if (!detectImageMime(data, '').startsWith('image/')) {
-                    // 旧版本可能把未解密内容写入缓存；发现无效图片头时删除并重新拉取。
-                    try { unlinkSync(cachePath) } catch { }
+                    if (await hasMp4Header(cachePath)) return { success: true, cachePath, contentType: 'video/mp4' }
                 } else {
-                    const contentType = detectImageMime(data)
-                    return { success: true, data, contentType, cachePath }
+                    const data = await readFile(cachePath)
+                    const contentType = detectImageMime(data, '')
+                    if (contentType.startsWith('image/')) return { success: true, data, contentType, cachePath }
                 }
+                // 旧版本可能把未解密或不完整的内容写入缓存，删除后重新下载。
+                unlinkSync(cachePath)
             } catch (e) {
                 console.warn(`[SnsService] 读取缓存失败: ${cachePath}`, e)
             }
         }
 
-        if (isVideo) {
-            // 视频专用下载逻辑 (下载 -> 解密 -> 缓存)
-            return withCdnSlot(() => new Promise(async (resolve) => {
-                const tmpPath = join(require('os').tmpdir(), `sns_video_${Date.now()}_${Math.random().toString(36).slice(2)}.enc`)
-
-                try {
-                    const https = require('https')
-                    const urlObj = new URL(url)
-                    const fs = require('fs')
-
-                    const fileStream = fs.createWriteStream(tmpPath)
-
-                    const options = {
-                        hostname: urlObj.hostname,
-                        path: urlObj.pathname + urlObj.search,
-                        method: 'GET',
-                        headers: {
-                            'User-Agent': 'MicroMessenger Client',
-                            'Accept': '*/*',
-                            // 'Accept-Encoding': 'gzip, deflate, br', // 视频流通常不压缩，去掉以免 stream 处理复杂
-                            'Connection': 'keep-alive'
-                        }
-                    }
-
-                    const req = https.request(options, (res: any) => {
-                        if (res.statusCode !== 200 && res.statusCode !== 206) {
-                            fileStream.close()
-                            fs.unlink(tmpPath, () => { }) // 删除临时文件
-                            // 4xx 等确定性失败记住 5 分钟，避免反复重试；5xx 留给下次重试
-                            if (Number(res.statusCode) < 500) this.rememberFailedResource(failKey)
-                            resolve({ success: false, status: res.statusCode, error: `HTTP ${res.statusCode}` })
-                            return
-                        }
-
-                        res.pipe(fileStream)
-                        fileStream.on('finish', async () => {
-                            fileStream.close()
-
-                            try {
-                                const encryptedBuffer = await readFile(tmpPath)
-                                const raw = encryptedBuffer // 引用，方便后续操作
-
-
-                                if (key && String(key).trim().length > 0) {
-                                    try {
-                                        const keyText = String(key).trim()
-                                        let keystream: Buffer
-
-                                        try {
-                                            keystream = await this.generateKeystreamSafe(keyText, 131072)
-                                        } catch (wasmErr) {
-                                            resolve({
-                                                success: false,
-                                                error: `视频解密组件不可用: ${String((wasmErr as Error)?.message || wasmErr)}`,
-                                            })
-                                            try { await import('fs/promises').then(fs => fs.unlink(tmpPath)) } catch { /* noop */ }
-                                            return
-                                        }
-
-                                        const decryptLen = Math.min(keystream.length, raw.length)
-
-                                        // XOR 解密（32 位字级运算，约 4 倍速于逐字节循环）
-                                        xorInPlace(raw, keystream, decryptLen)
-
-                                        // 验证 MP4 签名 ('ftyp' at offset 4)
-                                        const ftyp = raw.subarray(4, 8).toString('ascii')
-                                        if (ftyp !== 'ftyp') {
-                                            // 可以在此处记录解密可能失败的标记，但不打印详细 hex
-                                        }
-                                    } catch (err) {
-                                        console.error(`[SnsService] 视频解密出错: ${err}`)
-                                    }
-                                }
-
-                                // 写入最终缓存 (覆盖)
-                                await writeFile(cachePath, raw)
-
-                                // 删除临时文件
-                                try { await import('fs/promises').then(fs => fs.unlink(tmpPath)) } catch (e) { }
-
-                                resolve({ success: true, data: raw, contentType: 'video/mp4', cachePath })
-                            } catch (e: any) {
-                                console.error(`[SnsService] 视频处理失败:`, e)
-                                resolve({ success: false, error: e.message })
-                            }
-                        })
-                    })
-
-                    req.on('error', (e: any) => {
-                        fs.unlink(tmpPath, () => { })
-                        resolve({ success: false, error: e.message })
-                    })
-
-                    req.setTimeout(30000, () => {
-                        req.destroy()
-                        fs.unlink(tmpPath, () => { })
-                        resolve({ success: false, error: '请求超时' })
-                    })
-
-                    req.end()
-
-                } catch (e: any) {
-                    resolve({ success: false, error: e.message })
-                }
-            }))
-        }
-
-        // 图片逻辑 (保持流式处理)
-        return withCdnSlot(() => new Promise((resolve) => {
-            try {
-                const https = require('https')
-                const zlib = require('zlib')
-                const urlObj = new URL(url)
-
-                const options = {
-                    hostname: urlObj.hostname,
-                    path: urlObj.pathname + urlObj.search,
-                    method: 'GET',
-                    headers: {
-                        'User-Agent': 'MicroMessenger Client',
-                        'Accept': '*/*',
-                        'Accept-Encoding': 'gzip, deflate, br',
-                        'Accept-Language': 'zh-CN,zh;q=0.9',
-                        'Connection': 'keep-alive'
-                    }
-                }
-
-                const req = https.request(options, (res: any) => {
-                    if (res.statusCode !== 200 && res.statusCode !== 206) {
-                        console.error(`[SnsService] CDN 请求失败: HTTP ${res.statusCode}`)
-                        // 4xx 等确定性失败记住 5 分钟，避免反复重试；5xx 留给下次重试
-                        if (Number(res.statusCode) < 500) this.rememberFailedResource(failKey)
-                        resolve({ success: false, status: res.statusCode, error: `HTTP ${res.statusCode}` })
-                        return
-                    }
-
-                    const chunks: Buffer[] = []
-                    let stream = res
-
-                    const encoding = res.headers['content-encoding']
-                    if (encoding === 'gzip') stream = res.pipe(zlib.createGunzip())
-                    else if (encoding === 'deflate') stream = res.pipe(zlib.createInflate())
-                    else if (encoding === 'br') stream = res.pipe(zlib.createBrotliDecompress())
-
-                    stream.on('data', (chunk: Buffer) => chunks.push(chunk))
-                    stream.on('end', async () => {
-                        const raw = Buffer.concat(chunks)
-                        const xEnc = String(res.headers['x-enc'] || '').trim()
-
-                        let decoded = raw
-                        const rawMagicMime = detectImageMime(raw, '')
-
-                        // 图片逻辑：原始数据已是有效图片（CDN 未加密内容）时跳过解密，
-                        // 省去整段 keystream 生成与 XOR（大图可省数百 ms）
-                        const shouldDecrypt = (xEnc === '1' || !!key) && key !== undefined && key !== null && String(key).trim().length > 0 && !rawMagicMime.startsWith('image/')
-                        if (shouldDecrypt) {
-                            try {
-                                const keyStr = String(key).trim()
-                                if (/^\d+$/.test(keyStr)) {
-                                    // 使用 WASM 版本的 Isaac64 解密图片
-                                    // 修正逻辑：使用带 reverse 且修正了 8字节对齐偏移的 getKeystream
-                                    const keystream = await this.generateKeystreamSafe(keyStr, raw.length)
-
-                                    const decrypted = Buffer.allocUnsafe(raw.length)
-                                    // XOR 解密（32 位字级运算，约 4 倍速于逐字节循环）
-                                    xorInto(decrypted, raw, keystream)
-
-                                    const decryptedMagicMime = detectImageMime(decrypted, '')
-                                    if (decryptedMagicMime.startsWith('image/')) {
-                                        decoded = decrypted
-                                    } else if (!rawMagicMime.startsWith('image/')) {
-                                        decoded = decrypted
-                                    }
-                                }
-                            } catch (e) {
-                                // keystream 组件不可用是确定性问题：直接快速失败，
-                                // 不回退到纯 TS ISAAC64（与 wasm 语义不一致 → 乱码）
-                                this.rememberFailedResource(failKey)
-                                resolve({ success: false, error: `图片解密组件不可用: ${String((e as Error)?.message || e)}` })
-                                return
-                            }
-                        }
-
-                        const decodedMagicMime = detectImageMime(decoded, '')
-                        if (!decodedMagicMime.startsWith('image/')) {
-                            console.error(`[SnsService] 图片解密失败: 原始mime=${rawMagicMime}, 解密后mime=${decodedMagicMime}`)
-                            // 密钥不匹配/资源损坏是确定性失败，5 分钟内快速失败不再重试
-                            this.rememberFailedResource(failKey)
-                            resolve({ success: false, error: '图片解密失败：无法识别图片格式' })
-                            return
-                        }
-
-                        // 写入磁盘缓存
-                        try {
-                            await writeFile(cachePath, decoded)
-                        } catch (e) {
-                            console.warn(`[SnsService] 写入缓存失败: ${cachePath}`, e)
-                        }
-
-                        const contentType = detectImageMime(decoded, (res.headers['content-type'] || 'image/jpeg') as string)
-                        resolve({ success: true, data: decoded, contentType, cachePath })
-                    })
-                    stream.on('error', (e: any) => resolve({ success: false, error: e.message }))
-                })
-
-                req.on('error', (e: any) => resolve({ success: false, error: e.message }))
-                req.setTimeout(30000, () => {
-                    req.destroy()
-                    resolve({ success: false, error: '请求超时' })
-                })
-                req.end()
-            } catch (e: any) {
-                resolve({ success: false, error: e.message })
+        return (isVideo ? withVideoSlot : withImageSlot)(async () => {
+            const download = await downloadSnsMedia(url)
+            if (!download.ok) {
+                // 4xx 等确定性失败记住 5 分钟，避免反复重试；其余留给下次重试
+                if (download.status && download.status < 500) this.rememberFailedResource(failKey)
+                return { success: false, status: download.status, error: download.error }
             }
-        }))
+
+            const valid = (data: Buffer) => isVideo ? isMp4(data) : detectImageMime(data, '').startsWith('image/')
+            const keyText = String(key ?? '').trim()
+            let data = download.data
+            if (!valid(data) && /^\d+$/.test(keyText)) {
+                try {
+                    // 视频只加密开头 128 KB，图片整张加密。
+                    const keystream = await this.generateKeystreamSafe(keyText, isVideo ? 131072 : data.length)
+                    const decrypted = Buffer.from(data)
+                    xorInPlace(decrypted, keystream, Math.min(keystream.length, decrypted.length))
+                    data = decrypted
+                } catch (e) {
+                    // keystream 组件不可用是确定性问题：不回退到纯 TS ISAAC64（与 wasm 语义不一致 → 乱码）
+                    this.rememberFailedResource(failKey)
+                    return { success: false, error: `${isVideo ? '视频' : '图片'}解密组件不可用: ${String((e as Error)?.message || e)}` }
+                }
+            }
+            if (!valid(data)) {
+                this.rememberFailedResource(failKey)
+                return { success: false, error: isVideo ? '视频解密失败：无法识别视频格式' : '图片解密失败：无法识别图片格式' }
+            }
+
+            const contentType = isVideo ? 'video/mp4' : detectImageMime(data, download.contentType || 'image/jpeg')
+            try {
+                // 先写临时文件再改名：中途退出不会留下半个缓存文件。
+                const partial = `${cachePath}.${crypto.randomBytes(4).toString('hex')}.part`
+                await writeFile(partial, data)
+                await rename(partial, cachePath)
+            } catch (e) {
+                console.warn(`[SnsService] 写入缓存失败: ${cachePath}`, e)
+                // 视频只能从磁盘播放，写入失败就是失败。
+                if (isVideo) return { success: false, error: '无法写入视频缓存，请检查磁盘空间' }
+            }
+            return { success: true, data, contentType, cachePath }
+        })
     }
 
     /** 判断 buffer 是否为有效图片头 */

@@ -114,9 +114,9 @@ export function describeRelativeTime(ms: number, nowMs: number = Date.now()): st
 }
 
 export const CATCH_UP_OPTIONS: Array<{ id: WeBotCatchUp; label: string; hint: string }> = [
-  { id: 'once', label: '补最近一次', hint: '机器休眠后，补跑最近错过的那次（推荐）' },
+  { id: 'once', label: '补最近一次', hint: '补上最近错过的一次（推荐）' },
   { id: 'skip', label: '不补跑', hint: '错过就跳过，等下一个周期' },
-  { id: 'all', label: '全部补齐', hint: '把错过的每次都跑一遍（最多 5 次）' },
+  { id: 'all', label: '全部补齐', hint: '补上每一次（最多 5 次）' },
 ]
 
 export const WEEKDAY_OPTIONS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']

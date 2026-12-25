@@ -45,7 +45,7 @@ async function resizeMessageImage(base64: string, maxEdge: number): Promise<{ da
 function messageImage(request: MessageImageRequest) {
   const deps: MessageImageDeps = {
     getMessage: (identity) => chatService.getMessageByIdentity(identity),
-    getImageData: (identity) => chatService.getImageDataByIdentity(identity),
+    getImageData: (identity) => chatService.getImageDataByIdentity(identity, { excludeThumbnail: true }),
     resize: resizeMessageImage,
   }
   return loadMessageImage(request, deps)

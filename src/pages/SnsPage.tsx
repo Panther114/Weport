@@ -3,7 +3,7 @@ import { readTimelinePage, type TimelineCursor } from '../utils/snsPagination'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
-  CheckSquare,
+  ArrowUp,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -14,7 +14,6 @@ import {
   Search,
   ShieldCheck,
   ShieldOff,
-  Trash2,
   Users2,
   X,
 } from 'lucide-react'
@@ -27,13 +26,17 @@ import { SnsPreviewLightbox } from '../components/sns/SnsPreviewLightbox'
 import { ContactSnsTimelineDialog } from '../components/sns/ContactSnsTimelineDialog'
 import { SnsExportDialog } from '../components/sns/SnsExportDialog'
 import { useEscape } from '../utils/useEscape'
+import { formatTimeOfDay } from '../utils/clockTime'
 import FloatingLayer from '../components/ui/FloatingLayer'
 import { EmptyState } from '../components/EmptyState'
-import { isSnsVideoUrl } from '../utils/snsParse'
+import { snsPreviewId, snsPreviewItems, type SnsPreviewItem } from '../utils/snsMedia'
+import '../components/sns/sns.css'
 import { useLiveTask } from '../hooks/useLiveTask'
 import { LIVE_TASK, liveTask } from '../utils/liveTask'
 
 const PAGE_SIZE = 20
+/** 与 sns.css 的 .sns-author 高度一致。 */
+const AUTHOR_ROW = 32
 const SNS_PAGE_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const SNS_PAGE_CACHE_POST_LIMIT = 200
 const SNS_AUTHOR_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -93,10 +96,9 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   const [antiDelete, setAntiDelete] = useState<'unknown' | 'installed' | 'uninstalled'>('unknown')
   const [protection, setProtection] = useState<Awaited<ReturnType<Window['electronAPI']['sns']['getProtectionState']>>['state']>(null)
   const [antiDeleteBusy, setAntiDeleteBusy] = useState(false)
-  const setAntiDeleteFeedback = useCallback((value: { error: boolean; message: string } | null) => {
-    if (value) pushToast(value.error ? 'err' : 'info', value.message, undefined, undefined, { key: 'sns-protection' })
-  }, [])
   const antiDeleteOperationRef = useRef(false)
+  /** 本次停留期间是否在等待微信退出：只有等到结果时才需要告诉用户。 */
+  const awaitingProtectionRef = useRef(false)
   const [migration, setMigration] = useState<CacheMigrationStatus | null>(null)
   const migrationTask = useLiveTask(LIVE_TASK.snsCacheMigration)
   const migrationBusy = migrationTask.status === 'running'
@@ -107,15 +109,17 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
           total: Math.max(0, Number(migrationTask.detail?.total) || 0),
           status:
             migrationTask.status === 'failed'
-              ? migrationTask.error || migrationTask.message || '迁移失败'
-              : migrationTask.message || '准备迁移…',
+              ? migrationTask.error || migrationTask.message || '整理失败'
+              : migrationTask.message || '正在准备…',
         }
       : null
   const [exportOpen, setExportOpen] = useState(false)
   const [authorDialog, setAuthorDialog] = useState<SnsAuthor | null>(null)
   const [debugPost, setDebugPost] = useState<SnsPost | null>(null)
-  const [previewItems, setPreviewItems] = useState<Array<{ src: string; isVideo?: boolean }>>([])
-  const [previewIndex, setPreviewIndex] = useState(-1)
+  // 按媒体标识而不是下标定位：查看期间自动刷新会在列表前面插入新动态。
+  const [preview, setPreview] = useState<SnsPreviewItem | string | null>(null)
+  const previewItems = useMemo(() => (typeof preview === 'string' ? snsPreviewItems(posts) : preview ? [preview] : []), [posts, preview])
+  const previewIndex = typeof preview === 'string' ? previewItems.findIndex((item) => item.id === preview) : preview ? 0 : -1
   const [hasNewer, setHasNewer] = useState(false)
   const [refreshSpin, setRefreshSpin] = useState(false)
   const [showJumpPopover, setShowJumpPopover] = useState(false)
@@ -129,9 +133,10 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   postsRef.current = posts
   const feedRef = useRef<HTMLDivElement | null>(null)
   const jumpPopoverRef = useRef<HTMLDivElement | null>(null)
-  /** 日历浮层的锚点：`.sns-sidebar-date` 是侧栏里那一刻的定位基准 */
-  const dateAnchorRef = useRef<HTMLDivElement | null>(null)
+  const dateAnchorRef = useRef<HTMLButtonElement | null>(null)
   const virtuosoRef = useRef<VirtuosoHandle | null>(null)
+  /** 递增即取消正在进行的位置保持（用户滚动或筛选条件变化）。 */
+  const holdRef = useRef(0)
   const loadingRef = useRef(false)
   const cursorRef = useRef<TimelineCursor | null>(null)
   const [lastRead, setLastRead] = useState(0)
@@ -139,8 +144,6 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   const requestSeqRef = useRef(0)
   const scrollAdjustmentRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null)
   const autoRefreshTimer = useRef<number | undefined>(undefined)
-  // 媒体解密产物注册表：postId:mediaIndex → 本地可显示地址（灯箱复用）
-  const previewSrcsRef = useRef<Map<string, { src: string; isVideo?: boolean }>>(new Map())
   // 时间跳转月份计数缓存（monthKey → 日期计数）
   const jumpDateCountsCacheRef = useRef<Map<string, Record<string, number>>>(new Map())
   // 朋友圈页缓存作用域（按账号隔离）
@@ -149,9 +152,11 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
 
   const activeUsernames = useMemo(() => Array.from(selected), [selected])
   const scopeKey = useMemo(
-    () => `${activeUsernames.join(',')}|${keyword}|${searchComments ? 'c' : ''}|${dateJump ? `${dateJump.start}-${dateJump.end}` : ''}`,
-    [activeUsernames, keyword, searchComments, dateJump],
+    () => `${activeUsernames.join(',')}|${keyword}|${dateJump ? `${dateJump.start}-${dateJump.end}` : ''}`,
+    [activeUsernames, keyword, dateJump],
   )
+  // 没有关键词时「含评论」不影响结果。
+  const commentSearch = searchComments && !!keyword
   // 发布者侧栏搜索：只过滤列表显示，不影响动态流查询（中英/拼音前缀按 displayName 匹配）
   const authorKw = authorSearch.trim().toLowerCase()
   const visibleAuthors = useMemo(() => {
@@ -331,7 +336,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
 
   // ------------------------------------------------------------------ 时间线
   const fetchChunk = useCallback((limit: number, cursor: TimelineCursor, seq: number, start = dateJump?.start || 0) => {
-    const search = searchComments && keyword ? keyword.toLowerCase() : ''
+    const search = commentSearch ? keyword.toLowerCase() : ''
     return readTimelinePage<SnsPost>(
       (size, at) => window.electronAPI.sns.getTimeline(size, at.offset,
         activeUsernames.length ? activeUsernames : undefined, search ? '' : keyword, start, at.end),
@@ -340,7 +345,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
         !!post.comments?.some(c => (c.content || '').toLowerCase().includes(search)) : undefined,
       () => requestSeqRef.current === seq,
     )
-  }, [activeUsernames, keyword, searchComments, dateJump])
+  }, [activeUsernames, keyword, commentSearch, dateJump])
 
   const loadTimeline = useCallback(async (reset: boolean, initial = false) => {
     if (loadingRef.current && !reset) return
@@ -360,7 +365,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       const previous = reset ? [] : postsRef.current
       const seen = new Set(previous.map(p => p.id))
       const merged = [...previous, ...rows.filter(p => !seen.has(p.id))]
-      if (next && merged.length === previous.length) throw Error('分页未推进，请刷新动态流')
+      if (next && merged.length === previous.length) throw Error('加载中断，请刷新')
       cursorRef.current = next
       setPosts(merged)
       setHasMore(!!next)
@@ -414,6 +419,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   }, [dateJump, fetchChunk, persistPageCache])
 
   useEffect(() => {
+    holdRef.current++
     setPosts([])
     setLastRead(0)
     setHasMore(false)
@@ -430,6 +436,70 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey])
 
+  /** 把某一行保持在列表顶部的固定偏移处；未测量过的行高会让一次滚动不够准，逐帧校正到稳定。 */
+  const holdPosition = (id: string, offset: number) => {
+    const hold = ++holdRef.current
+    let frames = 0
+    let settled = 0
+    const step = () => {
+      const scroller = feedElRef.current
+      const index = postsRef.current.findIndex((post) => post.id === id)
+      if (!scroller || index < 0 || hold !== holdRef.current || settled >= 6 || frames++ > 60) return
+      const row = scroller.querySelector<HTMLElement>(`[data-index="${index}"]`)
+      if (row) {
+        const drift = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset
+        settled = Math.abs(drift) < 2 ? settled + 1 : 0
+        if (settled === 0) scroller.scrollTop += drift
+      } else virtuosoRef.current?.scrollToIndex({ index, align: 'start' })
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+
+  /** 切换「含评论」只增减匹配项：已读范围就地更新，屏幕上的动态保持原位。 */
+  const refineComments = useCallback(async () => {
+    const existing = postsRef.current
+    if (!existing.length) return loadTimeline(true)
+    const seq = ++requestSeqRef.current
+    loadingRef.current = true
+    setFeedLoading(true)
+    setFeedError(null)
+    try {
+      const oldest = existing[existing.length - 1].createTime
+      const { rows } = await fetchChunk(Infinity, { end: dateJump?.end || 0, offset: 0 }, seq, oldest)
+      if (seq !== requestSeqRef.current) return
+      const index = new Map(rows.map((post, at) => [post.id, at]))
+      const scroller = feedElRef.current
+      const top = scroller?.getBoundingClientRect().top ?? 0
+      const anchor = [...(scroller?.querySelectorAll<HTMLElement>('[data-index]') || [])]
+        .map((node) => ({ id: postsRef.current[Number(node.dataset.index)]?.id, rect: node.getBoundingClientRect() }))
+        .find(({ id, rect }) => id !== undefined && rect.bottom > top && index.has(id))
+      cursorRef.current = { end: oldest, offset: rows.filter((post) => post.createTime === oldest).length }
+      setPosts(rows)
+      setHasMore(true)
+      if (anchor) holdPosition(anchor.id!, anchor.rect.top - top)
+    } catch (error) {
+      if (seq === requestSeqRef.current) {
+        retryRef.current = 'refresh'
+        setFeedError(error instanceof Error ? error.message : String(error))
+      }
+    } finally {
+      if (seq === requestSeqRef.current) {
+        loadingRef.current = false
+        setFeedLoading(false)
+      }
+    }
+  }, [dateJump, fetchChunk, loadTimeline])
+
+  const refinedRef = useRef({ scopeKey, commentSearch })
+  useEffect(() => {
+    const previous = refinedRef.current
+    refinedRef.current = { scopeKey, commentSearch }
+    if (previous.scopeKey === scopeKey && previous.commentSearch !== commentSearch) void refineComments()
+    // 只响应开关；关键词等其他条件变化由上面的重新读取负责。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey, commentSearch])
+
   const readAntiDeleteState = useCallback(async () => {
     const result = await window.electronAPI.sns.checkBlockDeleteTrigger()
     if (!result.success || typeof result.installed !== 'boolean') {
@@ -438,21 +508,25 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
     return result.installed ? 'installed' as const : 'uninstalled' as const
   }, [])
 
-  const refreshAntiDeleteState = useCallback(async () => {
+  /** 状态常驻显示在按钮上；只有用户主动操作才弹出提示。 */
+  const announceProtection = useCallback((kind: 'ok' | 'info' | 'err', title: string, body?: string) => {
+    pushToast(kind, title, body, undefined, { key: 'sns-protection' })
+  }, [])
+
+  const refreshAntiDeleteState = useCallback(async (byUser = false) => {
     if (antiDeleteOperationRef.current) return
     antiDeleteOperationRef.current = true
     setAntiDeleteBusy(true)
-    setAntiDeleteFeedback(null)
     try {
       setAntiDelete(await readAntiDeleteState())
     } catch (error) {
       setAntiDelete('unknown')
-      setAntiDeleteFeedback({ error: true, message: `检查防删除状态失败：${error instanceof Error ? error.message : String(error)}` })
+      if (byUser) announceProtection('err', '无法读取防删除状态', error instanceof Error ? error.message : String(error))
     } finally {
       antiDeleteOperationRef.current = false
       setAntiDeleteBusy(false)
     }
-  }, [readAntiDeleteState])
+  }, [readAntiDeleteState, announceProtection])
 
   useEffect(() => {
     let active = true
@@ -460,25 +534,23 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
     const poll = async () => {
       try {
         const result = await window.electronAPI.sns.getProtectionState(accountId)
-        if (!active) return
-        if (!result.success) throw new Error(result.error || '账号已改变')
+        if (!active || !result.success) return
         setProtection(result.state)
         if (result.state?.pending) {
-          setAntiDeleteFeedback({ error: Boolean(result.state.error), message: result.state.error
-            ? `自动设置暂未完成：${result.state.error}；将稍后重试。`
-            : `已安排${result.state.desired ? '开启' : '关闭'}防删除；退出微信后会自动备份并应用，无需再次点击。` })
+          awaitingProtectionRef.current = true
           timer = setTimeout(() => void poll(), 3000)
         } else if (result.state) {
           const verified = await readAntiDeleteState()
           if (!active) return
           setAntiDelete(verified)
-          setAntiDeleteFeedback({ error: false, message: verified === 'installed' ? '防删除已开启，当前状态已确认' : '防删除已关闭，当前状态已确认' })
+          if (awaitingProtectionRef.current) announceProtection('ok', verified === 'installed' ? '防删除已开启' : '防删除已关闭')
+          awaitingProtectionRef.current = false
         }
-      } catch (error) { if (active) setAntiDeleteFeedback({ error: true, message: `读取自动保护状态失败：${String(error)}` }) }
+      } catch { /* 按钮会显示为“无法读取”，点击可重试。 */ }
     }
     void poll()
     return () => { active = false; if (timer) clearTimeout(timer) }
-  }, [accountId, protection?.requestId, readAntiDeleteState])
+  }, [accountId, protection?.requestId, readAntiDeleteState, announceProtection])
 
   // 首次挂载：先秒开页缓存，再加载真实数据
   useEffect(() => {
@@ -567,7 +639,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
           counts[key] = (counts[key] || 0) + 1
         }
         if (res.timeline.length < 200) break
-        if (before === seen.size) throw Error('日历分页未前进')
+        if (before === seen.size) throw Error('日期加载失败，请重试')
         offset += res.timeline.length
       }
       jumpDateCountsCacheRef.current.set(monthKey, counts)
@@ -627,9 +699,12 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
     })
   }
 
-  const applyKeyword = () => {
-    setKeyword(keywordDraft.trim())
-  }
+  const composingRef = useRef(false)
+  useEffect(() => {
+    if (composingRef.current) return
+    const timer = window.setTimeout(() => setKeyword(keywordDraft.trim()), 400)
+    return () => window.clearTimeout(timer)
+  }, [keywordDraft])
 
   const clearFilters = () => {
     setSelected(new Set())
@@ -642,38 +717,30 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   const toggleAntiDelete = async () => {
     if (antiDeleteOperationRef.current) return
     if (antiDelete === 'unknown' && !protection?.pending) {
-      await refreshAntiDeleteState()
+      await refreshAntiDeleteState(true)
       return
     }
     const enabling = protection?.pending ? !protection.desired : antiDelete !== 'installed'
     antiDeleteOperationRef.current = true
     setAntiDeleteBusy(true)
-    setAntiDeleteFeedback(null)
-    let operationApplied = false
     try {
       const result = enabling
         ? await window.electronAPI.sns.installBlockDeleteTrigger(accountId)
         : await window.electronAPI.sns.uninstallBlockDeleteTrigger(accountId)
-      if (!result.success) throw new Error(result.error || '操作失败，请重试')
+      if (!result.success) throw new Error(result.error || '请稍后重试')
       if (result.pending) {
         const queued = await window.electronAPI.sns.getProtectionState(accountId)
         setProtection(queued.state)
-        setAntiDeleteFeedback({ error: false, message: `已安排${enabling ? '开启' : '关闭'}防删除；退出微信后会自动备份并应用，无需再次点击。` })
+        announceProtection('info', `退出微信后将自动${enabling ? '开启' : '关闭'}防删除`, '微信运行时无法修改数据库，无需再次点击。')
         return
       }
-      operationApplied = true
       const verified = await readAntiDeleteState()
       setAntiDelete(verified)
-      if ((verified === 'installed') !== enabling) {
-        setAntiDeleteFeedback({ error: true, message: '操作后的防删除状态未改变，请重试' })
-      } else {
-        setAntiDeleteFeedback({ error: false, message: enabling ? '防删除已开启，当前状态已确认' : '防删除已关闭，当前状态已确认' })
-      }
+      if ((verified === 'installed') !== enabling) throw new Error('设置没有生效，请重试')
+      announceProtection('ok', enabling ? '防删除已开启' : '防删除已关闭', enabling ? '好友删除的动态会继续保留在本机。' : undefined)
     } catch (error) {
-      setAntiDelete('unknown')
-      const reason = error instanceof Error ? error.message : String(error)
-      const outcome = operationApplied ? '防删除操作已完成，但状态确认失败' : `${enabling ? '开启' : '关闭'}防删除失败`
-      setAntiDeleteFeedback({ error: true, message: `${outcome}：${reason}。点击上方按钮重新检查状态。` })
+      setAntiDelete(await readAntiDeleteState().catch(() => 'unknown' as const))
+      announceProtection('err', `防删除${enabling ? '开启' : '关闭'}失败`, error instanceof Error ? error.message : String(error))
     } finally {
       antiDeleteOperationRef.current = false
       setAntiDeleteBusy(false)
@@ -688,7 +755,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
   const startMigration = async () => {
     const task = liveTask(LIVE_TASK.snsCacheMigration)
     if (task.getState().status === 'running') return
-    task.start('准备迁移…')
+    task.start('正在准备…')
     task.update({
       status: 'running',
       stage: 'copying',
@@ -711,12 +778,12 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       if (r.success) {
         task.update({ status: 'done', progress: 100, message: '' })
       } else {
-        const message = r.error || '迁移失败'
+        const message = r.error || '整理失败'
         task.update({ status: 'failed', error: message, message })
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      const text = message || '迁移失败'
+      const text = message || '整理失败'
       task.update({ status: 'failed', error: text, message: text })
     } finally {
       off?.()
@@ -735,39 +802,6 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       window.setTimeout(() => setRefreshSpin(false), 300)
     }
   }
-
-  // 预览：构建跨帖媒体列表并定位（稳定回调，配合 React.memo 减少重渲染）
-  const handlePreviewPost = useCallback((post: SnsPost, src: string, isVideo?: boolean, _live?: string, mediaIndex?: number) => {
-    if (typeof mediaIndex === 'number') {
-      // 记录该条媒体的解密产物（全图本地文件/视频本地文件）：
-      // 灯箱必须用解密后的本地地址，否则直接加载 CDN 密文 URL → 无法显示
-      if (src) previewSrcsRef.current.set(`${post.id}:${mediaIndex}`, { src, isVideo })
-      const list = postsRef.current
-      let base = 0
-      for (const p of list) {
-        if (p.id === post.id) break
-        base += p.media.length
-      }
-      const allItems: Array<{ src: string; isVideo?: boolean }> = []
-      // 注册表键是「post.id + 该帖内媒体下标」，重建时必须用同款键查询；
-      // 此前误用全局下标，第一帖之后的媒体全部查不到本地解密产物，
-      // 灯箱退回原始 CDN 密文 URL → 图片无法查看
-      for (const p of list) {
-        p.media.forEach((m, mediaIdx) => {
-          const known = previewSrcsRef.current.get(`${p.id}:${mediaIdx}`)
-          allItems.push({
-            src: known?.src || m.thumb || m.url,
-            isVideo: known?.isVideo ?? isSnsVideoUrl(m.url),
-          })
-        })
-      }
-      setPreviewItems(allItems)
-      setPreviewIndex(base + mediaIndex)
-    } else {
-      setPreviewItems([{ src, isVideo }])
-      setPreviewIndex(0)
-    }
-  }, [])
 
   const handleDeletePost = useCallback((postId: string) => {
     setPosts((prev) => prev.filter((p) => p.id !== postId))
@@ -804,7 +838,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       // 浮层渲染在 body 下（不在 jumpPopoverRef 内），两处都要看
       if (jumpPopoverRef.current?.contains(node)) return
       if ((node as HTMLElement).closest?.('.sns-calendar-layer')) return
-      if ((node as HTMLElement).closest?.('.sns-sidebar-date')) return
+      if (dateAnchorRef.current?.contains(node)) return
       setShowJumpPopover(false)
     }
     document.addEventListener('mousedown', onDown)
@@ -821,42 +855,28 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
    * 自己塌成 4px（实测过）。所以这里按数据算想要的高度，再用实测的可用空间封顶：
    * 短列表照旧收缩，长列表封顶后自己滚。
    */
-  const SNS_AUTHOR_ROW_STRIDE = 38 // .sns-author 36px + .sns-author-row 的 2px 行距
+  const authorListRef = useRef<HTMLDivElement | null>(null)
   const sidebarRef = useRef<HTMLElement | null>(null)
   const [authorListHeight, setAuthorListHeight] = useState<number | null>(null)
 
   useLayoutEffect(() => {
-    const aside = sidebarRef.current
-    if (!aside || authorsLoading || visibleAuthors.length === 0) return
+    const row = sidebarRef.current?.parentElement
+    const list = authorListRef.current
+    if (!row || !list) return
     const measure = () => {
-      const rowH = aside.parentElement?.clientHeight ?? 0
-      if (rowH <= 0) return
-      let used = 0
-      for (const child of Array.from(aside.children)) {
-        if (child.classList.contains('sns-side-block-grow')) continue
-        used += (child as HTMLElement).offsetHeight
-      }
-      const cs = getComputedStyle(aside)
-      const chrome =
-        parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
-      const gaps = 6 * Math.max(0, aside.children.length - 1) // .sns-side-block 的 gap
-      const cap = Math.max(160, Math.floor(rowH - used - chrome - gaps))
-      const wanted = Math.ceil(visibleAuthors.length * SNS_AUTHOR_ROW_STRIDE) + 4
-      setAuthorListHeight(Math.min(wanted, cap))
+      const bottom = row.getBoundingClientRect().bottom
+      const space = Math.floor(bottom - list.getBoundingClientRect().top - 9)
+      setAuthorListHeight(Math.min(visibleAuthors.length * AUTHOR_ROW, Math.max(AUTHOR_ROW * 4, space)))
     }
     measure()
     const ro = new ResizeObserver(measure)
-    if (aside.parentElement) ro.observe(aside.parentElement)
-    window.addEventListener('resize', measure)
-    return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', measure)
-    }
+    ro.observe(row)
+    return () => ro.disconnect()
   }, [authorsLoading, visibleAuthors.length])
 
-  const selectAllAuthors = () => {
-    setSelected(new Set(authors.map((a) => a.username)))
-  }
+  const exportAuthors = useMemo(() => authors.map((a) => ({ id: a.username, label: a.displayName, avatarUrl: a.avatarUrl, count: a.postCount })), [authors])
+
+  const filtered = selected.size > 0 || !!keyword || !!dateJump
   // Virtuoso 头尾部件
   const snsVirtuosoComponents = useMemo(
     () => ({
@@ -865,7 +885,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
           {hasNewer && (
             <button type="button" className="sns-newer-pill" onClick={() => void loadNewer()}>
               <RefreshCw size={13} />
-              有新动态，点击刷新
+              有新动态
             </button>
           )}
         </>
@@ -875,10 +895,10 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
           {feedLoading && (
             <div className="wp-loading">
               <Loader2 className="spin" size={16} />
-              加载中…
+              正在加载…
             </div>
           )}
-          {!feedLoading && !hasMore && posts.length > 0 && <div className="sns-feed-end">已加载全部 {posts.length} 条动态</div>}
+          {!feedLoading && !hasMore && posts.length > 0 && <div className="sns-feed-end">已显示全部 {posts.length} 条</div>}
         </div>
       ),
     }),
@@ -890,15 +910,15 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       <SnsPostItem
         key={post.id}
         post={post}
-        onPreview={(src, isVideo, live, mediaIndex) => handlePreviewPost(post, src, isVideo, live, mediaIndex)}
-        onDecrypt={(mediaIndex, src, isVideo) => previewSrcsRef.current.set(`${post.id}:${mediaIndex}`, { src, isVideo })}
+        onPreview={(mediaIndex) => setPreview(snsPreviewId(post.id, mediaIndex))}
+        onPreviewImage={(src) => setPreview({ id: src, src, isVideo: false })}
         onPoster={onPoster}
         onDebug={setDebugPost}
         onDelete={handlePostDelete}
         onOpenAuthorPosts={handleOpenAuthor}
       />
     ),
-    [handlePreviewPost, handlePostDelete, handleOpenAuthor, onPoster],
+    [handlePostDelete, handleOpenAuthor, onPoster],
   )
 
   return (
@@ -908,10 +928,10 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
         <div className="sns-migration-banner">
           <RefreshCw size={14} />
           <span>
-            检测到旧版朋友圈缓存（{migration.totalFiles} 个文件），迁移后可加速媒体加载。
+            发现旧版本留下的朋友圈图片缓存（{migration.totalFiles} 个文件）。整理后图片加载更快。
           </span>
           <button className="ghost-btn" disabled={migrationBusy} onClick={() => void startMigration()}>
-            {migrationBusy ? '迁移中…' : '开始迁移'}
+            {migrationBusy ? '正在整理…' : '立即整理'}
           </button>
         </div>
       )}
@@ -930,303 +950,153 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
         </div>
       )}
 
-      {(selected.size > 0 || keyword || searchComments || dateJump) && (
-        <div className="sns-filter-summary">
-          <span className="sns-filter-summary-label">当前筛选</span>
-          {selected.size > 0 && (
-            <button className="chip chip-active" onClick={() => setSelected(new Set())} title="清除发布者筛选">
-              <Users2 size={12} />
-              {selected.size} 位发布者
-              <X size={11} />
-            </button>
-          )}
-          {keyword && (
-            <button className="chip chip-active" onClick={() => { setKeyword(''); setKeywordDraft('') }} title="清除关键词">
-              <Search size={12} />
-              “{keyword}”{searchComments ? '（含评论）' : ''}
-              <X size={11} />
-            </button>
-          )}
-          {dateJump && (
-            <button className="chip chip-active" onClick={() => { setDateJump(null); setShowJumpPopover(false) }} title="清除日期筛选">
-              <CalendarDays size={12} />
-              {new Date(dateJump.start * 1000).toLocaleDateString('zh-CN')}
-              <X size={11} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* 页面级信息与动作放在页面级：统计是「整个归档」的数字，导出/刷新也是整页
-          的动作，原来它们挤在筛选侧栏顶部，占了侧栏近三分之一高度，而侧栏真正
-          的职责只有一个 —— 筛选。标题也不在这里重复（页面头已经写着「朋友圈」）。 */}
       <div className="sns-topbar">
-        <div className="sns-topbar-stats">
-          <div className="v09-stat">
-            <b>
-              <CountUp value={overview?.totalPosts ?? 0} />
-            </b>
-            <span>总动态</span>
-          </div>
-          <div className="v09-stat">
-            <b>
-              <CountUp value={overview?.totalFriends ?? 0} />
-            </b>
-            <span>好友</span>
-          </div>
-          {overview?.myPosts != null && (
-            <div className="v09-stat">
-              <b>
-                <CountUp value={overview?.myPosts ?? 0} />
-              </b>
-              <span>我的动态</span>
-            </div>
-          )}
-        </div>
-        <div className="sns-topbar-actions">
-          <div className="sns-protection-control">
-          <button
-            type="button"
-            className={`chip ${antiDelete === 'installed' ? 'chip-active' : ''}`}
-            disabled={antiDeleteBusy}
-            aria-pressed={antiDelete === 'unknown' ? undefined : antiDelete === 'installed'}
-            aria-busy={antiDeleteBusy}
-            data-sns-anti-delete
-            onClick={() => void toggleAntiDelete()}
-            title={antiDelete === 'unknown' ? '重新检查朋友圈防删除状态' : antiDelete === 'installed' ? '点击关闭朋友圈防删除' : '点击开启朋友圈防删除'}
-          >
-            {antiDeleteBusy ? <Loader2 size={13} className="spin" /> : antiDelete === 'installed' ? <ShieldCheck size={13} /> : <ShieldOff size={13} />}
-            {antiDeleteBusy ? '处理中…' : protection?.pending ? `待退出微信后${protection.desired ? '开启' : '关闭'}` : antiDelete === 'installed' ? '防删除已开启' : antiDelete === 'uninstalled' ? '防删除已关闭' : '防删除状态未知 · 重试'}
-          </button>
-          </div>
-          {lastRead > 0 && <span className="v09-sub">上次读取 {new Date(lastRead).toLocaleTimeString()}</span>}
-          <div className="sns-feed-actions" role="group" aria-label="动态操作">
-          <button type="button" className="chip" aria-haspopup="dialog" onClick={() => setExportOpen(true)}>
-            <Download size={13} />
-            导出
-          </button>
-          <button type="button" className="chip" onClick={() => void handleRefresh()} title="刷新动态流与统计">
-            <RefreshCw size={13} className={refreshSpin ? 'spin' : ''} />
-            刷新
-          </button>
-          </div>
-        </div>
+        <dl className="sns-stats">
+          <div><dt>动态</dt><dd><CountUp value={overview?.totalPosts ?? 0} /></dd></div>
+          <div><dt>好友</dt><dd><CountUp value={overview?.totalFriends ?? 0} /></dd></div>
+          {overview?.myPosts != null && <div><dt>我发布的</dt><dd><CountUp value={overview.myPosts} /></dd></div>}
+        </dl>
+        <button
+          type="button"
+          className="chip sns-protection"
+          data-state={antiDelete}
+          disabled={antiDeleteBusy}
+          aria-pressed={antiDelete === 'unknown' ? undefined : antiDelete === 'installed'}
+          aria-busy={antiDeleteBusy}
+          data-sns-anti-delete
+          onClick={() => void toggleAntiDelete()}
+          title={antiDelete === 'unknown' ? '点击重新读取' : antiDelete === 'installed' ? '好友删除的动态会继续保留在本机。点击关闭。' : '开启后，好友删除的动态会继续保留在本机。'}
+        >
+          {antiDeleteBusy ? <Loader2 size={14} className="spin" /> : antiDelete === 'installed' ? <ShieldCheck size={14} /> : <ShieldOff size={14} />}
+          {antiDeleteBusy ? '正在检查防删除' : protection?.pending ? `退出微信后${protection.desired ? '开启' : '关闭'}防删除` : antiDelete === 'installed' ? '防删除已开启' : antiDelete === 'uninstalled' ? '防删除已关闭' : '无法读取防删除状态'}
+        </button>
+        <button type="button" className="ghost-btn" onClick={() => void handleRefresh()} title={lastRead > 0 ? `上次读取 ${formatTimeOfDay(lastRead)}` : '重新读取动态'}>
+          <RefreshCw size={14} className={refreshSpin ? 'spin' : ''} />
+          刷新
+        </button>
+        <button type="button" className="primary-btn" aria-haspopup="dialog" onClick={() => setExportOpen(true)}>
+          <Download size={14} />
+          导出
+        </button>
       </div>
 
       <div className="sns-main">
-        {/* 筛选侧栏：搜索 / 日期 / 发布者 三段，每段一条小标题。之前三段连着排，
-            看起来像一坨输入框，用户分不清哪个框管什么。 */}
-        <aside className="sns-sidebar" ref={sidebarRef}>
-          <div className="sns-side-block">
-            <div className="sns-side-label">
-              <Search size={12} />
-              搜索
-            </div>
-            <div className="sns-sidebar-search">
-              <Search size={14} />
-              <input
-                value={keywordDraft}
-                placeholder="搜索动态内容…"
-                onChange={(e) => setKeywordDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') applyKeyword()
-                }}
-              />
-              {keyword && (
-                <button className="sns-sidebar-clear" title="清除关键词" onClick={() => { setKeyword(''); setKeywordDraft('') }}>
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-            <label className="sns-search-comments" title="开启后同时搜索正文与评论（数据量大时稍慢）">
-              <input
-                type="checkbox"
-                checked={searchComments}
-                onChange={(e) => {
-                  setSearchComments(e.target.checked)
-                  if (keyword) setKeyword(keyword.trim() || '')
-                }}
-              />
-              <span>同时搜索评论</span>
+        <aside className="sns-sidebar" ref={sidebarRef} aria-label="筛选动态">
+          <label className="ui-search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              value={keywordDraft}
+              placeholder="搜索动态"
+              aria-label="搜索动态"
+              onChange={(e) => setKeywordDraft(e.target.value)}
+              onCompositionStart={() => { composingRef.current = true }}
+              onCompositionEnd={(e) => { composingRef.current = false; setKeyword(e.currentTarget.value.trim()) }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) setKeyword(keywordDraft.trim()) }}
+            />
+            {keywordDraft && <button type="button" title="清除" aria-label="清除搜索" onClick={() => { setKeyword(''); setKeywordDraft('') }}><X size={13} /></button>}
+          </label>
+          <div className="sns-filter-row">
+            <button ref={dateAnchorRef} type="button" className="sns-date-btn" data-active={!!dateJump} aria-expanded={showJumpPopover} onClick={openJumpPopover}>
+              <CalendarDays size={14} />
+              <span>{dateJump ? new Date(dateJump.start * 1000).toLocaleDateString('zh-CN') : '全部日期'}</span>
+              <ChevronDown size={13} />
+            </button>
+            <label className="check-row" title="搜索时同时匹配评论内容">
+              <input type="checkbox" checked={searchComments} onChange={(e) => setSearchComments(e.target.checked)} />
+              含评论
             </label>
           </div>
-
-          <div className="sns-side-block">
-            <div className="sns-side-label">
-              <CalendarDays size={12} />
-              日期
+          {/* 日历渲染到 body 下：侧栏是 overflow: hidden 的卡片，会把文档流里的弹层裁掉。 */}
+          <FloatingLayer anchor={dateAnchorRef} open={showJumpPopover} placement="bottom-start" gap={6} width={252} minHeight={220} className="sns-calendar-layer">
+            <div className="sns-calendar-popover" ref={jumpPopoverRef}>
+              <div className="sns-calendar-head">
+                <button type="button" className="icon-btn-ghost" onClick={() => shiftJumpMonth(-1)} title="上个月" aria-label="上个月"><ChevronLeft size={15} /></button>
+                <span className="sns-calendar-title">{jumpPopoverDate.getFullYear()}年{jumpPopoverDate.getMonth() + 1}月</span>
+                <button type="button" className="icon-btn-ghost" onClick={() => shiftJumpMonth(1)} title="下个月" aria-label="下个月"
+                  disabled={new Date(jumpPopoverDate.getFullYear(), jumpPopoverDate.getMonth() + 1, 1) > new Date()}><ChevronRight size={15} /></button>
+              </div>
+              <div className="sns-calendar-grid" data-ready={!jumpDateCountsLoading && !calendarFailed}>
+                {['日', '一', '二', '三', '四', '五', '六'].map((w) => <span key={w} className="sns-calendar-weekday">{w}</span>)}
+                {jumpCalendarDays.map((day, idx) => {
+                  if (!day) return <span key={idx} />
+                  const count = jumpDateCounts[toDayKey(day.getTime() / 1000)] || 0
+                  return (
+                    <button key={idx} type="button" className="sns-calendar-day" data-has={count > 0} title={count > 0 ? `${count} 条动态` : undefined}
+                      data-active={!!dateJump && toDayKey(dateJump.start) === toDayKey(day.getTime() / 1000)} onClick={() => jumpToDate(day)}>
+                      {day.getDate()}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="sns-calendar-foot">
+                {calendarFailed ? <button type="button" className="chip" onClick={() => void loadJumpDateCounts(jumpPopoverDate)}>读取失败，点击重试</button>
+                  : jumpDateCountsLoading ? <span><Loader2 size={12} className="spin" /> 正在统计</span>
+                    : <span>高亮日期有动态</span>}
+                {dateJump && <button type="button" className="chip" onClick={() => { setDateJump(null); setShowJumpPopover(false) }}>全部日期</button>}
+              </div>
             </div>
-            <div className="sns-sidebar-date" ref={dateAnchorRef}>
-              <button
-                type="button"
-                className={`sns-date-jump-btn ${dateJump ? 'active' : ''}`}
-                onClick={openJumpPopover}
-                title={dateJump ? new Date(dateJump.start * 1000).toLocaleDateString('zh-CN') : '按日期跳转'}
-              >
-                {dateJump ? new Date(dateJump.start * 1000).toLocaleDateString('zh-CN') : '按日期跳转'}
-              </button>
-              {dateJump && (
-                <button className="sns-sidebar-clear" title="清除日期筛选" onClick={() => { setDateJump(null); setShowJumpPopover(false) }}>
-                  <X size={13} />
-                </button>
-              )}
-              {/* 日历浮层渲染到 body 下：侧栏本身是 `overflow: hidden` 的卡片，
-                  挂在文档流里的弹层会被它整块裁掉，而且盖不过列表。 */}
-              <FloatingLayer
-                anchor={dateAnchorRef}
-                open={showJumpPopover}
-                placement="bottom-start"
-                gap={6}
-                width={244}
-                minHeight={220}
-                className="sns-calendar-layer"
-              >
-                <div className="sns-calendar-popover" ref={jumpPopoverRef}>
-                  <div className="sns-calendar-head">
-                    <button type="button" className="sns-calendar-nav" onClick={() => shiftJumpMonth(-1)} title="上个月">
-                      <ChevronLeft size={14} />
-                    </button>
-                    <span className="sns-calendar-title">
-                      {jumpPopoverDate.getFullYear()}年{jumpPopoverDate.getMonth() + 1}月
-                    </span>
-                    <button type="button" className="sns-calendar-nav" onClick={() => shiftJumpMonth(1)} title="下个月">
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                  <div className="sns-calendar-grid">
-                    {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
-                      <span key={w} className="sns-calendar-weekday">
-                        {w}
-                      </span>
-                    ))}
-                    {jumpCalendarDays.map((day, idx) =>
-                      day ? (
-                        <button
-                          key={idx}
-                          type="button"
-                          className={`sns-calendar-day ${dateJump && toDayKey(dateJump.start) === toDayKey(day.getTime() / 1000) ? 'selected' : ''}`}
-                          onClick={() => jumpToDate(day)}
-                        >
-                          {day.getDate()}
-                          {(jumpDateCounts[toDayKey(day.getTime() / 1000)] || 0) > 0 && <i className="sns-calendar-dot" />}
-                        </button>
-                      ) : (
-                        <span key={idx} className="sns-calendar-empty" />
-                      ),
+          </FloatingLayer>
+
+          <div className="sns-author-head">
+            <h3>发布者</h3>
+            <span className="sns-author-total">{selected.size > 0 ? `已选 ${selected.size}` : authors.length || ''}</span>
+            {selected.size > 0 && <button type="button" className="ui-link" onClick={() => setSelected(new Set())}>清除</button>}
+          </div>
+          <label className="ui-search">
+            <Search size={14} aria-hidden="true" />
+            <input value={authorSearch} placeholder="搜索发布者" aria-label="搜索发布者" spellCheck={false} onChange={(e) => setAuthorSearch(e.target.value)} />
+            {authorSearch && <button type="button" title="清除" aria-label="清除发布者搜索" onClick={() => setAuthorSearch('')}><X size={13} /></button>}
+          </label>
+
+          {authorsLoading ? <div className="wp-loading"><Loader2 size={14} className="spin" />正在读取发布者…</div>
+            : visibleAuthors.length === 0 ? <p className="wp-empty">{authors.length ? '没有匹配的发布者' : '没有找到朋友圈数据。请确认微信已登录，再点击“刷新”。'}</p>
+              : (
+                /* 必须虚拟滚动：全量渲染 200+ 行与头像曾使切页卡顿 400 ms 以上。 */
+                <div ref={authorListRef}>
+                  <Virtuoso
+                    className="sns-author-list"
+                    style={{ height: `${authorListHeight ?? AUTHOR_ROW * 4}px` }}
+                    data={visibleAuthors}
+                    computeItemKey={(_, a) => a.username}
+                    defaultItemHeight={AUTHOR_ROW}
+                    fixedItemHeight={AUTHOR_ROW}
+                    increaseViewportBy={{ top: 200, bottom: 400 }}
+                    itemContent={(_, a) => (
+                      <button type="button" className="sns-author" aria-pressed={selected.has(a.username)} onClick={() => toggleAuthor(a.username)}>
+                        <Avatar username={a.username} src={a.avatarUrl} name={a.displayName} size={22} shape="circle" />
+                        <span className="sns-author-name" translate="no">{a.displayName}</span>
+                        <span className="sns-author-count">{a.postCount ?? ''}</span>
+                      </button>
                     )}
-                  </div>
-                  <div className="sns-calendar-foot">
-                    {calendarFailed ? <button className="chip" onClick={() => void loadJumpDateCounts(jumpPopoverDate)}>日期统计失败 · 重试</button> : jumpDateCountsLoading ? (
-                      <Loader2 size={12} className="spin" />
-                    ) : (
-                      <span>点击日期跳转到当天动态</span>
-                    )}
-                  </div>
+                  />
                 </div>
-              </FloatingLayer>
-            </div>
-          </div>
-
-          <div className="sns-side-block sns-side-block-grow">
-            <div className="sns-side-label">
-              <Users2 size={12} />
-              发布者
-              <div className="sns-side-label-actions">
-                <button
-                  className="sns-sidebar-reset"
-                  title="刷新发布者列表与统计"
-                  onClick={() => {
-                    void loadOverview()
-                    void loadAuthors()
-                  }}
-                >
-                  <RefreshCw size={12} />
-                  刷新
-                </button>
-                <button className="sns-sidebar-reset" onClick={selectAllAuthors}>
-                  <CheckSquare size={12} />
-                  全选
-                </button>
-                {(selected.size > 0 || keyword || searchComments || dateJump) && (
-                  <button className="sns-sidebar-reset" onClick={clearFilters}>
-                    <X size={12} />
-                    重置
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="sns-author-search">
-              <Search size={13} />
-              <input
-                value={authorSearch}
-                placeholder="搜索发布者"
-                spellCheck={false}
-                onChange={(e) => setAuthorSearch(e.target.value)}
-              />
-              {authorSearch && (
-                <button
-                  className="sns-author-search-clear"
-                  title="清除发布者搜索"
-                  onClick={() => setAuthorSearch('')}
-                >
-                  <X size={12} />
-                </button>
               )}
-            </div>
-
-            {authorsLoading || visibleAuthors.length === 0 ? (
-              <div className="sns-author-list sns-author-list-state">
-                {authorsLoading && <div className="wp-loading">加载发布者…</div>}
-                {!authorsLoading && authors.length === 0 && <div className="wp-empty">没有找到朋友圈数据。请确认当前账号的朋友圈可用，或点击刷新重试。</div>}
-                {!authorsLoading && authors.length > 0 && visibleAuthors.length === 0 && (
-                  <div className="wp-empty">无匹配发布者</div>
-                )}
-              </div>
-            ) : (
-              /**
-               * 发布者列表必须虚拟滚动：实测这个侧栏是「朋友圈」切页最大的一笔开销
-               * （229 行 + 164 张头像一次性挂上去，单帧 212.7ms、3 个 long task 共 413ms）。
-               * 动态流早在用 Virtuoso，侧栏却一直全量渲染 —— 行数完全由朋友圈历史决定，
-               * 越用越卡。虚拟滚动不改变交互（搜索、全选、单选、滚动位置都照旧），
-               * 只是不再把 200+ 行同时留在 DOM 里。
-               */
-              <Virtuoso
-                className="sns-author-list"
-                style={authorListHeight ? { height: `${authorListHeight}px` } : undefined}
-                data={visibleAuthors}
-                computeItemKey={(_, a) => a.username}
-                defaultItemHeight={38}
-                increaseViewportBy={{ top: 200, bottom: 400 }}
-                itemContent={(_, a) => (
-                  <div className="sns-author-row">
-                    <button
-                      type="button"
-                      className={`sns-author ${selected.has(a.username) ? 'sns-author-active' : ''}`}
-                      onClick={() => toggleAuthor(a.username)}
-                    >
-                      <Avatar username={a.username} src={a.avatarUrl} name={a.displayName} size={26} shape="circle" />
-                      <span className="sns-author-name" translate="no">{a.displayName}</span>
-                      <span className="sns-author-count">{a.postCount ?? ''}</span>
-                    </button>
-                  </div>
-                )}
-              />
-            )}
-          </div>
         </aside>
 
         {/* 动态流（虚拟滚动：长列表仅渲染可视区域，显著降低 DOM 与内存占用） */}
-        <div className="sns-feed">
+        <div className="sns-feed" onWheel={() => { holdRef.current++ }} onPointerDown={() => { holdRef.current++ }}>
+          {filtered && (
+            <div className="sns-filter-summary">
+              {[...selected].slice(0, 3).map((id) => (
+                <button key={id} type="button" className="chip" onClick={() => toggleAuthor(id)} title="移除此发布者">
+                  <span translate="no">{authors.find((a) => a.username === id)?.displayName || id}</span><X size={12} />
+                </button>
+              ))}
+              {selected.size > 3 && <span>等 {selected.size} 位发布者</span>}
+              {keyword && <button type="button" className="chip" onClick={() => { setKeyword(''); setKeywordDraft('') }} title="清除关键词"><Search size={12} /><span translate="no">{keyword}</span><X size={12} /></button>}
+              {dateJump && <button type="button" className="chip" onClick={() => setDateJump(null)} title="清除日期"><CalendarDays size={12} />{new Date(dateJump.start * 1000).toLocaleDateString('zh-CN')}<X size={12} /></button>}
+              <button type="button" className="ui-link" onClick={clearFilters}>清除全部筛选</button>
+            </div>
+          )}
           {feedError && <div className="wp-error" role="alert">
-            {posts.length ? '已保留上次读取的动态。' : '读取朋友圈失败。'}{feedError}{' '}
+            <span>{posts.length ? '更新失败，当前显示上次读取的动态。' : '无法读取朋友圈。'}</span><span>{feedError}</span>
             <button className="chip" type="button" onClick={() => void (retryRef.current === 'newer' ? loadNewer() : loadTimeline(retryRef.current === 'refresh'))}>重试</button>
           </div>}
           {posts.length === 0 && !feedLoading && !feedError && (
             <EmptyState
               icon={Images}
-              title={selected.size > 0 || keyword || searchComments || dateJump ? '没有匹配的动态' : '暂无朋友圈数据'}
-              hint={selected.size > 0 || keyword || searchComments || dateJump ? '试试调整筛选条件' : '请先在「连接微信」完成配置，或清除筛选条件后重试。'}
+              title={filtered ? '没有符合条件的动态' : '还没有朋友圈数据'}
+              hint={filtered ? '可以更换关键词、日期或发布者。' : '请先在微信中打开一次朋友圈，再点击“刷新”。'}
             />
           )}
 
@@ -1256,7 +1126,7 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
               title="回到顶部"
               onClick={() => feedElRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
             >
-              <ChevronDown size={16} style={{ transform: 'rotate(180deg)' }} />
+              <ArrowUp size={16} />
             </button>
           )}
         </div>
@@ -1265,6 +1135,8 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
       {/* 弹层 */}
       <SnsExportDialog
         open={exportOpen}
+        authors={exportAuthors}
+        authorsLoading={authorsLoading}
         usernames={activeUsernames.length > 0 ? activeUsernames : undefined}
         keyword={keyword || undefined}
         onClose={() => setExportOpen(false)}
@@ -1299,8 +1171,9 @@ export default function SnsPage({ accountId, onPoster }: { accountId: string; on
         <SnsPreviewLightbox
           items={previewItems}
           index={previewIndex}
-          onClose={() => setPreviewIndex(-1)}
-          onNavigate={setPreviewIndex}
+          onClose={() => setPreview(null)}
+          onNavigate={(i) => setPreview(previewItems[i].id)}
+          onNearEnd={() => { if (typeof preview === 'string' && hasMore && !feedError && !loadingRef.current) void loadTimeline(false) }}
         />
       )}
     </div>

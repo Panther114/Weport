@@ -6,6 +6,7 @@ import { useEscape } from '../../utils/useEscape'
 import { Avatar } from '../Avatar'
 import { SnsPostItem } from './SnsPostItem'
 import { SnsPreviewLightbox } from './SnsPreviewLightbox'
+import { snsPreviewId, snsPreviewItems, type SnsPreviewItem } from '../../utils/snsMedia'
 
 interface AuthorProfile {
   wxid: string
@@ -43,20 +44,10 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
   const [error, setError] = useState<string | null>(null)
   const [profile, setProfile] = useState<AuthorProfile | null>(null)
   const [stats, setStats] = useState<AuthorStats | null>(null)
-  const [previewIndex, setPreviewIndex] = useState(-1)
-  const previewItems = useMemo(() => posts.flatMap((p) => p.media.map((m) => ({ src: m.thumb || m.url }))), [posts])
-  const postOffsetRef = useRef<Map<string, number>>(new Map())
+  const [preview, setPreview] = useState<SnsPreviewItem | string | null>(null)
+  const previewItems = useMemo(() => (typeof preview === 'string' ? snsPreviewItems(posts) : preview ? [preview] : []), [posts, preview])
+  const previewIndex = typeof preview === 'string' ? previewItems.findIndex((item) => item.id === preview) : preview ? 0 : -1
   const loadingRef = useRef(false)
-
-  const rebuildOffsets = (list: SnsPost[]) => {
-    const map = new Map<string, number>()
-    let acc = 0
-    for (const p of list) {
-      map.set(p.id, acc)
-      acc += p.media.length
-    }
-    postOffsetRef.current = map
-  }
 
   const loadPage = useCallback(
     async (reset: boolean) => {
@@ -71,9 +62,9 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
         if (result.success) {
           const list = result.timeline || []
           setPosts((prev) => {
-            const merged = reset ? list : [...prev, ...list]
-            rebuildOffsets(merged)
-            return merged
+            if (reset) return list
+            const known = new Set(prev.map((p) => p.id))
+            return [...prev, ...list.filter((p) => !known.has(p.id))]
           })
           setHasMore(list.length >= PAGE_SIZE)
         } else {
@@ -93,7 +84,7 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
     if (!open) return
     setPosts([])
     setHasMore(false)
-    setPreviewIndex(-1)
+    setPreview(null)
     void loadPage(true)
 
     void (async () => {
@@ -111,12 +102,7 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
     })()
   }, [open, username])
 
-  const handlePreview = useCallback((post: SnsPost, _src: string, _isVideo?: boolean, _live?: string, mediaIndex?: number) => {
-    const base = postOffsetRef.current.get(post.id) ?? 0
-    setPreviewIndex(base + (mediaIndex ?? 0))
-  }, [])
-
-  useEscape(onClose, open)
+  useEscape(onClose, open && previewIndex < 0)
 
   if (!open) return null
 
@@ -124,12 +110,11 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
     <div className="wp-overlay author-dialog-overlay" onClick={onClose}>
       <div className="author-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="author-dialog-head">
-          <Avatar username={username} src={profile?.avatarUrl || avatarUrl} name={profile?.displayName || displayName} size={44} shape="rounded" />
+          <Avatar username={username} src={profile?.avatarUrl || avatarUrl} name={profile?.displayName || displayName} size={36} shape="rounded" />
           <div className="author-dialog-id">
-            <h3>{profile?.displayName || displayName}</h3>
-            <p>{profile?.alias || username}</p>
+            <h3 translate="no">{profile?.displayName || displayName}</h3>
+            {stats !== null && <p>{stats.totalPosts} 条动态</p>}
           </div>
-          {stats !== null && <div className="author-dialog-count">{stats.totalPosts} 条动态</div>}
           <button className="icon-btn-ghost" onClick={onClose} title="关闭">
             <X size={18} />
           </button>
@@ -145,8 +130,8 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
               key={post.id}
               post={post}
               hideAuthorMeta
-              onPreview={(src, isVideo, live, mediaIndex) => handlePreview(post, src, isVideo, live, mediaIndex)}
-              onDebug={() => undefined}
+              onPreview={(mediaIndex) => setPreview(snsPreviewId(post.id, mediaIndex))}
+              onPreviewImage={(src) => setPreview({ id: src, src, isVideo: false })}
             />
           ))}
 
@@ -162,8 +147,9 @@ export const ContactSnsTimelineDialog: React.FC<ContactSnsTimelineDialogProps> =
         <SnsPreviewLightbox
           items={previewItems}
           index={previewIndex}
-          onClose={() => setPreviewIndex(-1)}
-          onNavigate={(i) => setPreviewIndex(i)}
+          onClose={() => setPreview(null)}
+          onNavigate={(i) => setPreview(previewItems[i].id)}
+          onNearEnd={() => void loadPage(false)}
         />
       )}
     </div>,

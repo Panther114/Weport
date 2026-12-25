@@ -5,6 +5,7 @@
  * 缺少能力时返回具名说明，不把空结果伪装成“没有内容”。PNG 写入仍走 `poster:saveImage`。
  */
 import type { PosterItem, PosterItemKind, PosterSession } from './posterTypes.ts'
+import { sessionKindOf } from '../../utils/sessionKind'
 import type { ReaderMessage } from '../reader/readerTypes'
 import { localFileUrl } from '../../utils/mediaUrl'
 
@@ -51,6 +52,7 @@ export function posterItemsFromReaderMessages(messages: ReaderMessage[]): Poster
 type PosterChatBridge = Partial<{
     getMessages: NonNullable<Window['electronAPI']['chat']['getMessages']>
     getImageDataByIdentity: NonNullable<Window['electronAPI']['chat']['getImageDataByIdentity']>
+    getContactAvatar: NonNullable<Window['electronAPI']['chat']['getContactAvatar']>
 }>
 
 function chatBridge(): PosterChatBridge {
@@ -107,11 +109,7 @@ export function normalizeTimestamp(value: unknown): number {
     return n < 1e12 ? Math.round(n * 1000) : Math.round(n)
 }
 
-export function sessionKindOf(username: string): PosterSession['kind'] {
-    if (username.endsWith('@chatroom')) return 'group'
-    if (username.startsWith('gh_') || username.startsWith('mp_')) return 'official'
-    return 'private'
-}
+export { sessionKindOf }
 
 export function normalizeSession(raw: unknown): PosterSession | null {
     if (!raw || typeof raw !== 'object') return null
@@ -134,7 +132,7 @@ export function normalizeSession(raw: unknown): PosterSession | null {
 export async function loadSessions(): Promise<{ sessions: PosterSession[]; error?: string; channelMissing?: boolean }> {
     const api = typeof window === 'undefined' ? undefined : window.electronAPI
     if (typeof api?.chat?.getSessions !== 'function') {
-        return { sessions: [], channelMissing: true, error: '引擎未接入：会话列表（chat:getSessions）' }
+        return { sessions: [], channelMissing: true, error: '暂时无法读取会话列表' }
     }
     try {
         const result = await api.chat.getSessions()
@@ -302,7 +300,7 @@ export async function loadItemImage(
     const idKind = item.idKind || (item.localId !== undefined ? 'local' : item.serverId ? 'server' : undefined)
     const identityId = item.messageId || (idKind === 'server' ? item.serverId : item.localId)
     if (typeof bridge.getImageDataByIdentity !== 'function' || identityId === undefined || !idKind) {
-        return { success: false, error: '引擎未接入：精确图片解密（chat:getImageDataByIdentity）' }
+        return { success: false, error: '暂时无法读取图片' }
     }
     try {
         const result = await bridge.getImageDataByIdentity({
@@ -321,6 +319,8 @@ export async function loadItemImage(
 }
 
 export interface LoadSessionItemsInput {
+    /** 私聊对方的显示名，就是会话名。 */
+    sessionName?: string
     sessionId: string
     /** 毫秒（界面口径）；0 = 不限 */
     startTs?: number
@@ -346,6 +346,25 @@ export function toEngineSeconds(ms: number): number {
     return Math.floor(ms / 1000)
 }
 
+/** 引擎对多数消息只给 wxid：换成“我”、会话名或群名片，海报上不出现微信内部编号。 */
+async function withSenderNames(bridge: PosterChatBridge, items: PosterItem[], input: LoadSessionItemsInput): Promise<PosterItem[]> {
+    const group = sessionKindOf(input.sessionId) === 'group'
+    const unresolved = (item: PosterItem) => !item.isSend && (!item.senderName || item.senderName === item.senderUsername)
+    const names = new Map<string, string>()
+    if (group && typeof bridge.getContactAvatar === 'function') {
+        const ids = [...new Set(items.filter(unresolved).map((item) => item.senderUsername).filter((id): id is string => Boolean(id)))]
+        await Promise.all(ids.map(async (id) => {
+            const contact = await bridge.getContactAvatar!(id, input.sessionId).catch(() => null)
+            if (contact?.displayName && contact.displayName !== id) names.set(id, contact.displayName)
+        }))
+    }
+    return items.map((item) => {
+        if (item.isSend) return { ...item, senderName: '我' }
+        if (!unresolved(item)) return item
+        return { ...item, senderName: (group ? names.get(item.senderUsername ?? '') : input.sessionName) || (group ? '群成员' : '对方') }
+    })
+}
+
 /**
  * 拉一段会话消息。
  *
@@ -358,7 +377,7 @@ export function toEngineSeconds(ms: number): number {
 export async function loadSessionItems(input: LoadSessionItemsInput): Promise<LoadSessionItemsResult> {
     const bridge = chatBridge()
     if (typeof bridge.getMessages !== 'function') {
-        return { items: [], truncated: false, scanned: 0, channelMissing: true, error: '引擎未接入：消息分页（chat:getMessages）' }
+        return { items: [], truncated: false, scanned: 0, channelMissing: true, error: '暂时无法读取消息' }
     }
     const max = Math.max(1, input.max ?? 300)
     const pageSize = Math.max(1, Math.min(input.pageSize ?? 60, max))
@@ -389,7 +408,7 @@ export async function loadSessionItems(input: LoadSessionItemsInput): Promise<Lo
             offset = Number(page.nextOffset)
             if (!Number.isFinite(offset) || offset <= 0) break
         }
-        const capped = items.slice(0, max)
+        const capped = await withSenderNames(bridge, items.slice(0, max), input)
         return { items: capped, truncated: truncated || items.length > max, scanned }
     } catch (e) {
         return { items, truncated, scanned, error: String(e) }
@@ -428,7 +447,7 @@ export async function loadSnsItems(options: {
 }): Promise<{ items: PosterItem[]; error?: string; channelMissing?: boolean }> {
     const api = typeof window === 'undefined' ? undefined : window.electronAPI
     if (typeof api?.sns?.getTimeline !== 'function') {
-        return { items: [], channelMissing: true, error: '引擎未接入：朋友圈时间线（sns:getTimeline）' }
+        return { items: [], channelMissing: true, error: '暂时无法读取朋友圈' }
     }
     const limit = Math.max(1, Math.min(options.limit ?? 30, 200))
     try {

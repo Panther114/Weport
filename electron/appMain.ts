@@ -46,10 +46,17 @@ import { Worker } from 'worker_threads'
 import { ConfigService } from './services/config'
 import { avatarCacheService, toProtocolUrl, protocolUrlToPath } from './services/avatarCacheService'
 import { BackgroundVideoService } from './services/backgroundVideoService'
-import { snsService, isVideoUrl } from './services/snsService'
+import { localMediaRange } from './services/localMediaRange'
+import { detectImageMime, snsService, isSnsShareCard, isVideoUrl } from './services/snsService'
+import { collectSnsImages, exportSnsImages, type SnsImageExportOptions, type SnsImageScope } from './services/snsImageExport'
+import { createDecisionClient, decisionStatus } from './services/decision/decisionCredentials'
+import { encodeImageForDecision } from './services/decision/decisionImage'
+import { DecisionRunService } from './services/decision/decisionRunService'
+import { accountNamespace } from './services/ai/dataScope'
 import { WasmService } from './services/wasmService'
 import { analyticsService } from './services/analyticsService'
 import { groupAnalyticsService } from './services/groupAnalyticsService'
+import { EXPORT_FORMAT_FOLDERS, clearExportLibrary, listExportLibrary, readExportLog, writeExportLog } from './services/exportLibrary'
 import { annualReportService } from './services/annualReportService'
 import { chatService, type Message } from './services/chatService'
 import { wcdbService } from './services/wcdbService'
@@ -79,6 +86,7 @@ import {
 } from './services/v12StablePolicy'
 import { MessagePushService } from './services/messagePushService'
 import { weportAiService } from './services/weportAiService'
+import { latestAnswer, plainExcerpt } from './services/ai/turnAnswer'
 
 import { getProviderCatalog } from './services/ai/providerCatalog'
 import { refreshModelRegistry } from './services/ai/registryRuntime'
@@ -798,21 +806,8 @@ async function downloadAndInstall(): Promise<{ success: boolean; restarting?: bo
 // ---------------------------------------------------------------------------
 // 导出（Weport 布局：out/TXT、out/JSON + export_log.txt）
 // ---------------------------------------------------------------------------
-const EXPORT_LOG_NAME = 'export_log.txt'
 
 /** 导出格式 → 输出根目录下的文件夹名 */
-const EXPORT_FORMAT_FOLDERS: Record<string, string> = {
-  txt: 'TXT',
-  json: 'JSON',
-  'arkme-json': 'ARKME-JSON',
-  html: 'HTML',
-  markdown: 'MARKDOWN',
-  excel: 'XLSX',
-  sql: 'SQL',
-  chatlab: 'CHATLAB',
-  'chatlab-jsonl': 'CHATLAB-JSONL',
-  weclone: 'WECLONE',
-}
 
 function formatLocalTime(): string {
   const d = new Date()
@@ -943,78 +938,6 @@ async function withWriteSnapshotBody<T>(reason: string, run: () => Promise<T>): 
   }
 }
 
-function parseExportLog(path: string): { txt?: string; json?: string } {
-  let txt: string | undefined
-  let json: string | undefined
-  try {
-    const text = readFileSync(path, 'utf8')
-    for (const raw of text.split(/\r?\n/)) {
-      const line = raw.trim()
-      if (line.startsWith('TXT:')) {
-        const v = line.slice(4).trim()
-        if (v && v !== '—' && v.toLowerCase() !== 'never') txt = v
-      } else if (line.startsWith('JSON:')) {
-        const v = line.slice(5).trim()
-        if (v && v !== '—' && v.toLowerCase() !== 'never') json = v
-      }
-    }
-  } catch {
-    /* 不存在 */
-  }
-  return { txt, json }
-}
-
-function writeExportLog(root: string, format: 'txt' | 'json', when: string, success: number, fail: number) {
-  const logPath = join(root, EXPORT_LOG_NAME)
-  const { txt, json } = parseExportLog(logPath)
-  const summary = `${when}  ·  success=${success}  fail=${fail}`
-  const body = [
-    '# Weport export log',
-    '# Last successful run times for each format (local time).',
-    '# Files live under TXT/ and JSON/ subfolders; re-export overwrites same names.',
-    '',
-    `TXT: ${format === 'txt' ? summary : (txt || '—')}`,
-    `JSON: ${format === 'json' ? summary : (json || '—')}`,
-    '',
-  ].join('\n')
-  try {
-    writeFileSync(logPath, body, 'utf8')
-  } catch (e) {
-    console.warn('[Weport] 写入导出日志失败:', e)
-  }
-}
-
-function readExportLog(root: string) {
-  const logPath = join(root, EXPORT_LOG_NAME)
-  const { txt, json } = parseExportLog(logPath)
-  return {
-    path: logPath,
-    txt: txt ?? null,
-    json: json ?? null,
-    exists: existsSync(logPath),
-  }
-}
-
-function clearExportLibrary(root: string): { success: boolean; removed: string[]; error?: string } {
-  if (!root.trim()) return { success: false, removed: [], error: '未指定输出目录' }
-  const removed: string[] = []
-  try {
-    const folderNames = Array.from(new Set(Object.values(EXPORT_FORMAT_FOLDERS)))
-    for (const name of [...folderNames, EXPORT_LOG_NAME]) {
-      const p = join(root, name)
-      if (!existsSync(p)) continue
-      if (name === EXPORT_LOG_NAME) {
-        rmSync(p, { force: true })
-      } else {
-        rmSync(p, { recursive: true, force: true })
-      }
-      removed.push(name)
-    }
-    return { success: true, removed }
-  } catch (e) {
-    return { success: false, removed, error: String((e as Error)?.message || e) }
-  }
-}
 
 // ---------------------------------------------------------------------------
 // 通知推送 → 弹窗
@@ -2244,33 +2167,30 @@ async function dispatchWeBotTask(request: WeBotDispatchRequest, signal: AbortSig
     sections.push(`只分析以下已限定账号、会话及时间范围的新增证据，不读取其他数据。引用必须使用提供的 weport-evidence 链接。${request.digestBatch.hasMore ? '本次受消息或字符预算限制，仅覆盖列出的新增消息，后续运行继续。' : ''}`)
     sections.push(request.digestBatch.evidence.map(row => `[来源](${row.sourceUrl}) ${new Date(row.timestamp * 1000).toISOString()}\n${row.text}`).join('\n\n'))
   }
-  if (request.task.description.trim()) sections.push(request.task.description.trim())
   if (request.triggerMessage) sections.push(`Triggering message: ${request.triggerMessage.sessionId} · ${new Date(request.triggerMessage.timestamp * 1000).toISOString()}\n${request.triggerMessage.text}`)
 
   if (!request.task.digest && request.task.references.length > 0) {
     const lines = request.task.references
       .map((reference) => {
         const kind = reference.kind === 'group' ? '群聊' : reference.kind === 'official' ? '公众号' : '私聊'
-        return `- ${reference.label}（${kind}）`
+        return `- ${reference.label}（${kind}） = ${reference.id}`
       })
       .join('\n')
-    sections.push(`本任务限定的会话：\n${lines}\n请聚焦这些会话（可用 list_sessions 找到对应 id 后读取消息）。`)
+    sections.push(`本任务限定的会话：\n${lines}\n请聚焦这些会话（等号后为 sessionId）。`)
   }
 
   // WeBot 在「设置 → AI 服务」里有自己的服务指向（默认跟随默认服务），因此定时
   // 任务可以独立指向一个便宜/快的模型，而不影响 WeportAI 的手动对话。
+  const attachments = { references: request.task.references, context: sections.join('\n\n') }
   const result = await runWithAbortSignal(signal,
-    () => weportAiService.runChat(chat.id, sections.join('\n\n'), request.task.digest ? {
-      consumer: 'webot', accountId: request.task.digest.scope.accountId, tools: 'none', maxSteps: 1, maxTotalTokens: request.task.digest.limits.maxTotalTokens,
-    } : { consumer: 'webot', ...(request.task.trigger ? { accountId: request.task.trigger.accountId } : {}) }),
+    () => weportAiService.runChat(chat.id, request.task.description.trim() || request.task.title, request.task.digest ? {
+      ...attachments, consumer: 'webot', accountId: request.task.digest.scope.accountId, tools: 'none', maxSteps: 1, maxTotalTokens: request.task.digest.limits.maxTotalTokens,
+    } : { ...attachments, consumer: 'webot', ...(request.task.trigger ? { accountId: request.task.trigger.accountId } : {}) }),
     () => weportAiService.abort(chat.id))
   if (!result.success) throw new Error(result.error || '任务执行失败')
 
   const finished = weportAiService.getChat(chat.id)
-  const answer = [...(finished?.messages || [])]
-    .reverse()
-    .find((message) => message.role === 'assistant' && String(message.content || '').trim())
-  return { title: request.task.title, summary: String(answer?.content || '').trim() || '（本次运行没有产出内容）' }
+  return { title: request.task.title, summary: latestAnswer(finished?.messages || []) || '（本次运行没有产出内容）' }
 }
 
 function ensureWeBotService(): WeBotService {
@@ -2307,7 +2227,7 @@ function ensureWeBotService(): WeBotService {
           sessionId: `webot:${notice.taskId}`,
           channel: 'webot',
           title: notice.status === 'error' ? `WeBot 任务失败 · ${notice.taskTitle}` : `WeBot 任务完成 · ${notice.taskTitle}`,
-          content: notice.summary.slice(0, 160),
+          content: plainExcerpt(notice.summary, 160),
           timestamp: notice.createdAt,
         })
       } catch (e) {
@@ -3332,9 +3252,8 @@ export function registerIpcHandlers() {
         }
       }
       const when = formatLocalTime()
-      // 导出日志仅跟踪 TXT / JSON（旧版格式），其他格式不覆盖这两行
-      if (!cancelled && result.success && result.failCount === 0 && (fmt === 'txt' || fmt === 'json')) {
-        writeExportLog(root, fmt, when, result.successCount || 0, result.failCount || 0)
+      if (!cancelled && result.success && result.failCount === 0 && EXPORT_FORMAT_FOLDERS[fmt]) {
+        writeExportLog(root, EXPORT_FORMAT_FOLDERS[fmt], when, result.successCount || 0, result.failCount || 0)
       }
       // 终态显式落下：取消 / 失败 / 完成三种收尾在界面上完全不一样，
       // 靠"进度到 100"推断会把一次取消显示成成功。
@@ -3441,7 +3360,9 @@ export function registerIpcHandlers() {
   // 对已存在的导出目录重跑一次自检（不重新导出）：清单来自 export-manifest.json，
   // 产物指纹来自账本。用途：用户怀疑导出目录被改动过，或想在几天后再验一次。
   ipcMain.handle('export:runIntegrityCheck', (_e, outputRoot: string) => runIntegrityCheckForExportRoot(String(outputRoot || '')))
-  ipcMain.handle('export:clearLibrary', (_e, outputRoot: string) => clearExportLibrary(String(outputRoot || '')))
+  ipcMain.handle('export:listLibrary', (_e, outputRoot: string) => listExportLibrary(String(outputRoot || '')))
+  ipcMain.handle('export:clearLibrary', (_e, outputRoot: string, items: string[]) =>
+    clearExportLibrary(String(outputRoot || ''), Array.isArray(items) ? items.map(String) : []))
 
   // -------------------------------------------------------------------------
   // v0.9 朋友圈（SNS）
@@ -3504,6 +3425,70 @@ export function registerIpcHandlers() {
       return await finalizeExportTaskControlResult(taskId, result)
     } finally {
       if (taskId) exportTaskControlService.releaseTask(taskId)
+    }
+  })
+  // v1.3.6 朋友圈图片导出。进度走 taskStatusService：关闭对话框或切页后任务继续。
+  const snsScope = (input: any): SnsImageScope => ({
+    usernames: Array.isArray(input?.usernames) ? input.usernames.map(String).filter(Boolean) : undefined,
+    keyword: String(input?.keyword || '') || undefined,
+    startTime: Number(input?.startTime) || undefined,
+    endTime: Number(input?.endTime) || undefined,
+  })
+  const snsImageSource = {
+    getTimeline: (...args: Parameters<typeof snsService.getTimeline>) => snsService.getTimeline(...args),
+    isVideoUrl,
+    isShareCard: isSnsShareCard,
+  }
+  let imageCountRequest = 0
+  ipcMain.handle('sns:countImages', async (_e, input: any) => {
+    const request = ++imageCountRequest
+    try {
+      const found = await collectSnsImages(snsImageSource, snsScope(input), () => request === imageCountRequest)
+      return found ? { success: true, images: found.items.length, posts: found.posts, people: found.people } : { success: false, superseded: true }
+    } catch (e) {
+      return { success: false, error: e instanceof Error ? e.message : String(e) }
+    }
+  })
+  let snsImageExporting = false
+  ipcMain.handle('sns:exportImages', async (_e, input: any) => {
+    if (snsImageExporting) return { success: false, error: '已有图片导出任务正在运行' }
+    const outputDir = String(input?.outputDir || '').trim()
+    const taskId = normalizeExportTaskId(input?.taskId)
+    const criterion = String(input?.decision?.criterion || '').trim().slice(0, 500)
+    if (!outputDir || !taskId) return { success: false, error: '请选择输出目录' }
+    if (input?.decision && !criterion) return { success: false, error: '请描述需要的图片' }
+    const options: SnsImageExportOptions = {
+      ...snsScope(input), outputDir, groupByAuthor: input?.groupByAuthor === true,
+      ...(criterion ? { decision: { criterion, threshold: Math.min(1, Math.max(0, Number(input.decision.threshold) || 0.5)) } } : {}),
+    }
+    snsImageExporting = true
+    const currentAccount = () => String(configService?.getMyWxidCleaned() || configService?.get('myWxid') || '')
+    const account = currentAccount()
+    const key = TASK_KEY.snsImageExport
+    taskStatusService.begin(key, '正在读取朋友圈…')
+    taskStatusService.progress(key, { detail: { taskId, current: 0, total: 0, saved: 0 } })
+    try {
+      const result = await finalizeExportTaskControlResult(taskId, await exportSnsImages({
+        ...snsImageSource,
+        assertAccount: () => { if (currentAccount() !== account) throw new Error('账号已切换，导出已停止') },
+        downloadImage: async (url, imageKey) => {
+          const image = await snsService.downloadImage(url, imageKey)
+          return image.data ? { ...image, contentType: detectImageMime(image.data, '') } : image
+        },
+        encodeForDecision: encodeImageForDecision,
+        createClient: () => createDecisionClient(configService!),
+      }, options, ({ current, total, status, saved }) => {
+        taskStatusService.progress(key, { progress: total ? current / total * 100 : 0, message: status, detail: { current, total, saved }, log: false })
+      }, exportTaskControlService.createControl(taskId, outputDir)))
+      taskStatusService.end(key, result.stopped && result.success ? 'aborted' : result.success ? 'done' : 'failed', { error: result.error, message: '', detail: { result } })
+      return result
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e)
+      taskStatusService.end(key, 'failed', { error, message: '' })
+      return { success: false, error }
+    } finally {
+      snsImageExporting = false
+      exportTaskControlService.releaseTask(taskId)
     }
   })
   ipcMain.handle('sns:selectExportDir', async () => {
@@ -3964,9 +3949,53 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
     })
     if (!target.filePath || target.canceled) return false
     const turns = data.messages.filter(m => (m.role === 'assistant' || m.role === 'user') && m.content)
-      .map(m => '## ' + (m.role === 'user' ? '我' : 'WeportAI') + ' · ' + new Date(m.createdAt).toLocaleString() + '\n\n' + m.content)
+      .map(m => '## ' + (m.role === 'user' ? '我' : 'WeportAI') + ' · ' + new Date(m.createdAt).toLocaleString() +
+        (m.references?.length ? '\n\n> 附加会话：' + m.references.map(reference => reference.label).join('、') : '') + '\n\n' + m.content + (m.incomplete ? '\n\n（回答未完成）' : ''))
     await writeFileAsync(target.filePath, ['# ' + data.chat.title, ...turns, ''].join('\n\n'), 'utf8')
     return true
+  })
+  // v1.3.6 决策模式。不在本人读取上下文里：锁定的聊天与消息读不到，也不会发送。
+  const decisionRuns = new DecisionRunService({
+    accountId: () => String(configService?.getMyWxidCleaned() || configService?.get('myWxid') || '').trim(),
+    dataDir: account => join(resolveStorageLocation(app.getPath('userData'), 'ai-data', join(app.getPath('userData'), 'weport-ai')), 'accounts', accountNamespace(account)),
+    getMessages: (...args) => chatService.getMessages(...args),
+    locks: privacyLocks(),
+    createClient: () => createDecisionClient(configService!),
+    onChange: (run, matched) => taskStatusService.progress(TASK_KEY.decision, {
+      progress: run.total ? (run.judged + run.undecided) / run.total * 100 : 0,
+      message: run.total ? `已判断 ${run.judged + run.undecided} / ${run.total} 条` : `已读取 ${run.scanned} 条消息`,
+      detail: { runId: run.id, matched }, log: false,
+    }),
+  })
+  const decisionCall = <T>(action: () => T): { success: true; value: T } | { success: false; error: string } => {
+    try { return { success: true, value: action() } } catch (e) { return { success: false, error: e instanceof Error ? e.message : String(e) } }
+  }
+  ipcMain.handle('decision:status', () => decisionStatus(configService!))
+  ipcMain.handle('decision:list', () => decisionCall(() => decisionRuns.list()))
+  ipcMain.handle('decision:get', (_e, id: string) => decisionRuns.get(String(id || '')))
+  ipcMain.handle('decision:delete', (_e, id: string) => decisionCall(() => decisionRuns.remove(String(id || ''))))
+  ipcMain.handle('decision:cancel', () => decisionRuns.cancel())
+  ipcMain.handle('decision:start', (_e, spec: any) => decisionCall(() => {
+    if (!decisionRuns.isRunning()) taskStatusService.begin(TASK_KEY.decision, '正在读取聊天记录…')
+    let started: ReturnType<typeof decisionRuns.start>
+    try {
+      started = decisionRuns.start(spec)
+    } catch (error) {
+      if (!decisionRuns.isRunning()) taskStatusService.reset(TASK_KEY.decision)
+      throw error
+    }
+    void started.done.then(run => taskStatusService.end(TASK_KEY.decision, run.status === 'running' ? 'done' : run.status, { error: run.error, message: '', detail: { runId: run.id } }))
+    return started.id
+  }))
+  ipcMain.handle('decision:export', async (_e, id: string, minScore: number) => {
+    const target = await dialog.showSaveDialog(mainWindow!, { defaultPath: `Weport 决策结果 ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] })
+    if (target.canceled || !target.filePath) return { success: false, canceled: true }
+    try {
+      await writeFileAsync(target.filePath, decisionRuns.exportCsv(String(id || ''), Number(minScore) || 0), 'utf8')
+      return { success: true, filePath: target.filePath }
+    } catch (e) {
+      return { success: false, error: e instanceof Error ? e.message : String(e) }
+    }
   })
   ipcMain.handle('ai:listChats', () => ({ chats: weportAiService.listChats() }))
   ipcMain.handle('ai:createChat', (_e, title?: string, options?: { memoryEnabled?: boolean }) => ({ chat: weportAiService.createChat(title, undefined, options) }))
@@ -4525,7 +4554,7 @@ function demoAiChatData() {
             id: 'demo-t1',
             name: 'sample_session_history',
             args: { username: 'family@chatroom', windows: 3 },
-            friendly: '分层抽样会话「一家人」的历史消息',
+            friendly: '分层抽样会话“一家人”的历史消息',
             ok: true,
             result: '已读取 96 条消息（近 7 天 · 早/中/晚 3 个时间窗口）\n话题分布：出游 31 · 家庭聚餐 24 · 健康提醒 18 · 日常琐事 23',
           },
@@ -4533,9 +4562,9 @@ function demoAiChatData() {
             id: 'demo-t2',
             name: 'read_session_messages',
             args: { username: 'family@chatroom', start: '2026-08-06', end: '2026-08-08' },
-            friendly: '读取会话「一家人」消息（08-06 ~ 08-08）',
+            friendly: '读取会话“一家人”消息（08-06 ~ 08-08）',
             ok: true,
-            result: '共 42 条消息。8月7日提及「周末去郊野公园野餐」，妈妈多次提醒「天热注意防暑」……',
+            result: '共 42 条消息。8月7日提及“周末去郊野公园野餐”，妈妈多次提醒“天热注意防暑”……',
           },
         ],
         createdAt: now - 29 * 60 * 1000,
@@ -5487,6 +5516,12 @@ function installV09DemoHandlers() {
     await new Promise((r) => setTimeout(r, 300))
     return { success: true, filePath: 'D:\\demo\\weport-export\\sns_export.json', postCount: posts.length, mediaCount: 9 }
   })
+  override('sns:countImages', (_e, input: any) => {
+    const list = posts.filter((p) => !input?.usernames?.length || input.usernames.includes(p.username))
+    return { success: true, images: list.reduce((sum, p) => sum + (p.media?.length || 0), 0), posts: list.length, people: new Set(list.map((p) => p.username)).size }
+  })
+  override('sns:exportImages', () => ({ success: false, error: '演示模式' }))
+  override('decision:start', () => ({ success: false, error: '演示模式' }))
   override('sns:downloadImage', () => ({ success: false, error: '演示模式' }))
   override('sns:debugResource', () => ({ success: true, status: 200, headers: {} }))
 
@@ -7794,7 +7829,7 @@ async function runSelfTest() {
   })
 
   if (!result.stopped && result.success && result.failCount === 0) {
-    writeExportLog(outDir, fmt, formatLocalTime(), result.successCount || 0, result.failCount || 0)
+    writeExportLog(outDir, EXPORT_FORMAT_FOLDERS[fmt], formatLocalTime(), result.successCount || 0, result.failCount || 0)
   }
   log(`export success=${result.successCount} fail=${result.failCount} in ${Math.round((Date.now() - exportStartedAt) / 1000)}s`)
   if (result.error) log(`export error: ${result.error}`)
@@ -8827,6 +8862,8 @@ export async function startEngineServices(
         if (!rawPath || !existsSync(rawPath)) {
           return new Response('Not Found', { status: 404 })
         }
+        const range = localMediaRange(request.headers.get('range'), rawPath)
+        if (range) return range
         const fileUrl = pathToFileURL(rawPath).toString()
         return await net.fetch(fileUrl, { bypassCustomProtocolHandlers: true })
       } catch {

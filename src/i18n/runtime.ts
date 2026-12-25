@@ -41,6 +41,10 @@ export interface Catalog {
 
 const CJK = /[\u3400-\u9fff]/
 const ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt'] as const
+/** Elements whose own attributes (a textarea's placeholder) are still interface text. */
+const EDITABLE_SELECTOR = 'textarea, [contenteditable="true"]'
+const SKIP_ATTRIBUTES_SELECTOR = '[translate="no"], script, style'
+const SEPARATOR = ' · '
 const SKIP_SELECTOR = '[translate="no"], script, style, textarea, code, pre, [contenteditable="true"]'
 
 const loaders = import.meta.glob<{ default: Catalog }>('./locales/*.json')
@@ -61,7 +65,7 @@ export class Translator {
   private readonly patterns: CompiledPattern[]
   private readonly cache = new Map<string, string | null>()
 
-  constructor(catalog: Catalog) {
+  constructor(catalog: Catalog, private readonly language: UiLanguage = 'en') {
     this.strings = new Map(Object.entries(catalog.strings || {}).filter(([, value]) => Boolean(value)))
     this.patterns = Object.entries(catalog.patterns || {})
       .filter(([, value]) => Boolean(value))
@@ -81,21 +85,57 @@ export class Translator {
     const tail = text.slice(trimmed.length + lead.length)
     let result: string | null = null
     const exact = this.strings.get(trimmed) ?? this.strings.get(trimmed.replace(/\s+/g, ' '))
-    if (exact) result = lead + exact + tail
-    else {
-      for (const pattern of this.patterns) {
-        const match = pattern.regex.exec(trimmed)
-        if (!match) continue
-        // Interpolated parts that are themselves interface text are translated too.
-        const parts = match.slice(1).map((part) => this.translate(part) ?? part)
-        result = lead + pattern.render(parts) + tail
-        break
-      }
-    }
+    const body = formatLocalized(trimmed, this.language) ?? exact ?? this.translateTemplate(trimmed)
+    if (body) result = lead + body + tail
     if (this.cache.size > 20000) this.cache.clear()
     this.cache.set(text, result)
     return result
   }
+
+  private translateTemplate(text: string): string | null {
+    const separators = text.split(SEPARATOR).length - 1
+    // `已选 3 个 · 显示 8 个` is two labels. A template that does not contain the separator
+    // itself (`已选 {0}`) must not swallow the second one as its placeholder.
+    const own = this.matchPattern(text, (count) => count === separators)
+    if (own || separators === 0) return own
+    const pieces = text.split(SEPARATOR).map((piece) => (CJK.test(piece) ? this.translate(piece) : piece))
+    if (pieces.every((piece) => piece !== null)) return pieces.join(SEPARATOR)
+    return this.matchPattern(text, (count) => count !== separators)
+  }
+
+  private matchPattern(text: string, accepts: (separators: number) => boolean): string | null {
+    for (const pattern of this.patterns) {
+      if (!accepts(pattern.separators)) continue
+      const match = pattern.regex.exec(text)
+      if (!match) continue
+      // Interpolated parts that are themselves interface text are translated too.
+      return pattern.render(match.slice(1).map((part) => this.translate(part) ?? part))
+    }
+    return null
+  }
+}
+
+/** Dates, clock times and counts in 万 follow the target language's own format, not a phrase. */
+function formatLocalized(text: string, language: UiLanguage): string | null {
+  const count = /^([\d.,]+)\s*万$/.exec(text)
+  if (count) {
+    const value = Number(count[1].replace(/,/g, '')) * 10000
+    return Number.isFinite(value) ? new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(value) : null
+  }
+  const clock = /^(上午|下午)\s*(\d{1,2}):(\d{2})$/.exec(text)
+  if (clock) {
+    const hour = (Number(clock[2]) % 12) + (clock[1] === '下午' ? 12 : 0)
+    return new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, hour, Number(clock[3])))
+  }
+  const date = /^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日(?:\s*(?:星期|周)[一二三四五六日天])?(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?$/.exec(text)
+  if (date) {
+    const [, year, month, day, time] = date
+    // Without a year, 29 February still has to exist.
+    const formatted = new Intl.DateTimeFormat(language, { ...(year ? { year: 'numeric' as const } : {}), month: 'short', day: 'numeric' })
+      .format(new Date(Number(year || 2000), Number(month) - 1, Number(day)))
+    return time ? `${formatted} ${time}` : formatted
+  }
+  return null
 }
 
 type Replacement = { source: string; rendered: string }
@@ -122,7 +162,7 @@ function translateTextNode(node: Text, translator: Translator): void {
 }
 
 function translateAttributes(element: Element, translator: Translator): void {
-  if (skipped(element)) return
+  if (element.closest(SKIP_ATTRIBUTES_SELECTOR)) return
   for (const name of ATTRIBUTES) {
     const current = element.getAttribute(name)
     if (originalAttributes.get(element)?.get(name)?.rendered === current) continue
@@ -141,12 +181,18 @@ function translateTree(root: Node, translator: Translator): void {
   if (root.nodeType === Node.TEXT_NODE) { translateTextNode(root as Text, translator); return }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return
   if (root.nodeType === Node.ELEMENT_NODE) {
-    if ((root as Element).closest(SKIP_SELECTOR)) return
+    if ((root as Element).closest(SKIP_SELECTOR)) {
+      if ((root as Element).matches(EDITABLE_SELECTOR)) translateAttributes(root as Element, translator)
+      return
+    }
     translateAttributes(root as Element, translator)
   }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => {
-      if (node.nodeType === Node.ELEMENT_NODE && (node as Element).matches(SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT
+      if (node.nodeType === Node.ELEMENT_NODE && (node as Element).matches(SKIP_SELECTOR)) {
+        if ((node as Element).matches(EDITABLE_SELECTOR)) translateAttributes(node as Element, translator)
+        return NodeFilter.FILTER_REJECT
+      }
       return NodeFilter.FILTER_ACCEPT
     },
   })
@@ -164,7 +210,7 @@ function translateTitle(translator: Translator): void {
 /** Applies `catalog` to the whole document and keeps it applied as React re-renders. */
 export function installTranslator(catalog: Catalog, language: UiLanguage): void {
   uninstallTranslator()
-  const translator = new Translator(catalog)
+  const translator = new Translator(catalog, language)
   document.documentElement.lang = language
   const observer = new MutationObserver((records) => {
     if (applying) return

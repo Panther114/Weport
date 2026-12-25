@@ -218,12 +218,12 @@ export default function ScopePanel(props: ScopePanelProps) {
               setDraft((prev) => ({
                 ...prev,
                 senders: event.target.value
-                  .split(',')
+                  .split(/[,，]/)
                   .map((item) => item.trim())
                   .filter(Boolean),
               }))
             }
-            placeholder="wxid 或昵称，多个用英文逗号分隔"
+            placeholder="昵称或微信号，多个用逗号分隔"
             aria-label="发送者"
           />
         </div>

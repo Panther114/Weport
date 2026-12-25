@@ -1,6 +1,7 @@
 import { createHash } from 'crypto'
 import type { ProviderConsumer } from './providerTypes'
 import type { DataAccessScope } from '../dataAccessService'
+import type { AttachedReference } from './messageAttachments'
 
 /** Filesystem-safe namespace; raw account names never become path segments. */
 export function accountNamespace(accountId: string): string {
@@ -16,6 +17,10 @@ export interface AiRunOptions {
   maxTotalTokens?: number
   scope?: DataAccessScope
   processing?: 'local-only' | 'cloud-enabled'
+  /** Conversations the user attached; shown with the message, never inside its text. */
+  references?: AttachedReference[]
+  /** Model-only text sent after the user's words. Defaults to a list of `references`. */
+  context?: string
 }
 
 export function assertRunAccount(expected: string, current: string): void {

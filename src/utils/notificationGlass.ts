@@ -49,7 +49,7 @@ export interface NotificationGlass {
     fillOpacity: number
     /** 文字色（#rrggbb）。空串＝按填充色极性定。 */
     textColor: string
-    /** 描边宽度 px（0-3）。0 = 完全没有边。 */
+    /** 描边宽度 px（0-3）。0 为没有描边。 */
     borderWidth: number
     /** 描边色（#rrggbb）。 */
     borderColor: string

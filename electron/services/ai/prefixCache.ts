@@ -43,6 +43,8 @@ export const CHARS_PER_TOKEN = 2.5
 export interface CompressibleMessage {
   role: string
   content: string
+  /** Model-only text attached to a user message. */
+  context?: string
   reasoning?: string
   toolName?: string
   toolCalls?: unknown[]
@@ -116,7 +118,7 @@ export function truncateToolResult(text: string, budget: number): string {
 }
 
 export function messageChars(message: CompressibleMessage): number {
-  const body = message.content + (message.reasoning || '') +
+  const body = message.content + (message.context || '') + (message.reasoning || '') +
     (message.toolCalls?.length ? JSON.stringify(message.toolCalls) : '')
   return weightedTextChars(body) + 40
 }
@@ -169,7 +171,7 @@ export function compressOverflow<T extends CompressibleMessage>(
       const toolCount = Array.isArray(message.toolCalls) ? message.toolCalls.length : 0
       return `[AI ${toolCount ? `(工具${toolCount}个)` : '回答'}] ${String(message.content || '').slice(0, 280)}`
     }
-    if (message.role === 'user') return `[用户] ${String(message.content || '').slice(0, 140)}`
+    if (message.role === 'user') return `[用户] ${String(message.content || '').slice(0, 140)}${message.context ? ` ${message.context.slice(0, 280)}` : ''}`
     return `[工具 ${message.toolName || ''}] ${String(message.content || '').slice(0, 140)}`
   })
 

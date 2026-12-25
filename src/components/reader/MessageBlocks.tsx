@@ -247,9 +247,9 @@ export const ImageBlock = memo(function ImageBlock({
   return (
     <div className="reader-image" ref={hostRef}>
       {!imageChannel && (
-        <div className="reader-media-missing" title="引擎未提供精确图片解密通道 chat:getImageDataByIdentity">
+        <div className="reader-media-missing" title="暂时无法读取图片">
           <ImageIcon size={18} />
-          <span>图片需要引擎接入解密通道后显示</span>
+          <span>图片暂时无法显示</span>
         </div>
       )}
       {imageChannel && state.url && (
@@ -304,7 +304,7 @@ export const VideoBlock = memo(function VideoBlock({ message, videoChannel }: { 
               type="button"
               className="reader-play"
               disabled={!videoChannel || media.loading}
-              title={videoChannel ? '点击加载视频' : '引擎未提供视频通道'}
+              title={videoChannel ? '点击加载视频' : '暂时无法读取视频'}
               onClick={(event) => {
                 event.stopPropagation()
                 loadVideo()
@@ -353,7 +353,7 @@ export const VoiceBlock = memo(function VoiceBlock({ message, voiceChannel }: { 
   ) : null
   if (!voiceChannel) {
     return (
-      <div className="reader-voice" title="渲染层没有 silk 解码器，语音需要引擎提供可播放的音频数据（chat:getVoiceData）">
+      <div className="reader-voice" title="这条语音暂时无法播放">
         <Volume2 size={14} />
         <span className="reader-voice-duration">{duration}</span>
         <span className="reader-voice-hint">音频需要导出后播放</span>
@@ -410,7 +410,7 @@ export const FileBlock = memo(function FileBlock({ message, fileChannel }: { mes
   }
 
   return (
-    <div className="reader-file" title={fileChannel ? '点「读取附件」查看或打开本地文件' : '引擎未提供文件读取通道'}>
+    <div className="reader-file" title={fileChannel ? '点“读取附件”查看或打开本地文件' : '暂时无法读取文件'}>
       <FileText size={18} />
       <div className="reader-file-main">
         <div className="reader-file-name">{fileName}</div>
@@ -452,7 +452,7 @@ export const LinkBlock = memo(function LinkBlock({ message }: { message: ReaderM
   const url = message.linkUrl || ''
   return (
     <div className="reader-link">
-      <div className="reader-link-thumb" title="链接缩略图需要引擎的媒体通道（chat:getImageData）后显示">
+      <div className="reader-link-thumb" title="缩略图暂时无法显示">
         <Link2 size={18} />
       </div>
       <div className="reader-link-main">
@@ -544,7 +544,7 @@ export const StickerBlock = memo(function StickerBlock({ message }: { message: R
     )
   }
   return (
-    <div className="reader-sticker-fallback" title="表情包需要引擎的媒体通道（本地缓存路径或解密后的图）后显示">
+    <div className="reader-sticker-fallback" title="表情暂时无法显示">
       <Gift size={16} />
       <span>表情</span>
       {message.stickerMd5 ? <code>{message.stickerMd5.slice(0, 8)}</code> : null}

@@ -13,7 +13,7 @@
 .settings-management .settings-storage-entry > summary::before,
 .settings-management .settings-disclosure-main > summary::before { display: none; }
 .settings-management summary > span { min-width: 0; flex: 1; }
-.settings-management summary strong { display: block; font-size: 14px; font-weight: 600; color: var(--accent); }
+.settings-management summary strong { display: block; font-size: 14px; font-weight: 500; color: var(--accent); }
 .settings-management summary small { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--text-dim); overflow-wrap: anywhere; }
 .settings-management .settings-disclosure-chevron { flex-shrink: 0; color: var(--text-dim); transition: transform .16s ease; }
 .settings-management .settings-disclosure[open] > summary > .settings-disclosure-chevron { transform: rotate(180deg); }
@@ -31,7 +31,7 @@
 .settings-management .settings-session-list label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 4px; color: var(--text); }
 .settings-management .settings-session-list label span { min-width: 0; overflow-wrap: anywhere; }
 .settings-management .settings-session-list input { flex-shrink: 0; }
-.settings-management .settings-subhead { margin: 16px 0 0; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.settings-management .settings-subhead { margin: 16px 0 0; font-size: 13px; font-weight: 500; color: var(--accent); }
 .settings-management .settings-grant-list { list-style: none; padding: 0; margin: 12px 0; }
 .settings-management .settings-grant-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .settings-management .settings-grant-list li > div { min-width: 0; overflow-wrap: anywhere; }

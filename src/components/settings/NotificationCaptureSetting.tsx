@@ -22,7 +22,7 @@ export default function NotificationCaptureSetting() {
   }
   return <>
     <div className="setting-row">
-      <div className="setting-label"><div><strong>通知背景效果（玻璃）</strong><span className="hint">兼容模式不捕获桌面，更适合录屏。实时桌面效果可能影响 NVIDIA 即时重放。</span></div></div>
+      <div className="setting-label"><div><strong>背景效果</strong><span className="hint">兼容模式不捕获桌面，更适合录屏。实时桌面效果可能影响 NVIDIA 即时重放。</span></div></div>
       <select className="notification-select" aria-label="通知背景效果" value={mode} disabled={busy} onChange={event => void change(event.target.value)}>
         <option value="compatible">兼容模式（默认）</option>
         <option value="live-glass">实时桌面效果</option>

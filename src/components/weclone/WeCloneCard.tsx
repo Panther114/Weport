@@ -15,11 +15,11 @@ import {
 import type { WeCloneListItem, WeCloneMdsPreview } from '../../types/weclone'
 
 const MD_SECTIONS: Array<{ key: keyof WeCloneMdsPreview; label: string }> = [
-  { key: 'profile', label: '人格画像 · profile.md' },
-  { key: 'relationships', label: '关系图谱 · relationships.md' },
-  { key: 'knowledge', label: '知识与经历 · knowledge.md' },
-  { key: 'timeline', label: '时间线 · timeline.md' },
-  { key: 'language', label: '语料样例 · language.md' },
+  { key: 'profile', label: '性格' },
+  { key: 'relationships', label: '人际关系' },
+  { key: 'knowledge', label: '知识与经历' },
+  { key: 'timeline', label: '时间线' },
+  { key: 'language', label: '说话习惯' },
   /**
    * 这两项不是模型写的，是**算出来的**（v1.0.1）。
    *
@@ -27,8 +27,8 @@ const MD_SECTIONS: Array<{ key: keyof WeCloneMdsPreview; label: string }> = [
    * 的是另一个问题 —— "这次生成到底把我的数据怎么处理了"。后者是能验证的事实，
    * 也是用户抱怨"它根本不了解我"时唯一能自查的东西。
    */
-  { key: 'fingerprint', label: '说话习惯 · 本地统计（非模型推断）' },
-  { key: 'corpus', label: '语料处理摘要' },
+  { key: 'fingerprint', label: '说话习惯 · 根据聊天记录统计' },
+  { key: 'corpus', label: '处理记录' },
 ]
 
 function formatDateTime(iso: string): string {
@@ -90,7 +90,7 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
         <div className="weclone-badges">
           {/* 只有一个徽标，而且说的是**边界**而不是"上传状态"：v1.0 的承诺就是
               这个克隆只活在这台机器上，把这句话放在最显眼处比放"本机档案"更有用。 */}
-          <span className="badge" title="人格档案与语料保存在本机；对话时相关材料会交给所配置的模型服务">
+          <span className="badge" title="档案保存在本机，对话时相关内容会发送给所选的 AI 服务">
             <ShieldCheck size={10} strokeWidth={2} /> 本机档案
           </span>
         </div>
@@ -110,7 +110,7 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
           <b>{clone.sessionCount.toLocaleString()}</b>
         </div>
         <div className="weclone-meta-cell">
-          <span><Boxes size={10} strokeWidth={1.8} /> 语料块</span>
+          <span><Boxes size={10} strokeWidth={1.8} /> 片段</span>
           <b>{clone.chunkCount.toLocaleString()}</b>
         </div>
       </div>
@@ -120,7 +120,7 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
         {/* 「数据量过大已截断」这句话在 v1.0.1 之后基本不会再出现：阈值从
             15 万条/会话提到 1200 万，正常使用碰不到。保留分支是为了万一真的
             撞上硬护栏时说出来，而不是让界面继续假装一切正常。 */}
-        {clone.truncated && <span title="语料超过了硬性安全上限">· 语料超出安全上限，已截断</span>}
+        {clone.truncated && <span title="聊天记录过多">· 聊天记录过多，只处理了一部分</span>}
       </div>
 
       {/*
@@ -131,10 +131,10 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
       */}
       {(clone.shardCount ?? 0) > 0 && (
         <div className="weclone-card-depth">
-          <span title="语料按时间切成的段数，每段单独提炼过">
+          <span title="按时间分段处理的数量">
             {clone.shardCount} 段历史
           </span>
-          {clone.corpusStart && <span title="语料覆盖的时间范围">{clone.corpusStart} 起</span>}
+          {clone.corpusStart && <span title="聊天记录的时间范围">{clone.corpusStart} 起</span>}
           {(clone.elapsedMs ?? 0) > 0 && <span title="本次生成耗时">{formatDuration(clone.elapsedMs!)}</span>}
           {(clone.tokensIn ?? 0) > 0 && (
             <span title="本次生成输入/输出 token（模型返回的用量）">
@@ -142,12 +142,12 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
             </span>
           )}
           {(clone.shardFailures ?? 0) > 0 && (
-            <span className="weclone-card-warn" title="这些段落未能用模型提炼，改用本地统计兜底">
+            <span className="weclone-card-warn" title="这些部分未能由 AI 处理，已改用本机统计">
               {clone.shardFailures} 段兜底
             </span>
           )}
           {clone.redacted === false ? (
-            <span className="weclone-card-warn" title="生成时没有做敏感信息脱敏">未脱敏</span>
+            <span className="weclone-card-warn" title="生成时没有移除敏感信息">未脱敏</span>
           ) : (
             (clone.piiHits ?? 0) > 0 && <span title="生成过程中被遮蔽的敏感信息处数">脱敏 {clone.piiHits} 处</span>
           )}
@@ -158,7 +158,7 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
         <button
           className="primary-btn weclone-card-chat"
           type="button"
-          title="使用此人格档案与检索片段调用你配置的模型服务"
+          title="与它对话"
           onClick={() => onChat(clone)}
         >
           <MessageSquareText size={13} />
@@ -184,7 +184,7 @@ export default function WeCloneCard({ clone, onDeleteRequest, onChat, onSettings
         <button
           className="ghost-btn compact weclone-card-delete"
           type="button"
-          title="删除本机档案与语料（本机是唯一副本，删除后无法恢复）"
+          title="删除档案（无法恢复）"
           onClick={() => onDeleteRequest(clone)}
         >
           <Trash2 size={13} />

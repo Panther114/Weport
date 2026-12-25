@@ -24,7 +24,7 @@ export async function readTimelinePage<T extends Row>(
       throw Error(result.error || '无法读取朋友圈，请检查连接后重试')
     }
     const page = result.timeline
-    if (page.length && previousFirst === page[0].id) throw Error('朋友圈分页未推进，请刷新后重试')
+    if (page.length && previousFirst === page[0].id) throw Error('加载中断，请刷新后重试')
     previousFirst = page[0]?.id
     for (const row of page) {
       cursor = { end: row.createTime, offset: row.createTime === cursor.end ? cursor.offset + 1 : 1 }

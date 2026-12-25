@@ -1,6 +1,7 @@
 import { Activity } from 'react'
+import { isGroupSession, matchesSessionFilter, sessionKindOf } from './utils/sessionKind'
 import SemanticSearchControls from './components/search/SemanticSearchControls'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ArrowLeft, Lock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import ToastStack, { pushToast } from './components/ui/ToastStack'
 import NotificationCaptureSetting from './components/settings/NotificationCaptureSetting'
 import { exportDateRange } from './utils/exportDateRange'
@@ -31,8 +32,8 @@ import {
   UserRound,
   RefreshCw,
   Trash2,
+  X,
   RotateCcw,
-  Paperclip,
   // ListChecks 已不再导入：v1.0 移除了通知页的「前置条件」清单，
   // 它与左侧栏的全局状态栏重复表达同一件事。
   Filter,
@@ -80,11 +81,14 @@ import { UpdateDownloadLabel, UpdateDownloadProgress } from './components/settin
 import { useLiveTaskPhase } from './hooks/useLiveTask'
 import { WEPORT_CANCEL_INDEX_EVENT } from './components/search/IndexState'
 import { LIVE_TASK, liveTask } from './utils/liveTask'
+import { useEscape } from './utils/useEscape'
+import { formatTimeOfDay } from './utils/clockTime'
+import { translateNow } from './i18n/runtime'
 import { invalidateReferenceCandidates } from './utils/sessionCandidates'
 import { acquireKeyForSelectedAccount } from './utils/accountKeyAcquisition'
 import { summarizeNotifyScope } from './utils/notifyScope'
 import type { NotificationAnimationStyle } from './utils/notificationAnimation'
-import ExportSessionPicker, { type ExportSelectionMode, type ExportSessionPickerItem, type ExportSessionType } from './components/export/ExportSessionPicker'
+import ExportSessionPicker, { type ExportSessionPickerItem, type ExportSessionType } from './components/export/ExportSessionPicker'
 import BugReportPanel from './components/settings/BugReportPanel'
 import { getExportSessionFavoriteIds, exportSessionFavoritesFromAnnotations, type ExportSessionFavoritesByWxid } from './utils/exportSessionFavorites'
 
@@ -186,6 +190,7 @@ import './styles/theme.scss'
 import './styles/interaction.scss'
 import './styles/workspace.css'
 import './components/export/exportWorkspace.css'
+import './styles/foundation.css'
 import { ExportDateFields } from './components/export/ExportDateFields'
 
 type Tab = 'connect' | 'export' | 'archive' | 'reader' | 'antirecall' | 'notifications' | 'ai' | 'webot' | 'webot-notes' | 'weclone' | 'sns' | 'poster' | 'analytics' | 'search' | 'diagnostics' | 'settings'
@@ -196,7 +201,7 @@ type DisplayNamePref = 'group-nickname' | 'remark' | 'nickname'
 type WriteLayout = 'A' | 'B' | 'C'
 type NotificationPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'top-center'
 type FilterMode = 'all' | 'whitelist' | 'blacklist' | 'mentions'
-type SessionType = 'all' | 'private' | 'group' | 'official' | 'other'
+type SessionType = 'all' | 'private' | 'group' | 'official'
 
 type Account = {
   wxid: string
@@ -207,8 +212,7 @@ type Account = {
 
 type ExportLogInfo = {
   path: string
-  txt: string | null
-  json: string | null
+  entries: Array<{ folder: string; when: string; success: number | null; fail: number | null }>
   exists: boolean
 }
 
@@ -242,15 +246,15 @@ const DEFAULT_DB_HINT = String.raw`C:\Users\<you>\Documents\xwechat_files`
 
 const FORMATS: Array<{ value: Format; label: string; desc: string }> = [
   { value: 'txt', label: 'TXT', desc: '纯文本' },
-  { value: 'json', label: 'JSON', desc: '完整消息详情' },
-  { value: 'html', label: 'HTML', desc: '网页浏览' },
-  { value: 'excel', label: 'XLSX', desc: '表格统计' },
-  { value: 'markdown', label: 'Markdown', desc: 'AI 友好' },
-  { value: 'chatlab', label: 'ChatLab', desc: '标准格式' },
-  { value: 'chatlab-jsonl', label: 'ChatLab JSONL', desc: '流式 · 适合大量消息' },
-  { value: 'arkme-json', label: 'Arkme JSON', desc: '紧凑 JSON' },
-  { value: 'weclone', label: 'WeClone CSV', desc: 'CSV 兼容' },
-  { value: 'sql', label: 'PostgreSQL', desc: '数据库脚本' },
+  { value: 'json', label: 'JSON', desc: '数据最完整，适合程序处理' },
+  { value: 'html', label: 'HTML', desc: '用浏览器查看，保留聊天样式' },
+  { value: 'excel', label: 'XLSX', desc: 'Excel 表格' },
+  { value: 'markdown', label: 'Markdown', desc: '适合笔记软件和 AI' },
+  { value: 'chatlab', label: 'ChatLab', desc: '导入 ChatLab 分析' },
+  { value: 'chatlab-jsonl', label: 'ChatLab JSONL', desc: '导入 ChatLab，适合大量消息' },
+  { value: 'arkme-json', label: 'Arkme JSON', desc: '导入 Arkme' },
+  { value: 'weclone', label: 'WeClone CSV', desc: '用于 WeClone 训练' },
+  { value: 'sql', label: 'PostgreSQL', desc: '导入数据库' },
 ]
 
 const FORMAT_FOLDERS: Record<Format, string> = {
@@ -266,31 +270,16 @@ const FORMAT_FOLDERS: Record<Format, string> = {
   weclone: 'WECLONE',
 }
 
-const WRITE_LAYOUTS: Array<{ value: WriteLayout; label: string; desc: string; tree: string[] }> = [
-  {
-    value: 'A',
-    label: '文本在根目录',
-    desc: '消息文件直接保存在格式目录中',
-    tree: ['群聊_名称', 'media/群聊_名称/'],
-  },
-  {
-    value: 'B',
-    label: '按类型分目录',
-    desc: '消息与媒体按类型分开保存',
-    tree: ['texts/ 消息', 'images/ 图片'],
-  },
-  {
-    value: 'C',
-    label: '按会话分目录',
-    desc: '每会话一个目录',
-    tree: ['群聊_名称/', '消息 + media/'],
-  },
+const WRITE_LAYOUTS: Array<{ value: WriteLayout; label: string; desc: string }> = [
+  { value: 'A', label: '聊天文件集中存放', desc: '聊天文件直接放在格式文件夹，媒体放在 media 子文件夹。' },
+  { value: 'B', label: '按文件类型分开', desc: '聊天文件放在 texts，图片、视频等各放一个子文件夹。' },
+  { value: 'C', label: '按会话分开', desc: '每个会话一个文件夹，聊天文件和它的媒体放在一起。' },
 ]
 
 const CONFLICT_OPTIONS: Array<{ value: ConflictStrategy; label: string }> = [
-  { value: 'incremental', label: '增量跳过' },
-  { value: 'overwrite', label: '全量覆盖' },
-  { value: 'rename', label: '保留副本' },
+  { value: 'incremental', label: '跳过未变化的' },
+  { value: 'overwrite', label: '重新导出' },
+  { value: 'rename', label: '另存一份' },
 ]
 
 const PATH_STYLE_OPTIONS: Array<{ value: PathStyle; label: string }> = [
@@ -302,7 +291,7 @@ const PATH_STYLE_OPTIONS: Array<{ value: PathStyle; label: string }> = [
 const NAME_PREF_OPTIONS: Array<{ value: DisplayNamePref; label: string }> = [
   { value: 'group-nickname', label: '群昵称优先' },
   { value: 'remark', label: '备注优先' },
-  { value: 'nickname', label: '用户名优先' },
+  { value: 'nickname', label: '微信昵称优先' },
 ]
 
 const CONCURRENCY_OPTIONS = [1, 3, 5, 10]
@@ -325,9 +314,9 @@ const NOTIFICATION_ANIMATION_STYLES: Array<{ value: NotificationAnimationStyle; 
   {
     value: 'slide',
     label: '滑入滑出',
-    hint: '从离弹窗最近的那条屏幕边滑进来，退场沿原路滑出（右侧的角从右边进出，顶部居中从上往下）',
+    hint: '从屏幕边缘滑入和滑出',
   },
-  { value: 'classic', label: '淡入缩放', hint: '旧版动效：原地淡入并轻微放大，退场原地缩小' },
+  { value: 'classic', label: '淡入缩放', hint: '在原位淡入和淡出' },
 ]
 
 const isValidDecryptKey = (value: string): boolean => /^[0-9a-f]{64}$/i.test(value.trim())
@@ -368,18 +357,18 @@ const TABS: Array<{
 }> = [
   { id: 'connect', label: '连接微信', icon: PlugZap, group: 'wechat', hint: '数据目录、账号与数据库密钥' },
   { id: 'export', label: '导出数据', icon: Download, group: 'data', hint: '选择会话与格式，导出到本地' },
-  { id: 'archive', label: '归档库', icon: Archive, group: 'data', hint: '创建、验证与离线阅读可迁移归档' },
-  { id: 'reader', label: '聊天阅读', icon: ReaderIcon, group: 'wechat', hint: '在应用里直接翻阅本地聊天记录（只读）' },
+  { id: 'archive', label: '归档库', icon: Archive, group: 'data', hint: '保存可以离线阅读的聊天副本' },
+  { id: 'reader', label: '聊天阅读', icon: ReaderIcon, group: 'wechat', hint: '浏览本机的聊天记录' },
   { id: 'sns', label: '朋友圈', icon: Images, group: 'wechat', hint: '浏览与导出朋友圈动态' },
   { id: 'poster', label: '海报', icon: PosterIcon, group: 'data', hint: '把一段对话或动态做成可分享的图片' },
-  { id: 'analytics', label: '分析', icon: LineChart, group: 'data', hint: '全局与群聊统计图表' },
-  { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'tools', hint: '防撤回触发与已撤回消息' },
+  { id: 'analytics', label: '分析', icon: LineChart, group: 'data', hint: '消息数量、活跃时间与年度报告' },
+  { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'tools', hint: '保留对方撤回的消息' },
   { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'tools', hint: '弹窗外观、背景效果与接收范围' },
-  { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '本地聊天记录分析助手' },
-  { id: 'webot', label: 'WeBot', icon: CalendarClock, group: 'intelligence', hint: '按时间或新消息触发的分析任务' },
+  { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '用 AI 查询和分析聊天记录' },
+  { id: 'webot', label: 'WeBot', icon: CalendarClock, group: 'intelligence', hint: '按时间或新消息自动运行的任务' },
   { id: 'webot-notes', label: 'WeBot 笔记', icon: Pin, group: 'webot-internal', hint: '任务留下的结论与记录' },
-  { id: 'weclone', label: 'WeClone', icon: Fingerprint, group: 'intelligence', hint: '从聊天记录构建可对话的人格副本' },
-  { id: 'search', label: '搜索', icon: SearchIcon, group: 'wechat', hint: '跨会话搜索消息、标签与收藏' },
+  { id: 'weclone', label: 'WeClone', icon: Fingerprint, group: 'intelligence', hint: '用聊天记录生成一个可以对话的自己' },
+  { id: 'search', label: '搜索', icon: SearchIcon, group: 'wechat', hint: '在所有聊天中搜索消息' },
   { id: 'settings', label: '设置', icon: SettingsIcon, group: 'system', hint: '启动、外观、AI 服务、数据与接口' },
 ]
 
@@ -456,6 +445,8 @@ export default function App() {
   const exportLogRequest = useRef(0)
   const exportRunning = useLiveTaskPhase(LIVE_TASK.export).startsWith('running:')
   const exportBusy = busy || exportRunning
+  const exportBusyRef = useRef(exportBusy)
+  exportBusyRef.current = exportBusy
   /** v1.2 §10.2 ②：上一次导出的自检摘要（`ok === false` 时页面上要看得见，不能只在 toast 里一闪）。 */
   const [checkingExport, setCheckingExport] = useState(false)
   const [outcome, setOutcome] = useState<{ dir:string; format:Format; completed:number; skipped:number; failed:number; retry:string[]; note:string }>()
@@ -532,6 +523,9 @@ export default function App() {
   // 自定义强调色的输入框草稿：允许用户先打出半截十六进制。
   const [customAccentDraft, setCustomAccentDraft] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
+  /** 清空前从磁盘读回的、确实存在的导出文件夹；对话框只列这些。 */
+  /** 待确认清空的内容。目录与清单一起保存：确认时删的必须正是列出时读的那个目录。 */
+  const [clearTarget, setClearTarget] = useState<{ root: string; items: string[] }>({ root: '', items: [] })
   const [antiRevokeSessions, setAntiRevokeSessions] = useState<AntiRevokeSession[]>([])
   const [antiRevokeInstalled, setAntiRevokeInstalled] = useState<Record<string, AntiRevokeStatus>>({})
   const [antiRevokeStatusError, setAntiRevokeStatusError] = useState('')
@@ -615,7 +609,7 @@ export default function App() {
     summary: string
   } | null>(null)
   const [macDiagBusy, setMacDiagBusy] = useState(false)
-  /** 「设置 → AI 服务」内联的提供商编辑器数据源（provider 配置只在这里可改）。 */
+  /** “设置 → AI 服务”内联的提供商编辑器数据源（provider 配置只在这里可改）。 */
   const [aiSetup, setAiSetup] = useState<SetupInfo | null>(null)
 
   const [aiSetupFailed, setAiSetupFailed] = useState(false)
@@ -658,7 +652,6 @@ export default function App() {
   const [exportSessions, setExportSessions] = useState<ExportSessionPickerItem[]>([])
   const [exportOnlyUnmuted, setExportOnlyUnmuted] = useState(false)
   const [selectedExportSessionIds, setSelectedExportSessionIds] = useState<Set<string>>(new Set())
-  const [exportSelectionMode, setExportSelectionMode] = useState<ExportSelectionMode>('selected')
   const [exportFavoritesByWxid, setExportFavoritesByWxid] = useState<ExportSessionFavoritesByWxid>({})
   const exportFavoritesByWxidRef = useRef<ExportSessionFavoritesByWxid>({})
   const exportFavoritesLoadedRef = useRef(false)
@@ -674,6 +667,8 @@ export default function App() {
 
   // 会话通知过滤
   const [notifyFilterOpen, setNotifyFilterOpen] = useState(false)
+  /** 高级外观折叠区：展开后才挂载，里面的实时预览有自己的渲染成本。 */
+  const [glassSettingsOpen, setGlassSettingsOpen] = useState(false)
   const [notifyFilterMode, setNotifyFilterMode] = useState<FilterMode>('all')
   const [notifyFilterList, setNotifyFilterList] = useState<string[]>([])
   const [notifySessions, setNotifySessions] = useState<Array<{ username: string; displayName?: string; avatarUrl?: string; sortTimestamp?: number; lastTimestamp?: number }>>([])
@@ -781,7 +776,6 @@ export default function App() {
     setExportConflict(EXPORT_DEFAULTS.conflict)
     setDisplayNamePref(EXPORT_DEFAULTS.namePref)
     setExportConcurrency(EXPORT_DEFAULTS.concurrency)
-    setExportSelectionMode('selected')
     void saveExportOptions({
       format: EXPORT_DEFAULTS.format,
       layout: EXPORT_DEFAULTS.writeLayout,
@@ -793,7 +787,7 @@ export default function App() {
       namePref: EXPORT_DEFAULTS.namePref,
       concurrency: EXPORT_DEFAULTS.concurrency,
     })
-    pushToast('ok', '已恢复默认导出设置', '目录结构 A · TXT 格式')
+    pushToast('ok', '已恢复默认导出设置')
   }
 
   const refreshExportLog = useCallback(async (path: string) => {
@@ -859,6 +853,7 @@ export default function App() {
           displayName: String(raw?.displayName || '').trim() || undefined,
           summary: String(raw?.summary || '').trim() || undefined,
           avatarUrl: String(raw?.avatarUrl || '').trim() || undefined,
+          lastAt: Number(raw?.sortTimestamp || raw?.lastTimestamp) || 0,
           messageCountHint: Number.isFinite(Number(raw?.messageCountHint)) ? Math.max(0, Math.floor(Number(raw?.messageCountHint))) : undefined,
         })
       }
@@ -875,7 +870,9 @@ export default function App() {
         } catch { /* cached/raw username remains usable */ }
       }
 
-      sessions.sort((a, b) => (a.displayName || a.username).localeCompare(b.displayName || b.username, 'zh-Hans-CN'))
+      // 与阅读器同一个次序：最近有消息的在前，时间相同再按名字。
+      sessions.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)
+        || (a.displayName || a.username).localeCompare(b.displayName || b.username, 'zh-Hans-CN'))
       setExportSessions(sessions)
       setSelectedExportSessionIds((previous) => {
         if (previous.size === 0) return previous
@@ -887,7 +884,7 @@ export default function App() {
       setSelectedExportSessionIds(new Set())
       const message = error instanceof Error ? error.message : String(error)
       setConnectionFailure(message)
-      pushToast('err', '无法读取会话列表', `${message}\n请到「连接微信」重新连接；如仍失败，可重置这个账号的连接。`, 10000)
+      pushToast('err', '无法读取会话列表', `${message}\n请到“连接微信”重新连接；如仍失败，可以重置连接。`, 10000)
     } finally {
       setExportSessionsLoaded(true)
       setExportSessionsLoading(false)
@@ -1094,7 +1091,7 @@ export default function App() {
         pushToast('err', '未获取到图片密钥', '请确认微信已登录目标账号，并在微信里打开几张聊天图片后重试。', 12000, {
           action: {
             label: '查看详情',
-            run: () => pushToast('info', '图片密钥获取详情', detail || '没有更多信息', 20000),
+            run: () => pushToast('info', '获取详情', detail || '没有更多信息', 20000),
           },
         })
       }
@@ -1111,7 +1108,6 @@ export default function App() {
     setSelectedWxid(wxid)
     setExportSessions([])
     setSelectedExportSessionIds(new Set())
-    setExportSelectionMode('selected')
     setExportSessionsLoaded(false)
     void persist({ wxid })
     void loadAccountKey(wxid)
@@ -1312,19 +1308,21 @@ export default function App() {
   const filteredExportSessions = useMemo(() => {
     const keyword = exportSessionSearch.trim().toLowerCase()
     return exportSessions.filter((session) => {
-      const isGroup = session.username.endsWith('@chatroom')
-      const isOfficial = session.username.startsWith('gh_')
+      if (exportSessionType === 'selected') return selectedExportSessionIds.has(session.username)
       if (exportSessionType === 'favorites' && !exportFavoriteIds.has(session.username)) return false
-      if (exportSessionType === 'group' && !isGroup) return false
-      if (exportSessionType === 'private' && (isGroup || isOfficial)) return false
-      if (exportSessionType === 'official' && !isOfficial) return false
+      if (exportSessionType !== 'favorites' && !matchesSessionFilter(session.username, exportSessionType)) return false
       if (!keyword) return true
       const name = String(session.displayName || '').toLowerCase()
       const id = session.username.toLowerCase()
       const summary = String(session.summary || '').toLowerCase()
       return name.includes(keyword) || id.includes(keyword) || summary.includes(keyword)
     })
-  }, [exportSessionSearch, exportSessionType, exportSessions, exportFavoriteIds])
+  }, [exportSessionSearch, exportSessionType, exportSessions, exportFavoriteIds, selectedExportSessionIds])
+
+  // 改动导出条件后，上一次的完成/失败状态不再描述眼前这组设置，换回摘要。
+  useEffect(() => {
+    if (!exportBusyRef.current) exportProgressRef.current?.clear()
+  }, [format, selectedExportSessionIds, exportStartDate, exportEndDate, exportPath])
 
   const allVisibleExportSessionsSelected = filteredExportSessions.length > 0 &&
     filteredExportSessions.every((session) => selectedExportSessionIds.has(session.username))
@@ -1381,7 +1379,7 @@ export default function App() {
     setBusy(true)
     setKeyHookReady(false)
     setBusyLabel('正在连接微信进程…')
-    pushToast('info', '开始提取密钥', '正在检查已保存的密钥。若需要重新获取，请在看到「准备就绪」后登录微信。', 7000)
+    pushToast('info', '开始提取密钥', '正在检查已保存的密钥。若需要重新获取，请在看到“准备就绪”后登录微信。', 7000)
     try {
       const result = await acquireKeyForSelectedAccount(
         api.config,
@@ -1432,7 +1430,7 @@ export default function App() {
       setExportSessions([])
       setExportSessionsLoaded(false)
       await loadAccountKey(wxid)
-      pushToast('ok', '已重置这个账号的连接', '请重新获取或粘贴数据库密钥，然后点「确认密钥并连接」。', 8000)
+      pushToast('ok', '已重置连接', '请重新获取或粘贴数据库密钥，然后点“确认密钥并连接”。', 8000)
     } finally {
       setResettingConnection(false)
     }
@@ -1478,7 +1476,7 @@ export default function App() {
    * 它在哪个标签下 —— 这个按钮把那一步省掉。取消则直接复用各功能已有的取消
    * 通道（导出按 taskId、克隆走 weclone.cancel）。
    */
-  const handleOpenTaskTab = useCallback((target: 'connect' | 'export' | 'archive' | 'weclone' | 'settings' | 'search' | 'diagnostics' | 'storage' | 'reader' | 'analytics') => {
+  const handleOpenTaskTab = useCallback((target: 'connect' | 'export' | 'archive' | 'weclone' | 'settings' | 'search' | 'diagnostics' | 'storage' | 'reader' | 'analytics' | 'sns' | 'ai') => {
     setTab(target === 'diagnostics' || target === 'storage' ? 'settings' : target)
     if (target === 'diagnostics') setSettingsSection('diagnostics')
     if (target === 'storage') { setSettingsSection('data'); setStorageSettingsOpen(true) }
@@ -1493,6 +1491,15 @@ export default function App() {
       if (key === LIVE_TASK.export) {
         const taskId = liveTask(LIVE_TASK.export).getState().detail?.taskId
         if (typeof taskId === 'string' && taskId) void api.export.cancelTask(taskId)
+        return
+      }
+      if (key === LIVE_TASK.snsImageExport) {
+        const taskId = liveTask(key).getState().detail?.taskId
+        if (typeof taskId === 'string' && taskId) void api.export.cancelTask(taskId)
+        return
+      }
+      if (key === LIVE_TASK.decision) {
+        void api.decision.cancel()
         return
       }
       if (key === LIVE_TASK.wecloneGenerate) {
@@ -1531,8 +1538,8 @@ export default function App() {
       pushToast('err', '请先获取或粘贴 64 位数据库密钥')
       return
     }
-    if (exportSelectionMode === 'selected' && selectedExportSessionIds.size === 0) {
-      pushToast('err', '请选择要导出的会话', '可使用“全选当前”快速选择筛选结果')
+    if (selectedExportSessionIds.size === 0) {
+      pushToast('err', '请先选择要导出的会话')
       return
     }
     // Main-process export acquires verified account image keys from cache before
@@ -1544,16 +1551,14 @@ export default function App() {
     setBusy(true)
     exportProgressRef.current?.reset()
     setExportIntegrity(null)
-    setBusyLabel(exportSelectionMode === 'all'
-      ? '开始导出全部会话…'
-      : `开始导出 ${selectedExportSessionIds.size} 个会话…`)
+    setBusyLabel(`正在导出 ${selectedExportSessionIds.size} 个会话…`)
 
     const mediaEnabled = exportMedia.images || exportMedia.videos || exportMedia.voices || exportMedia.emojis || exportMedia.files
     setOutcome(undefined)
     const options: ExportRequest = {
       // v0.9.6: the IPC integrator must scope the main-process session list to
       // this explicit selection before calling exportService.exportSessions.
-      sessionIds: exportSelectionMode === 'selected' ? Array.from(selectedExportSessionIds) : undefined,
+      sessionIds: Array.from(selectedExportSessionIds),
       onlyUnmuted: exportOnlyUnmuted,
       format,
       dateRange,
@@ -1578,8 +1583,12 @@ export default function App() {
 
     try {
       const result = await api.export.exportSessions(exportPath.trim(), options)
-      if (selectedWxidRef.current !== selectedWxid) return
+      if (selectedWxidRef.current !== selectedWxid) {
+        exportProgressRef.current?.clear()
+        return
+      }
       if (result.skipped) {
+        exportProgressRef.current?.clear()
         pushToast('info','没有符合条件的会话','请检查静音设置与会话范围')
         return
       }
@@ -1599,6 +1608,7 @@ export default function App() {
         failed:result.failCount || 0, retry:Array.from(new Set<string>([...(result.failedSessionIds || []), ...(result.pendingSessionIds || [])])),
         note:[result.stopped ? '已取消' : '', result.error, imageKeyWarning, voiceWarning].filter(Boolean).join(' ')})
       if (result.stopped) {
+        exportProgressRef.current?.settle('cancelled')
         pushToast(result.success ? 'info' : 'err', '导出已取消',
           result.error || '本次导出已停止，未完成的会话可以重新导出', 7000)
       } else if (result.success) {
@@ -1607,9 +1617,11 @@ export default function App() {
         // 留着 `准备中…  189 / 189` —— 数字满了、文字还停在准备阶段。
         exportProgressRef.current?.complete()
       } else {
+        exportProgressRef.current?.settle('failed')
         pushToast('err', '导出未完全成功', `${result.error || `成功 ${result.successCount ?? 0} / 失败 ${result.failCount ?? 0}`}${imageKeyWarning}`, 12000)
       }
     } catch (e) {
+      exportProgressRef.current?.settle('failed')
       pushToast('err', '导出失败', String(e), 12000)
     } finally {
       setBusy(false)
@@ -1617,18 +1629,37 @@ export default function App() {
     }
   }
 
-  async function confirmClearLibrary() {
-    if (!exportPath.trim()) {
-      pushToast('err', '请先选择输出文件夹')
-      setClearOpen(false)
-      return
+  async function openClearLibrary() {
+    const root = exportPath.trim()
+    if (!root) return
+    try {
+      const result = await api.export.listLibrary(root)
+      if (!result.success) throw new Error(result.error || '无法读取输出目录')
+      if (!result.items.length) {
+        pushToast('info', '没有可清空的导出内容', root)
+        return
+      }
+      setClearTarget({ root, items: result.items })
+      setClearOpen(true)
+    } catch (e) {
+      pushToast('err', '无法读取导出库', e instanceof Error ? e.message : String(e), 10000)
     }
+  }
+
+  async function confirmClearLibrary() {
+    const { root, items } = clearTarget
     setBusy(true)
     setBusyLabel('正在清空导出库…')
     try {
-      const result = await api.export.clearLibrary(exportPath.trim())
+      const result = await api.export.clearLibrary(root, items)
+      // 上一次导出的结果与自检都指向已被删除的文件，不能继续留在页面上。
+      setOutcome(undefined)
+      setExportIntegrity(null)
+      exportProgressRef.current?.clear()
       await refreshExportLog(exportPath.trim())
-      pushToast('ok', result.success ? '已清空导出库' : '清空失败', result.removed?.length ? `已删除 ${result.removed.length} 项` : result.error)
+      const removed = result.removed?.length ? `已删除 ${result.removed.length} 项` : ''
+      if (result.success) pushToast('ok', '已清空导出库', removed)
+      else pushToast('err', '导出库未能全部清空', [removed, result.error].filter(Boolean).join('；'), 10000)
     } catch (e) {
       pushToast('err', '清空失败', String(e), 10000)
     } finally {
@@ -1637,6 +1668,12 @@ export default function App() {
       setClearOpen(false)
     }
   }
+
+  useEscape(() => { if (!busy) setClearOpen(false) }, clearOpen)
+  useEscape(() => setMuteReport(null), Boolean(muteReport))
+  useEscape(() => { if (!notifyFilterBusy) setNotifyFilterOpen(false) }, notifyFilterOpen)
+  useEscape(() => setAboutOpen(false), aboutOpen)
+  useEscape(() => setChangelogOpen(false), changelogOpen)
 
   async function openChangelog() {
     setChangelogOpen(true)
@@ -1717,7 +1754,7 @@ export default function App() {
       // 备份可能要几分钟（含附件时更久），期间用户一定会去干别的 ——
       // 记进长任务 store，左下角角标就一直在，切页面也看得见。
       liveTask(LIVE_TASK.backup).start('正在创建备份…')
-      pushToast('info', '正在创建备份…', '数据库表快照打包中，请稍候')
+      pushToast('info', '正在创建备份…', '聊天较多时需要几分钟')
       const r = await api.backup.create({
         outputPath: dir,
         options: { includeImages: backupIncludeMedia, includeVideos: backupIncludeMedia, includeFiles: backupIncludeMedia },
@@ -1745,7 +1782,7 @@ export default function App() {
       })
       if (!file) return
       liveTask(LIVE_TASK.backup).start('正在恢复备份…')
-      pushToast('info', '正在恢复备份…', '将覆盖当前数据库中的对应表')
+      pushToast('info', '正在恢复备份…', '请不要关闭 Weport')
       const r = await api.backup.restore(file)
       if (r.success) {
         liveTask(LIVE_TASK.backup).update({ status: 'done', progress: 100, message: '恢复完成' })
@@ -1794,7 +1831,7 @@ export default function App() {
       setMcpStatus({ running: result.running, port: result.port, host: result.host, tokenConfigured: result.tokenConfigured })
       setMcpCopied(true)
       window.setTimeout(() => setMcpCopied(false), 2000)
-      pushToast('ok', '已复制 MCP 客户端配置', '粘进 claude_desktop_config.json 后重启 MCP 客户端', 6000)
+      pushToast('ok', '已复制配置', '粘贴到 claude_desktop_config.json 后重启 Claude Desktop', 6000)
     } catch (e) {
       pushToast('err', '复制失败', String((e as Error)?.message || e), 8000)
     }
@@ -1818,7 +1855,7 @@ export default function App() {
     }
   }
 
-  /** 读取「设置 → AI 服务」的分配情况。 */
+  /** 读取“设置 → AI 服务”的分配情况。 */
   async function refreshAiAssignments() {
     try {
       setAiAssignments(await api.ai.getConsumerAssignments())
@@ -1851,7 +1888,7 @@ export default function App() {
     await api.config.set('messagePushEnabled', on)
     if (on) {
       if (!dbReady || !accountReady || !keyOk) {
-        pushToast('info', '消息提醒已开启', '完成上面的准备条件后开始监听')
+        pushToast('info', '消息提醒已开启', '完成页面上的准备步骤后开始接收')
       } else {
         const result = await api.chat.connect()
         setNotifyListening(result.success)
@@ -2104,12 +2141,12 @@ export default function App() {
       const failed = Math.max(failedRows.length + missingRows, result?.success === false && failedRows.length + missingRows === 0 ? 1 : 0)
       const detail = failedRows.slice(0, 3).map((row) => `${row.sessionId}：${row.error || '安装失败'}`)
       if (missingRows > 0 && result?.error) detail.push(result.error)
-      if (failed > 0 && detail.length === 0) detail.push(result?.error || '未返回逐会话安装结果')
+      if (failed > 0 && detail.length === 0) detail.push(result?.error || '未能确认开启结果')
       const summary = `成功 ${successful.size} / 失败 ${failed}${detail.length ? `；${detail.join('；')}` : ''}`
-      pushToast(failed === 0 ? 'ok' : 'err', failed === 0 ? '防撤回安装完成' : successful.size > 0 ? '防撤回安装部分完成' : '防撤回安装失败', summary, failed > 0 ? 10000 : 5200)
+      pushToast(failed === 0 ? 'ok' : 'err', failed === 0 ? '已开启防撤回' : successful.size > 0 ? '部分会话未能开启防撤回' : '开启防撤回失败', summary, failed > 0 ? 10000 : 5200)
       await refreshAntiRevoke()
     } catch (e) {
-      pushToast('err', '防撤回安装失败', String(e))
+      pushToast('err', '开启防撤回失败', String(e))
       setAntiRevokeInstalled((current) => ({ ...current, ...Object.fromEntries(requestedIds.map((id) => [id, 'unknown'])) }))
       setAntiRevokeBusy(false)
     }
@@ -2132,12 +2169,12 @@ export default function App() {
       const failed = Math.max(failedRows.length + missingRows, result?.success === false && failedRows.length + missingRows === 0 ? 1 : 0)
       const detail = failedRows.slice(0, 3).map((row) => `${row.sessionId}：${row.error || '还原失败'}`)
       if (missingRows > 0 && result?.error) detail.push(result.error)
-      if (failed > 0 && detail.length === 0) detail.push(result?.error || '未返回逐会话还原结果')
+      if (failed > 0 && detail.length === 0) detail.push(result?.error || '未能确认关闭结果')
       const summary = `成功 ${successful.size} / 失败 ${failed}${detail.length ? `；${detail.join('；')}` : ''}`
-      pushToast(failed === 0 ? 'ok' : 'err', failed === 0 ? '防撤回已还原' : successful.size > 0 ? '防撤回还原部分完成' : '防撤回还原失败', summary, failed > 0 ? 10000 : 5200)
+      pushToast(failed === 0 ? 'ok' : 'err', failed === 0 ? '已关闭防撤回' : successful.size > 0 ? '部分会话未能关闭防撤回' : '关闭防撤回失败', summary, failed > 0 ? 10000 : 5200)
       await refreshAntiRevoke()
     } catch (e) {
-      pushToast('err', '防撤回还原失败', String(e))
+      pushToast('err', '关闭防撤回失败', String(e))
       setAntiRevokeInstalled((current) => ({ ...current, ...Object.fromEntries(requestedIds.map((id) => [id, 'unknown'])) }))
       setAntiRevokeBusy(false)
     }
@@ -2159,8 +2196,7 @@ export default function App() {
   const exportPathSeparator = exportPath.includes('\\') || /^[A-Za-z]:/.test(exportPath) ? '\\' : '/'
   const exportPreviewPath = [
     exportPath.trim().replace(/[\\/]+$/, ''), formatFolder,
-    writeLayout === 'B' ? 'texts' : writeLayout === 'C' ? '群聊_名称' : '',
-  ].filter((part, index) => index === 0 || part).join(exportPathSeparator)
+  ].join(exportPathSeparator)
 
   const installedCount = antiRevokeSessions.filter((session) => antiRevokeInstalled[session.username] === 'installed').length
   const pendingCount = antiRevokeSessions.filter((session) => antiRevokeInstalled[session.username] === 'uninstalled').length
@@ -2186,7 +2222,7 @@ export default function App() {
   const antiRevokeActions = () => (
     <div className="panel-actions">
       <span className="hint">
-        当前显示 {filteredAntiRevokeSessions.length} / {antiRevokeSessions.length} 个会话 · {antiChecked ? '上次检查 ' + new Date(antiChecked).toLocaleTimeString() : '尚未完成检查'} · 未知项不参与批量操作
+        {antiChecked ? '上次检查 ' + formatTimeOfDay(antiChecked) : '尚未检查'}
       </span>
       <div className="panel-actions-buttons">
         <button
@@ -2196,7 +2232,7 @@ export default function App() {
           onClick={() => setAntiPreview({install:true,ids:antiTargets(true)})}
         >
           <ShieldPlus size={14} />
-          安装筛选项（{antiTargets(true).length}）
+          开启列表中的 {antiTargets(true).length} 个
         </button>
         <button
           className="danger-btn"
@@ -2205,7 +2241,7 @@ export default function App() {
           onClick={() => setAntiPreview({install:false,ids:antiTargets(false)})}
         >
           <Undo2 size={14} />
-          还原筛选项（{antiTargets(false).length}）
+          关闭列表中的 {antiTargets(false).length} 个
         </button>
       </div>
     </div>
@@ -2250,16 +2286,10 @@ export default function App() {
     ) : button
   }
 
-  function sessionTypeOf(username: string): Exclude<SessionType, 'all'> {
-    if (username.startsWith('gh_')) return 'official'
-    if (username.endsWith('@chatroom')) return 'group'
-    return 'private'
-  }
-
   const notifyFilteredSessions = useMemo(() => {
     const kw = notifyFilterSearch.trim().toLowerCase()
     return notifySessions.filter((s) => {
-      if (notifyFilterType !== 'all' && sessionTypeOf(s.username) !== notifyFilterType) return false
+      if (!matchesSessionFilter(s.username, notifyFilterType)) return false
       if (kw) {
         const name = (s.displayName || s.username).toLowerCase()
         if (!name.includes(kw) && !s.username.toLowerCase().includes(kw)) return false
@@ -2432,7 +2462,7 @@ export default function App() {
     if (!macDiag) return
     try {
       await navigator.clipboard.writeText(macDiag.summary)
-      pushToast('ok', '诊断信息已复制', '可以直接粘贴给维护者；内容不含聊天记录与密钥。', 6000)
+      pushToast('ok', '诊断信息已复制', '不含聊天记录与密钥', 6000)
     } catch (error) {
       pushToast('err', '复制失败', String((error as Error)?.message || error), 9000)
     }
@@ -2548,10 +2578,14 @@ export default function App() {
         </button>
         <div className="topbar-title">
           <h2>{activeTab.label}</h2>
-          {fromSearch && tab !== 'search' && <button className="chip" style={{ WebkitAppRegion:'no-drag' } as React.CSSProperties} onClick={() => { setTab('search'); setFromSearch(false); setReaderOpenRequest(undefined) }}>返回搜索结果</button>}
           <p>{activeTab.hint}</p>
         </div>
         <div className="top-actions">
+          {fromSearch && tab !== 'search' && (
+            <button type="button" className="secondary-btn compact" onClick={() => { setTab('search'); setFromSearch(false); setReaderOpenRequest(undefined) }}>
+              <ArrowLeft size={13} />返回搜索结果
+            </button>
+          )}
           {busy && busyLabel ? (
             <span className="status-busy" role="status">
               <span className="status-busy-label">{busyLabel}</span>
@@ -2602,13 +2636,13 @@ export default function App() {
                 <div className="exp-sec-head">
                   <span className="exp-num">1</span>
                   <FolderOpen size={14} />
-                  微信聊天记录数据位置
+                  微信数据文件夹
                   <span className="exp-sec-meta">
                     {dbReady ? <span className="badge ok">已就绪</span> : <span className="badge">待设置</span>}
                   </span>
                 </div>
                 <div className="field">
-                  <label htmlFor="dbPath">微信数据文件夹</label>
+                  <label htmlFor="dbPath" className="sr-only">微信数据文件夹</label>
                   <div className="path-row">
                     <input
                       id="dbPath"
@@ -2655,7 +2689,6 @@ export default function App() {
                   <Users size={14} />
                   选择微信账号
                   <span className="exp-sec-meta">
-                    {accounts.length > 0 ? <span className="card-sub">{accounts.length}</span> : null}
                     {accountReady ? <span className="badge ok">已选择</span> : <span className="badge">待选择</span>}
                   </span>
                 </div>
@@ -2685,7 +2718,7 @@ export default function App() {
                             }}
                           />
                         ) : (
-                          <span className="account-avatar fallback">
+                          <span className="account-avatar fallback" translate="no">
                             {(account.nickname || account.wxid).charAt(0).toUpperCase()}
                           </span>
                         )}
@@ -2711,7 +2744,7 @@ export default function App() {
                   <KeyRound size={14} />
                   数据库密钥
                   <span className="exp-sec-meta">
-                    {keyOk ? <span className="badge ok">格式正确</span> : <span className="badge">待提取</span>}
+                    {keyOk ? <span className="badge ok">已填写</span> : <span className="badge">待提取</span>}
                   </span>
                 </div>
 
@@ -2719,7 +2752,7 @@ export default function App() {
                     说明收进折叠区。旧版把四段编号散文放在最上面，用户必须先读完
                     才能看见按钮在哪。 */}
                 <div className="field">
-                  <label htmlFor="decryptKey">数据库密钥</label>
+                  <label htmlFor="decryptKey" className="sr-only">数据库密钥</label>
                   <div className="path-row">
                     <input
                       id="decryptKey"
@@ -2762,6 +2795,17 @@ export default function App() {
                     <PlugZap size={14} />
                     确认密钥并连接
                   </button>
+                  {(connectionFailure || keyOk) && accountReady && (
+                    <button
+                      className={connectionFailure ? 'secondary-btn' : 'ghost-btn connection-reset'}
+                      type="button"
+                      onClick={() => void resetAccountConnection()}
+                      onBlur={() => setConfirmResetConnection(false)}
+                      disabled={busy || resettingConnection}
+                    >
+                      {resettingConnection ? '正在重置…' : confirmResetConnection ? '再次点击以重置' : '重置连接'}
+                    </button>
+                  )}
                 </div>
 
                 {keyHookReady && busy && (
@@ -2775,56 +2819,28 @@ export default function App() {
                   <div className="callout error" role="alert">
                     <strong>连接不可用</strong>
                     <span>{connectionFailure}</span>
-                    <span>如果密钥已经失效，可以只重置这个账号的连接：清除它保存的数据库密钥和图片密钥，其他账号、导出文件和设置都会保留。</span>
+                    <span>如果密钥已经失效，可以重置连接。只会清除这个账号保存的密钥，其他账号、导出文件和设置都会保留。</span>
                   </div>
                 )}
-                {(connectionFailure || keyOk) && accountReady && (
-                  <div className="btn-row connection-reset-row">
-                    <button
-                      className={connectionFailure ? 'secondary-btn' : 'ghost-btn'}
-                      type="button"
-                      onClick={() => void resetAccountConnection()}
-                      onBlur={() => setConfirmResetConnection(false)}
-                      disabled={busy || resettingConnection}
-                    >
-                      {resettingConnection ? '正在重置…' : confirmResetConnection ? '确认重置这个账号的连接' : '重置这个账号的连接'}
-                    </button>
-                  </div>
-                )}
-
-                <div className="steps-details">
-                  <div className="steps-details-title">如何获取密钥？</div>
+                {/* 还没拿到密钥时默认展开（这时它就是这一页的正文），拿到之后收起。 */}
+                <details className="steps-details" key={keyOk ? 'done' : 'todo'} open={!keyOk}>
+                  <summary>如何获取密钥？</summary>
                   <ol className="steps">
                     <li>
                       <span className="step-num">1</span>
-                      <span>
-                        打开微信电脑版，在「设置 → 通用」里<strong>关闭「自动登录」</strong>，
-                        然后退出当前登录（或完全退出微信）
-                      </span>
+                      <span>在微信电脑版的“设置 → 通用”中<strong>关闭“自动登录”</strong>，然后退出登录。</span>
                     </li>
                     <li>
                       <span className="step-num">2</span>
-                      <span>
-                        点击<strong>「提取密钥」</strong>，等待出现「准备就绪」提示。此时请回到手机登录微信。
-                      </span>
+                      <span>回到这里点击<strong>“提取密钥”</strong>，等待出现“准备就绪”提示。</span>
                     </li>
                     <li>
                       <span className="step-num">3</span>
-                      <span>
-                        用手机<strong>扫码登录微信</strong>（登录成功的瞬间密钥会被自动捕获并填入）
-                      </span>
-                    </li>
-                    <li>
-                      <span className="step-num">4</span>
-                      <span>也可直接粘贴已有的 64 位数据库密钥（从旧版本或其他工具获取）</span>
+                      <span>在微信电脑版<strong>重新登录</strong>，并在手机上确认。登录完成时密钥会自动填入上方输入框。</span>
                     </li>
                   </ol>
-                  <p className="hint">
-                    {keyOk
-                      ? '密钥格式正确，请点击「确认密钥并连接」验证当前账号数据库。'
-                      : '密钥只会在登录微信的瞬间获取。请按上面的步骤重新登录。'}
-                  </p>
-                </div>
+                  <p className="hint">已经有这个账号的 64 位数据库密钥时，可以跳过以上步骤，直接粘贴。</p>
+                </details>
               </div>
             </section>
 
@@ -2875,164 +2891,50 @@ export default function App() {
 
         {tab === 'export' && (
           <section className="export-page" aria-label="导出聊天记录">
-            <div className="exp-sticky">
-              <div className="exp-head">
-                <ExportProgressBar ref={exportProgressRef} api={api.export} busy={busy} idleContent={
-                  <div className="exp-head-state">
-                    <Users size={14} aria-hidden="true" />
-                    <span>{exportSelectionMode === 'all' ? '全部会话' : '已选 ' + selectedExportSessionIds.size + ' 个会话'}</span>
-                    <span className="exp-summary-format">{FORMATS.find(f => f.value === format)?.label}</span>
-                  </div>
-                } />
-                <button className="primary-btn" type="button" disabled={exportBusy || !exportPath.trim() || (exportSelectionMode === 'selected' && selectedExportSessionIds.size === 0)} onClick={() => void runExport()}>
-                  <Download size={14} />
-                  {exportBusy ? '导出中…' : '开始导出'}
-                </button>
-              </div>
-            </div>
-
             {/* 自检失败时显示告警；通过但存在源 server_id 冲突时显示信息提示。 */}
-            {exportIntegrity ? (
-              <div
-                role={exportIntegrity.ok ? 'status' : 'alert'}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  margin: '0 0 10px',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: exportIntegrity.ok ? '1px solid var(--line)' : '1px solid rgba(229, 72, 77, 0.35)',
-                  background: exportIntegrity.ok ? 'var(--bg)' : 'rgba(229, 72, 77, 0.08)',
-                  color: 'var(--text-dim)',
-                  fontSize: 12.5,
-                }}
-              >
-                {exportIntegrity.ok
-                  ? <Info size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                  : <AlertTriangle size={15} style={{ color: 'var(--danger)', flexShrink: 0 }} />}
-                <strong style={{ color: 'var(--text)', fontWeight: 600 }}>
-                  {exportIntegrity.ok ? '导出数据自检通过' : '导出数据自检未通过'}
-                </strong>
-                <span>
-                  {exportIntegrity.sourceIdCollisions > 0
-                    ? `有 ${exportIntegrity.sourceIdCollisions} 组消息编号重复，原始记录均已保留。`
-                    : null}
-                  {!exportIntegrity.ok
-                    ? `${exportIntegrity.sourceIdCollisions > 0 ? ' · ' : ''}总数不符 ${exportIntegrity.mismatches} · 缺失媒体 ${exportIntegrity.missingMedia} · 重复 ${exportIntegrity.duplicates}`
-                    : null}
-                  {' '}（{exportIntegrity.sessions} 个会话 / {exportIntegrity.messages} 条消息）
-                </span>
-                <span style={{ flex: 1 }} />
-                <button
-                  className="ghost-btn"
-                  type="button"
-                  onClick={() => {
-                    if (exportIntegrity.reportPath) void api.shell.openPath(exportIntegrity.reportPath)
-                  }}
-                >
-                  打开报告
-                </button>
-                {exportIntegrity.csvPath ? (
-                  <button
-                    className="ghost-btn"
-                    type="button"
-                    onClick={() => {
-                      if (exportIntegrity.csvPath) void api.shell.openPath(exportIntegrity.csvPath)
-                    }}
-                  >
-                    缺失媒体清单
-                  </button>
-                ) : null}
-                <button className="ghost-btn" type="button" onClick={() => setExportIntegrity(null)}>
-                  知道了
-                </button>
+            {exportIntegrity && (
+              <div className="export-check" role={exportIntegrity.ok ? 'status' : 'alert'} data-state={exportIntegrity.ok ? 'ok' : 'fail'}>
+                {exportIntegrity.ok ? <Info size={15} /> : <AlertTriangle size={15} />}
+                <div>
+                  <strong>{exportIntegrity.ok ? '导出内容完整' : '导出内容不完整'}</strong>
+                  <span>已检查 {exportIntegrity.sessions} 个会话、{exportIntegrity.messages} 条消息。</span>
+                  {!exportIntegrity.ok && <span>{`数量不符 ${exportIntegrity.mismatches}，缺少媒体 ${exportIntegrity.missingMedia}，重复 ${exportIntegrity.duplicates}。`}</span>}
+                  {exportIntegrity.sourceIdCollisions > 0 && <span>{`${exportIntegrity.sourceIdCollisions} 组消息编号重复，记录均已保留。`}</span>}
+                </div>
+                <button className="ghost-btn" type="button" onClick={() => { if (exportIntegrity.reportPath) void api.shell.openPath(exportIntegrity.reportPath) }}>查看报告</button>
+                {exportIntegrity.csvPath && <button className="ghost-btn" type="button" onClick={() => { if (exportIntegrity.csvPath) void api.shell.openPath(exportIntegrity.csvPath) }}>缺少的媒体</button>}
+                <button className="icon-btn-ghost" type="button" aria-label="关闭" title="关闭" onClick={() => setExportIntegrity(null)}><X size={15} /></button>
               </div>
-            ) : null}
+            )}
 
             <div className="export-layout">
               <section className="export-main" aria-label="选择会话">
                   <ExportSessionPicker
                     sessions={filteredExportSessions}
-                    totalSessions={exportSessions.length}
                     selectedIds={selectedExportSessionIds}
                     favoriteIds={exportFavoriteIds}
                     favoritesReady={exportFavoritesLoaded}
-                    selectionMode={exportSelectionMode}
                     search={exportSessionSearch}
                     type={exportSessionType}
                     loading={exportSessionsLoading}
                     onSearchChange={setExportSessionSearch}
                     onTypeChange={setExportSessionType}
-                    onSelectionModeChange={setExportSelectionMode}
                     onToggle={toggleExportSession}
                     onToggleFavorite={handleToggleExportFavorite}
                     onToggleVisible={toggleVisibleExportSessions}
+                    onClear={() => setSelectedExportSessionIds(new Set())}
+                    skipMuted={exportOnlyUnmuted}
+                    onSkipMutedChange={setExportOnlyUnmuted}
                     onRefresh={() => { void loadExportSessions(); setExportFavoritesReloadToken(token => token + 1) }}
                     allVisibleSelected={allVisibleExportSessionsSelected}
                     disabled={exportBusy}
                   />
-                  <label className="check-row">
-                    <input type="checkbox" checked={exportOnlyUnmuted} disabled={exportBusy} style={{ accentColor: 'var(--accent)' }}
-                      onChange={event => setExportOnlyUnmuted(event.target.checked)} />
-                    仅导出未开启免打扰的私聊和群聊
-                  </label>
-                  {exportOnlyUnmuted && <p className="hint">导出时重新读取微信状态，排除公众号及免打扰会话；适用于全部或已选范围。</p>}
               </section>
               <section className="export-side" aria-label="导出设置">
                 <section className="exp-section">
-                  <h3 className="exp-sec-head"><FolderOpen size={15} />输出设置</h3>
-                  <div className="export-output-fields">
-                    <label className="ui-field">导出格式
-                      <select className="ui-input" aria-label="导出格式" value={format} disabled={exportBusy} onChange={(event) => {
-                        const next = event.target.value as Format
-                        setFormat(next)
-                        void saveExportOptions({ format: next })
-                      }}>
-                        {FORMATS.map(f => <option key={f.value} value={f.value}>{f.label} · {f.desc}</option>)}
-                      </select>
-                    </label>
-                    <label className="ui-field">目录结构
-                      <select className="ui-input" aria-label="目录结构" value={writeLayout} disabled={exportBusy} aria-describedby="export-layout-description" onChange={(event) => {
-                        const next = event.target.value as WriteLayout
-                        setWriteLayout(next)
-                        void saveExportOptions({ layout: next })
-                      }}>
-                        {WRITE_LAYOUTS.map(layout => <option key={layout.value} value={layout.value}>{layout.label}</option>)}
-                      </select>
-                    </label>
-                    <p id="export-layout-description" className="ui-help export-layout-description">
-                      {exportSelectionMode === 'selected' ? '已选 ' + selectedExportSessionIds.size + ' 个会话' : '全部会话'}{exportOnlyUnmuted ? '（排除静音）' : ''} · {exportStartDate || '最早'} 至 {exportEndDate || '最新'}
-                      <br/>{WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.desc}
-                      {exportConflict === 'incremental' && ' · 增量模式会复用已有内容，更换画质前请检查是否需要重新导出。'}
-                      <code>{WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.tree.join(' · ')}</code>
-                    </p>
-                    <div className="ui-field">
-                      <label htmlFor="exportPath">输出文件夹</label>
-                      <div className="path-row">
-                        <input
-                          id="exportPath"
-                          className="path-input ui-input"
-                          value={exportPath}
-                          placeholder="选择导出根目录…"
-                          disabled={exportBusy}
-                          onChange={(event) => setExportPath(event.target.value)}
-                          onBlur={() => void persist({ exportPath: exportPath.trim() })}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') event.currentTarget.blur()
-                          }}
-                          spellCheck={false}
-                        />
-                        <button className="ghost-btn" type="button" onClick={() => void pickExportFolder()} disabled={exportBusy}>浏览…</button>
-                      </div>
-                    </div>
-                    {exportPath.trim() && <p className="ui-help export-path-preview">输出预览 <code>{exportPreviewPath}</code></p>}
-                  </div>
-                </section>
-                <section className="exp-section">
-                  <div className="export-section-heading">
-                    <h3 className="exp-sec-head"><CalendarClock size={15} />日期范围</h3>
+                  <h2 className="exp-sec-head"><span className="exp-num">2</span>选择内容</h2>
+                  <div className="export-line">
+                    <span>时间</span>
                     <div className="ui-segmented" role="group" aria-label="导出日期范围">
                       <button type="button" aria-pressed={!showExportDates} disabled={exportBusy} onClick={() => {
                         setExportStartDate('')
@@ -3044,11 +2946,10 @@ export default function App() {
                   </div>
                   {showExportDates && <>
                     <ExportDateFields start={exportStartDate} end={exportEndDate} onStart={setExportStartDate} onEnd={setExportEndDate} disabled={exportBusy} />
-                    <p className="ui-help">使用本地时间，包含起止时刻。留空表示不限。</p>
+                    <p className="ui-help">留空表示不限。</p>
                   </>}
-                </section>
-                <section className="exp-section">
-                  <h3 className="exp-sec-head"><Paperclip size={15} />媒体与附件</h3>
+                  <div className="export-line">
+                  <span>附带</span>
                   <div className="media-row" role="group" aria-label="要导出的媒体">
                     {([
                       ['images', '图片'],
@@ -3072,9 +2973,12 @@ export default function App() {
                       </label>
                     ))}
                   </div>
+                  </div>
+                  <p className="ui-help export-line-help">文字消息总会导出，这里选择是否同时保存媒体文件。</p>
                   {(exportMedia.videos || exportMedia.files) && (
-                    <label className="media-size">
-                      <span>视频/文件最大体积</span>
+                    <label className="export-line">
+                      <span>大小上限</span>
+                      <span className="export-size">
                       <input
                         className="num-input"
                         type="number"
@@ -3088,33 +2992,60 @@ export default function App() {
                         onBlur={() => void saveExportOptions({ media: exportMedia })}
                         disabled={exportBusy}
                       />
-                      <span>MB</span>
+                      MB 以内的视频和文件
+                      </span>
                     </label>
                   )}
-                  {exportMedia.images && <label className="ui-field">图片画质
+                  {exportMedia.images && <label className="export-line"><span>图片画质</span>
                     <select className="ui-input" aria-label="导出图片画质" value={exportMediaPolicy} disabled={exportBusy} onChange={event => { const mediaPolicy = event.target.value as typeof exportMediaPolicy; setExportMediaPolicy(mediaPolicy); saveExportOptions({ mediaPolicy }) }}>
-                      <option value="best-available">优先使用最佳可用画质（缺少原图时使用压缩图）</option>
-                      <option value="original-only">仅原图（无法确认原图时保留占位）</option>
+                      <option value="best-available">优先原图，没有原图时用压缩图</option>
+                      <option value="original-only">只要原图，没有原图的留空</option>
                     </select>
                   </label>}
-                  {exportMedia.images && imageKeyRequired && (
-                    <div className="media-row" style={{ marginTop: 8, alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className="ghost-btn"
-                        onClick={() => void extractImageKey()}
-                        disabled={exportBusy}
-                      >
-                        {imageKeysOk ? '重新获取图片密钥' : '获取图片密钥'}
-                      </button>
-                      <span className="hint" style={{ margin: 0 }}>
-                        {imageKeyStatus || (imageKeysOk
-                          ? '图片密钥已配置（按账号保存）'
-                          : imageKeyHint)}
-                      </span>
+                  {exportMedia.images && imageKeyRequired && (!imageKeysOk || imageKeyStatus) && (
+                    <div className="export-line">
+                      <span>图片密钥</span>
+                      <div className="export-key">
+                        <span className="ui-help">{imageKeyStatus || imageKeyHint}</span>
+                        <button type="button" className="ghost-btn compact" onClick={() => void extractImageKey()} disabled={exportBusy}>获取图片密钥</button>
+                      </div>
                     </div>
                   )}
-                  <p className="ui-help">文字消息始终导出。</p>
+                </section>
+
+                <section className="exp-section">
+                  <h2 className="exp-sec-head"><span className="exp-num">3</span>格式与保存位置</h2>
+                  <div className="export-output-fields">
+                    <label className="export-line"><span>格式</span>
+                      <select className="ui-input" aria-label="导出格式" value={format} disabled={exportBusy} onChange={(event) => {
+                        const next = event.target.value as Format
+                        setFormat(next)
+                        void saveExportOptions({ format: next })
+                      }}>
+                        {FORMATS.map(f => <option key={f.value} value={f.value}>{f.label} · {f.desc}</option>)}
+                      </select>
+                    </label>
+                    <div className="export-line">
+                      <label htmlFor="exportPath">保存到</label>
+                      <div className="path-row">
+                        <input
+                          id="exportPath"
+                          className="path-input ui-input"
+                          value={exportPath}
+                          placeholder="选择保存位置…"
+                          disabled={exportBusy}
+                          onChange={(event) => setExportPath(event.target.value)}
+                          onBlur={() => void persist({ exportPath: exportPath.trim() })}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.currentTarget.blur()
+                          }}
+                          spellCheck={false}
+                        />
+                        <button className="ghost-btn" type="button" onClick={() => void pickExportFolder()} disabled={exportBusy}>浏览…</button>
+                      </div>
+                    </div>
+                    {exportConflict === 'incremental' && <p className="ui-help">已导出过且没有变化的会话会跳过。更改图片画质后，请在高级选项中把“重复导出”改为“重新导出”。</p>}
+                  </div>
                 </section>
 
                 <div className="exp-section exp-advanced">
@@ -3130,6 +3061,16 @@ export default function App() {
                   </button>
                   {showAdvanced && (
                     <div className="opt-panel">
+                      <label className="export-line"><span>文件夹结构</span>
+                        <select className="ui-input" aria-label="目录结构" value={writeLayout} disabled={exportBusy} aria-describedby="export-layout-description" onChange={(event) => {
+                          const next = event.target.value as WriteLayout
+                          setWriteLayout(next)
+                          void saveExportOptions({ layout: next })
+                        }}>
+                          {WRITE_LAYOUTS.map(layout => <option key={layout.value} value={layout.value}>{layout.label}</option>)}
+                        </select>
+                        <span id="export-layout-description" className="ui-help export-line-help">{WRITE_LAYOUTS.find(layout => layout.value === writeLayout)?.desc}</span>
+                      </label>
                       <div className="opt-checks">
                         <label className="check-row opt">
                           <input
@@ -3153,11 +3094,11 @@ export default function App() {
                             }}
                             disabled={exportBusy}
                           />
-                          <span>包含已有语音文字（本地消息或转写缓存）</span>
+                          <span>附带已有的语音转文字</span>
                         </label>
                       </div>
                       <div className="opt-row">
-                        <span className="opt-label">媒体路径</span>
+                        <span className="opt-label">文件路径写法</span>
                         <div className="seg" role="radiogroup" aria-label="媒体路径">
                           {PATH_STYLE_OPTIONS.map((o) => (
                             <button
@@ -3176,8 +3117,8 @@ export default function App() {
                         </div>
                       </div>
                       <div className="opt-row">
-                        <span className="opt-label">同名文件</span>
-                        <div className="seg" role="radiogroup" aria-label="同名文件">
+                        <span className="opt-label">重复导出</span>
+                        <div className="seg" role="radiogroup" aria-label="重复导出">
                           {CONFLICT_OPTIONS.map((o) => (
                             <button
                               key={o.value}
@@ -3195,8 +3136,8 @@ export default function App() {
                         </div>
                       </div>
                       <div className="opt-row">
-                        <span className="opt-label">命名方式</span>
-                        <div className="seg" role="radiogroup" aria-label="命名方式">
+                        <span className="opt-label">群成员名称</span>
+                        <div className="seg" role="radiogroup" aria-label="群成员名称">
                           {NAME_PREF_OPTIONS.map((o) => (
                             <button
                               key={o.value}
@@ -3214,7 +3155,7 @@ export default function App() {
                         </div>
                       </div>
                       <div className="opt-row">
-                        <span className="opt-label">导出并发数</span>
+                        <span className="opt-label">同时导出</span>
                         <div className="seg" role="radiogroup" aria-label="导出并发数">
                           {CONCURRENCY_OPTIONS.map((c) => (
                             <button
@@ -3226,7 +3167,7 @@ export default function App() {
                                 void saveExportOptions({ concurrency: c })
                               }}
                               disabled={exportBusy}
-                              title={c >= 10 ? '最快，易卡顿' : undefined}
+                              title={c >= 10 ? '速度最快，电脑可能变慢' : undefined}
                             >
                               {c}
                             </button>
@@ -3234,58 +3175,77 @@ export default function App() {
                         </div>
                       </div>
                       <div className="export-maintenance-row">
-                        <div><strong>恢复导出设置</strong><span>恢复默认格式、目录结构及其他导出选项</span></div>
+                        <div><strong>恢复默认设置</strong><span>格式、文件夹结构和以上选项恢复为初始值</span></div>
                         <button className="ghost-btn" type="button" disabled={exportBusy} onClick={resetExportDefaults}><RotateCcw size={13} />恢复默认</button>
                       </div>
                       <div className="export-maintenance-row">
-                        <div><strong>导出库维护</strong><span>清理当前输出目录中的导出记录与文件</span></div>
-                        <button className="ghost-btn danger" type="button" disabled={exportBusy || !exportPath.trim()} onClick={() => setClearOpen(true)}><Trash2 size={13} />清空导出库…</button>
+                        <div><strong>清空导出文件</strong><span>删除当前保存位置中由 Weport 导出的文件和记录</span></div>
+                        <button className="ghost-btn danger" type="button" disabled={exportBusy || !exportPath.trim()} onClick={() => void openClearLibrary()}><Trash2 size={13} />清空…</button>
                       </div>
                     </div>
                   )}
                 </div>
 
                 <div className="exp-section export-meta" aria-live="polite">
-                  <h3 className="exp-sec-head">导出记录</h3>
+                  <h2 className="exp-sec-head">导出记录</h2>
                   {outcome && <div className="export-outcome">
-                    <strong>{outcome.format.toUpperCase()} · 完成 {outcome.completed} · 跳过空会话 {outcome.skipped} · 失败 {outcome.failed}</strong>
+                    <strong>{`${FORMATS.find(f => f.value === outcome.format)?.label}：完成 ${outcome.completed} 个会话${outcome.skipped ? `，跳过 ${outcome.skipped} 个空会话` : ''}${outcome.failed ? `，失败 ${outcome.failed} 个` : ''}`}</strong>
                     {outcome.note && <p>{outcome.note}</p>}
                     {!!outcome.retry.length && <button className="chip" disabled={exportBusy} onClick={() => {
-                      setExportSelectionMode('selected')
                       setSelectedExportSessionIds(new Set(outcome.retry))
                       setFormat(outcome.format)
-                      pushToast('info','已选择未完成的会话','请核对当前日期与媒体选项后重新导出')
-                    }}>选择未完成项重试（{outcome.retry.length}）</button>}
+                      pushToast('info','已选中未完成的会话', '确认设置后点击“开始导出”')
+                    }}>重新选择未完成的 {outcome.retry.length} 个会话</button>}
                     {!!outcome.dir && outcome.completed > 0 && <button className="chip" disabled={checkingExport || exportBusy} onClick={async () => {
                       setCheckingExport(true)
                       try {
                         const result = await api.export.runIntegrityCheck(outcome.dir)
-                        if (!result.report) throw Error(result.error || '未生成校验报告')
+                        if (!result.report) throw Error(result.error || '没有生成检查报告')
                         if (selectedWxidRef.current === selectedWxid) await refreshExportIntegrity(outcome.dir)
-                      } catch (e) { pushToast('err','校验失败',String(e)) }
+                      } catch (e) { pushToast('err','检查失败',String(e)) }
                       finally { setCheckingExport(false) }
-                    }}>{checkingExport ? '校验中…' : '检查本次导出完整性'}</button>}
+                    }}>{checkingExport ? '正在检查…' : '检查是否完整'}</button>}
                   </div>}
-                  <div className="row">
-                    <span>上次 TXT</span>
-                    <strong className={exportLog?.txt ? undefined : 'muted'}>{exportLog?.txt || '尚未导出'}</strong>
-                  </div>
-                  <div className="row">
-                    <span>上次 JSON</span>
-                    <strong className={exportLog?.json ? undefined : 'muted'}>{exportLog?.json || '尚未导出'}</strong>
-                  </div>
-
+                  {exportLog?.entries.length ? exportLog.entries.map((entry) => (
+                    <div className="row" key={entry.folder}>
+                      <span translate="no">{entry.folder}</span>
+                      <strong>{entry.when}{entry.success !== null ? ` · ${entry.success} 个会话` : ''}</strong>
+                    </div>
+                  )) : !outcome && <p className="ui-help">导出完成后，这里会列出每次导出的内容。</p>}
                 </div>
               </section>
             </div>
+
+            <footer className="exp-head">
+              <ExportProgressBar ref={exportProgressRef} api={api.export} busy={busy} idleContent={
+                <div className="exp-head-state">
+                  {!selectedExportSessionIds.size ? <strong>请先在左侧选择会话</strong>
+                    : !exportPath.trim() ? <strong>请选择保存位置</strong>
+                      : <>
+                        <strong>{`${selectedExportSessionIds.size} 个会话`}</strong>
+                        <span>{exportStartDate || exportEndDate ? `${exportStartDate.replace('T', ' ') || '最早'} 至 ${exportEndDate.replace('T', ' ') || '最新'}` : '全部时间'}</span>
+                        <span>{FORMATS.find(f => f.value === format)?.label}</span>
+                        <span className="exp-summary-path" title={exportPreviewPath} translate="no">{exportPreviewPath}</span>
+                      </>}
+                </div>
+              } />
+              <button className="primary-btn" type="button" disabled={exportBusy || !exportPath.trim() || selectedExportSessionIds.size === 0} onClick={() => void runExport()}>
+                <Download size={14} />
+                {exportBusy ? '正在导出…' : '开始导出'}
+              </button>
+            </footer>
           </section>
         )}
 
         {tab === 'ai' && (
           <Suspense fallback={<LazyFallback label="WeportAI" />}>
-            <WeportAiPanel key={selectedWxid}
+            <WeportAiPanel key={selectedWxid} accountId={selectedWxid}
               initialChatId={weBotChatRequest?.account === selectedWxid ? weBotChatRequest.id : undefined}
               onInitialChatOpened={() => setWeBotChatRequest(undefined)}
+              onOpenMessage={hit => {
+                setReaderOpenRequest({ ...hit, accountId: selectedWxid, requestId: Date.now() })
+                setTab('reader')
+              }}
               onOpenSettings={() => {
                 setSettingsSection('ai')
                 switchTab('settings')
@@ -3347,31 +3307,27 @@ export default function App() {
                 <strong>
                   {antiRevokeSessions.length === 0
                     ? '尚未读取会话'
-                    : `已安装 ${installedCount} / ${antiRevokeSessions.length} 个会话 · 未安装 ${pendingCount} · 待确认 ${unknownCount}`}
+                    : antiRevokeBusy && !antiChecked ? '正在检查…' : `已为 ${installedCount} / ${antiRevokeSessions.length} 个会话开启防撤回${unknownCount ? `，${unknownCount} 个状态未知` : ''}`}
                 </strong>
-                <span className="hint">触发器装在微信侧，装好后不必保持 Weport 运行</span>
+                <span className="hint">开启后，对方撤回的消息仍会保留在本机微信中。无需保持 Weport 运行，微信升级后一般也不需要重新开启。</span>
               </div>
-              <p className="status-bar-note">
-                对选中的会话安装防撤回触发器后，对方撤回的消息在微信本地仍会保留可见。
-                安装 / 卸载针对具体会话，微信升级后一般无需重装。
-              </p>
               <button className="secondary-btn" type="button" disabled={!allReady || antiRevokeBusy} onClick={() => void refreshAntiRevoke()}>
                 <RefreshCw size={14} />
-                {antiRevokeBusy ? '刷新中…' : '刷新状态'}
+                {antiRevokeBusy ? '刷新中…' : '刷新'}
               </button>
             </div>
 
             {antiRevokeStatusError && (
               <div className="status-warn anti-revoke-status-error" role="alert">
                 <AlertTriangle size={14} />
-                <span>有会话的触发器状态无法确认。请刷新状态后再安装或还原。</span>
+                <span>部分会话的状态无法确认，请刷新后重试。</span>
                 <span className="anti-revoke-status-detail">{antiRevokeStatusError}</span>
               </div>
             )}
 
             {!allReady && (
               <div className="status-warn">
-                完成「连接微信」页的数据目录 / 账号 / 密钥后即可使用。
+                请先完成“连接微信”。
               </div>
             )}
 
@@ -3382,23 +3338,25 @@ export default function App() {
                   会话
                 </h2>
                 <div className="panel-head-actions">
-                  <input
-                    className="filter-input"
-                    value={antiRevokeQuery}
-                    disabled={!allReady}
-                    placeholder="搜索会话…"
-                    aria-label="搜索会话"
-                    onChange={(e) => setAntiRevokeQuery(e.target.value)}
-                  />
+                  <label className="ui-search">
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      value={antiRevokeQuery}
+                      disabled={!allReady}
+                      placeholder="搜索会话"
+                      aria-label="搜索会话"
+                      onChange={(e) => setAntiRevokeQuery(e.target.value)}
+                    />
+                  </label>
                   <div className="segmented" role="radiogroup" aria-label="会话筛选">
                     {(
                       [
                         { id: 'all', label: '全部' },
-                        { id: 'installed', label: '已安装' },
-                        { id: 'pending', label: '未安装' },
-                        { id: 'unknown', label: `待确认 ${unknownCount}` },
+                        { id: 'installed', label: '已开启' },
+                        { id: 'pending', label: '未开启' },
+                        { id: 'unknown', label: '状态未知' },
                       ] as const
-                    ).map((option) => (
+                    ).filter((option) => option.id !== 'unknown' || unknownCount > 0 || antiRevokeFilter === 'unknown').map((option) => (
                       <button
                         key={option.id}
                         type="button"
@@ -3417,18 +3375,18 @@ export default function App() {
 
               {antiRevokeActions()}
               {antiPreview && <div className="archive-estimate" role="group" aria-label="批量操作预览">
-                {antiPreview.install ? '安装防撤回' : '还原撤回行为'} · {antiPreview.ids.length} 个会话，修改本地数据库。
-                <details><summary>查看范围</summary><div style={{maxHeight:120,overflow:'auto'}}>{antiPreview.ids.join('、')}</div></details>
+                {antiPreview.install ? `将为 ${antiPreview.ids.length} 个会话开启防撤回。` : `将为 ${antiPreview.ids.length} 个会话关闭防撤回。`}
+                <details><summary>查看会话</summary><div translate="no" style={{maxHeight:120,overflow:'auto'}}>{antiPreview.ids.map(id => antiRevokeSessions.find(s => s.username === id)?.displayName || id).join('、')}</div></details>
                 <button className="secondary-btn" onClick={() => setAntiPreview(undefined)}>取消</button>
                 <button className="primary-btn" disabled={antiRevokeBusy || !allReady} onClick={() => {
                   setAntiPreview(undefined)
                   void (antiPreview.install ? installAntiRevoke : uninstallAntiRevoke)(antiPreview.ids)
-                }}>确认执行</button>
+                }}>确认</button>
               </div>}
 
               {allReady && antiRevokeSessions.length === 0 && !antiRevokeBusy && (
                 <div className="empty" style={{ marginTop: 12 }}>
-                  未找到可安装防撤回的会话（联系人或群聊）。点击「刷新状态」重试。
+                  没有找到会话，请点击“刷新”重试。
                 </div>
               )}
 
@@ -3443,7 +3401,7 @@ export default function App() {
                   {filteredAntiRevokeSessions.slice(0, antiRevokeLimit).map((s) => {
                     const status = antiRevokeInstalled[s.username] || 'unknown'
                     const installed = status === 'installed'
-                    const stateLabel = installed ? '已安装' : status === 'uninstalled' ? '未安装' : '状态未知'
+                    const stateLabel = installed ? '已开启' : status === 'uninstalled' ? '未开启' : antiRevokeBusy ? '检查中' : '状态未知'
                     return (
                       <div key={s.username} className="account-item static anti-revoke" data-active={installed} data-revoke-state={status}>
                         {/* 群/私聊一眼可分：列表里大多是群，混着几个联系人时
@@ -3454,24 +3412,24 @@ export default function App() {
                             src={s.avatarUrl}
                             name={s.displayName || s.username}
                             size={22}
-                            shape={s.username.endsWith('@chatroom') ? 'rounded' : 'circle'}
+                            shape={isGroupSession(s.username) ? 'rounded' : 'circle'}
                           />
                         ) : (
-                          <span className="ar-kind" title={s.username.endsWith('@chatroom') ? '群聊' : '联系人'}>
-                            {s.username.endsWith('@chatroom') ? <Users size={12} /> : <UserRound size={12} />}
+                          <span className="ar-kind" title={isGroupSession(s.username) ? '群聊' : '联系人'}>
+                            {isGroupSession(s.username) ? <Users size={12} /> : <UserRound size={12} />}
                           </span>
                         )}
-                        <span className="ar-name" title={s.username}>{s.displayName || s.username}</span>
-                        <span className="ar-id" title={s.username}>{s.username}</span>
+                        <span className="ar-name" title={s.username} translate="no">{s.displayName || s.username}</span>
                         <span className={`badge ${installed ? 'ok' : status === 'unknown' ? 'unknown' : ''}`}>{stateLabel}</span>
                         <button
-                          className={installed ? 'danger-btn' : 'secondary-btn'}
+                          className={installed ? 'ghost-btn' : 'secondary-btn'}
                           type="button"
-                          disabled={antiRevokeBusy || status === 'unknown'}
-                          onClick={() => (installed ? void uninstallAntiRevoke([s.username]) : void installAntiRevoke([s.username]))}
+                          disabled={antiRevokeBusy}
+                          title={status === 'unknown' ? '重新读取会话的防撤回状态' : undefined}
+                          onClick={() => void (installed ? uninstallAntiRevoke([s.username]) : status === 'unknown' ? refreshAntiRevoke() : installAntiRevoke([s.username]))}
                         >
                           {antiRevokeBusy ? <Loader2 size={12} className="spin" /> : null}
-                          {installed ? '还原' : status === 'uninstalled' ? '安装' : '状态未知'}
+                          {installed ? '关闭' : status === 'uninstalled' ? '开启' : '重新检查'}
                         </button>
                       </div>
                     )
@@ -3490,7 +3448,7 @@ export default function App() {
                     disabled={!allReady || antiRevokeBusy}
                     onClick={() => setAntiRevokeLimit((prev) => prev + 60)}
                   >
-                    再显示 60 个（还有 {filteredAntiRevokeSessions.length - antiRevokeLimit} 个）
+                    {`显示更多（还有 ${filteredAntiRevokeSessions.length - antiRevokeLimit} 个）`}
                   </button>
                 </div>
               )}
@@ -3507,8 +3465,8 @@ export default function App() {
                 <div className="setting-label">
                   <ShieldPlus size={14} />
                   <div>
-                    <strong>新群聊自动安装</strong>
-                    <span className="hint">启动时和发现新群聊时检查，后台分批补装缺失的触发器</span>
+                    <strong>新群聊自动开启</strong>
+                    <span className="hint">加入新群聊后自动为它开启防撤回</span>
                   </div>
                 </div>
                 <label className="switch">
@@ -3550,9 +3508,9 @@ export default function App() {
                         ['数据库密钥', keyOk],
                       ].filter(([, ok]) => !ok).map(([label]) => label as string).join('、')}`
                     : api.process.platform === 'linux' && linuxNotificationMode === 'force-dbus'
-                      ? '始终尝试由桌面通知服务显示（mako / dunst / swaync 等）'
+                      ? '始终使用系统通知'
                       : api.process.platform === 'linux' && linuxNotificationMode === 'auto'
-                        ? '优先由桌面通知服务显示，检测不到时回退应用内弹窗'
+                        ? '优先使用系统通知，无法使用时改用 Weport 弹窗'
                         : '弹窗出现在屏幕一角，右键卡片可立即关闭'}
                 </span>
               </div>
@@ -3570,6 +3528,67 @@ export default function App() {
               </label>
             </div>
 
+            <section className="panel">
+              <div className="panel-head">
+                <h2>
+                  <Filter size={15} />
+                  接收范围
+                </h2>
+                <span className="notify-scope">
+                  <span className="notify-scope-primary" data-loading={mutedSessionsLoading || undefined}>
+                    {notifyScope.primary}
+                  </span>
+                  {notifyScope.detail ? <em className="notify-scope-detail">{notifyScope.detail}</em> : null}
+                </span>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <BellOff size={14} />
+                  <div>
+                    <strong>跟随微信消息免打扰</strong>
+                    <span className="hint">不提醒微信中设为免打扰的会话</span>
+                  </div>
+                </div>
+                <div className="setting-inline">
+                  <button className="secondary-btn" type="button" data-mute-report onClick={() => void openMuteReport()}>
+                    {muteReportBusy ? <Loader2 size={13} className="spin" /> : <Search size={13} />}
+                    检测结果…
+                  </button>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      checked={respectWechatMute}
+                      onChange={(e) => void toggleRespectWechatMute(e.target.checked)}
+                    />
+                    <span className="track" />
+                  </label>
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <Filter size={14} />
+                  <div>
+                    <strong>会话过滤</strong>
+                    <span className="hint">选择要提醒的会话，或只提醒 @我 的消息</span>
+                  </div>
+                </div>
+                {!allReady ? (
+                  <span className="tab-tip" title={FEATURE_LOCK_TIP} aria-disabled="true">
+                    <button className="secondary-btn" type="button" disabled>
+                      配置…
+                    </button>
+                  </span>
+                ) : (
+                  <button className="secondary-btn" type="button" onClick={() => void openNotifyFilter()}>
+                    <Filter size={14} />
+                    配置…
+                  </button>
+                )}
+              </div>
+            </section>
+
             {/* Linux 通知方式：应用内弹窗在 Wayland 下抓桌面做实时玻璃会
                 触发 xdg-desktop-portal 的「共享屏幕」授权框，而且位置/超时无法复用
                 通知守护进程的配置。默认把通知交给系统通知服务，检测不到再回退弹窗。 */}
@@ -3580,7 +3599,7 @@ export default function App() {
                     <Bell size={15} />
                     系统通知
                   </h2>
-                  <span>由 mako / dunst / swaync 等通知服务显示</span>
+                  <span>由系统通知服务显示</span>
                 </div>
 
                 <div className="setting-row">
@@ -3589,7 +3608,7 @@ export default function App() {
                     <div>
                       <strong>通知方式</strong>
                       <span className="hint">
-                        自动：有通知服务时用系统通知，检测不到回退应用内弹窗（回退不抓桌面）
+                        优先使用系统通知，无法使用时改用 Weport 弹窗
                       </span>
                     </div>
                   </div>
@@ -3620,7 +3639,7 @@ export default function App() {
                   <MapPin size={14} />
                   <div>
                     <strong>弹窗位置</strong>
-                    <span className="hint">通知卡片出现在屏幕的哪个角</span>
+                    <span className="hint">弹窗在屏幕上的位置</span>
                   </div>
                 </div>
                 <select
@@ -3640,7 +3659,7 @@ export default function App() {
                   <Timer size={14} />
                   <div>
                     <strong>显示时长</strong>
-                    <span className="hint">到点自动淡出，右键卡片可立即关闭</span>
+                    <span className="hint">到时间后自动关闭，右键卡片可以立即关闭</span>
                   </div>
                 </div>
                 <div className="notification-duration-control">
@@ -3671,7 +3690,7 @@ export default function App() {
                   <Sparkles size={14} />
                   <div>
                     <strong>弹窗动效</strong>
-                    <span className="hint">关闭后直接显示和隐藏，减少干扰</span>
+                    <span className="hint">关闭后直接显示和隐藏</span>
                   </div>
                 </div>
                 <label className="switch">
@@ -3719,79 +3738,19 @@ export default function App() {
             {/* 通知玻璃（v1.0.1 重做）：填充、渐变、文字色、描边、圆角、折射、模糊、
                 投影、卡片宽度与正文行数全部可调，预览用的是真弹窗组件，
                 见 NotificationGlassPanel 顶部说明。 */}
-            <section className="panel">
-              <div className="panel-head">
-                <h2>
-                  <Sparkles size={15} />
-                  通知背景效果（玻璃）
-                </h2>
-              </div>
-              <Suspense fallback={<div className="wp-loading">正在加载通知背景效果设置…</div>}>
-                <NotificationCaptureSetting />
-                <NotificationGlassPanel />
-              </Suspense>
-            </section>
-
-            <section className="panel">
-              <div className="panel-head">
-                <h2>
-                  <Filter size={15} />
-                  接收范围
-                </h2>
-                <span className="notify-scope">
-                  <span className="notify-scope-primary" data-loading={mutedSessionsLoading || undefined}>
-                    {notifyScope.primary}
-                  </span>
-                  {notifyScope.detail ? <em className="notify-scope-detail">{notifyScope.detail}</em> : null}
-                </span>
-              </div>
-
-              <div className="setting-row">
-                <div className="setting-label">
-                  <BellOff size={14} />
-                  <div>
-                    <strong>跟随微信消息免打扰</strong>
-                    <span className="hint">微信里标了「消息免打扰」的会话不发弹窗（默认开启）</span>
-                  </div>
-                </div>
-                <div className="setting-inline">
-                  <button className="secondary-btn" type="button" data-mute-report onClick={() => void openMuteReport()}>
-                    {muteReportBusy ? <Loader2 size={13} className="spin" /> : <Search size={13} />}
-                    检测结果…
-                  </button>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={respectWechatMute}
-                      onChange={(e) => void toggleRespectWechatMute(e.target.checked)}
-                    />
-                    <span className="track" />
-                  </label>
-                </div>
-              </div>
-
-              <div className="setting-row">
-                <div className="setting-label">
-                  <Filter size={14} />
-                  <div>
-                    <strong>会话过滤</strong>
-                    <span className="hint">按会话白名单 / 黑名单，或只提醒 @你 的消息</span>
-                  </div>
-                </div>
-                {!allReady ? (
-                  <span className="tab-tip" title={FEATURE_LOCK_TIP} aria-disabled="true">
-                    <button className="secondary-btn" type="button" disabled>
-                      配置…
-                    </button>
-                  </span>
-                ) : (
-                  <button className="secondary-btn" type="button" onClick={() => void openNotifyFilter()}>
-                    <Filter size={14} />
-                    配置…
-                  </button>
-                )}
-              </div>
-            </section>
+            <details className="panel panel-disclosure" onToggle={(event) => setGlassSettingsOpen(event.currentTarget.open)}>
+              <summary>
+                <Palette size={15} />
+                <span>高级外观</span>
+                <small>背景效果、颜色、文字与卡片尺寸</small>
+              </summary>
+              {glassSettingsOpen && (
+                <Suspense fallback={<div className="wp-loading">正在加载外观设置…</div>}>
+                  <NotificationCaptureSetting />
+                  <NotificationGlassPanel />
+                </Suspense>
+              )}
+            </details>
           </div>
         )}
 
@@ -3801,23 +3760,26 @@ export default function App() {
              一个主题的内容。 */
           <div className="settings-page">
             <nav className="settings-nav" aria-label="设置分类">
-              <input type="search" className="ui-input" placeholder="查找设置" aria-label="查找设置" value={settingsFilter} onChange={e => setSettingsFilter(e.target.value)} />
+              <label className="ui-search">
+                <Search size={14} aria-hidden="true" />
+                <input placeholder="查找设置" aria-label="查找设置" value={settingsFilter} onChange={e => setSettingsFilter(e.target.value)} />
+              </label>
               {(
                 [
                   { id: 'general', label: '常规', hint: '界面语言 Language · 启动与后台 · 托盘', icon: Rocket },
                   { id: 'appearance', label: '外观', hint: '背景 · 强调色 · 主题', icon: Images },
                   { id: 'ai', label: 'AI 服务', hint: '服务商 · 模型 · API 密钥', icon: Sparkles },
-                  { id: 'assign', label: '服务分配', hint: '功能面用哪个服务', icon: PlugZap },
-                  { id: 'semantic', label: '语义搜索', hint: '索引 · 本机嵌入模型 · E5', icon: Sparkles },
+                  { id: 'assign', label: '服务分配', hint: '各功能使用的 AI 服务', icon: PlugZap },
+                  { id: 'semantic', label: '语义搜索', hint: '本机模型 · 索引 · E5', icon: Search },
                   { id: 'connectors', label: '连接器', hint: 'Todoist 等第三方工具', icon: Plug },
                   { id: 'data', label: '数据', hint: '备份 · 存储与迁移 · 路径 · 缓存 · 清理', icon: Archive },
                   { id: 'connect', label: '接口', hint: 'HTTP API · MCP · 客户端授权', icon: Server },
-                  { id: 'privacy', label: '隐私', hint: '已锁定的聊天与消息 · 数据使用说明', icon: Info },
+                  { id: 'privacy', label: '隐私', hint: '已锁定的聊天与消息 · 数据使用说明', icon: Lock },
                   { id: 'diagnostics', label: '诊断', hint: '连接 · 数据健康 · 运行自检', icon: DiagnosticsIcon },
-                  { id: 'report', label: '问题反馈', hint: '本机编辑 · GitHub 手动提交', icon: Bug },
+                  { id: 'report', label: '问题反馈', hint: '草稿保存在本机', icon: Bug },
                   { id: 'about', label: '关于', hint: '版本与更新', icon: Info },
                 ] as const
-              ).filter(item => [item.id,item.label,item.hint].join(' ').toLowerCase().includes(settingsFilter.trim().toLowerCase())).map((item) => {
+              ).filter(item => [item.id, item.label, item.hint, translateNow(item.label), translateNow(item.hint)].join(' ').toLowerCase().includes(settingsFilter.trim().toLowerCase())).map((item) => {
                 const Icon = item.icon
                 return (
                   <button
@@ -3900,7 +3862,7 @@ export default function App() {
                   <EyeOff size={14} />
                   <div>
                     <strong>启动时隐藏到托盘</strong>
-                    <span className="hint">开机自启时以托盘模式启动，不显示主窗口</span>
+                    <span className="hint">开机启动时不显示主窗口</span>
                   </div>
                 </div>
                 <label className="switch">
@@ -3917,8 +3879,8 @@ export default function App() {
                 <div className="setting-label">
                   <Minimize2 size={14} />
                   <div>
-                    <strong>关闭窗口时最小化到托盘而不是退出</strong>
-                    <span className="hint">关闭后从系统托盘恢复（托盘菜单「退出」才会完全退出）</span>
+                    <strong>关闭窗口后继续在后台运行</strong>
+                    <span className="hint">可以从系统托盘重新打开，或在托盘菜单中退出</span>
                   </div>
                 </div>
                 <label className="switch">
@@ -3936,7 +3898,6 @@ export default function App() {
                       <Images size={15} />
                       外观
                     </h2>
-                    <span>明暗 · 强调色 · 背景</span>
                   </div>
 
               {/* 主题 = 明暗 × 强调色，但**两个轴分别可选**。
@@ -4172,12 +4133,12 @@ export default function App() {
                     <strong>背景</strong>
                     <span className="hint">
                       {appearance.backgroundRejected === 'too-large'
-                        ? '这个视频超过 50MB，已停用：背景每一帧都要解码，几百 MB 的片子会让界面变卡。请换一个 ≤50MB 的循环片段。'
+                        ? '视频超过 50 MB，已停用。请选择 50 MB 以内的视频。'
                         : appearance.backgroundPath
                           ? backgroundKindOf(appearance.backgroundPath) === 'video'
                             ? '视频背景：窗口在前台时循环播放，切到后台自动暂停省电'
                             : '图片背景：面板自动转为半透明以保证文字可读'
-                          : '支持图片与视频（mp4 / webm，≤50MB）；默认纯色'}
+                          : '支持图片和 50 MB 以内的视频'}
                     </span>
                   </div>
                 </div>
@@ -4218,7 +4179,7 @@ export default function App() {
                     <div className="setting-label">
                       <div>
                         <strong>背景模糊</strong>
-                        <span className="hint">让背景退到后景，界面文字更干净（0 为不模糊）</span>
+                        <span className="hint">减少背景对文字的干扰，0 为不模糊</span>
                       </div>
                     </div>
                     <div className="appearance-slider">
@@ -4247,16 +4208,16 @@ export default function App() {
                     <div>
                       <strong>背景视频画质</strong>
                       <span className="hint">
-                        背景每一帧都要解码，档位越高越清晰也越费资源。
+                        画质越高，占用资源越多。
                         {appearance.videoQualityDemoted ? (
                           <>
                             {' '}
                             <strong>
-                              当前已自动降到「
+                              当前已自动降到“
                               {VIDEO_QUALITY_OPTIONS.find((o) => o.id === appearance.videoQualityEffective)?.label}
-                              」
+                              ”
                             </strong>
-                            ：背景模糊 ≥{BLUR_FORCES_BALANCED_PX}px 时更高分辨率看不出差别，纯属浪费
+                            ：背景模糊 ≥{BLUR_FORCES_BALANCED_PX}px 时更高的画质看不出差别
                             {appearance.videoDecodeEdge
                               ? `（实际解码长边约 ${appearance.videoDecodeEdge}px）`
                               : ''}
@@ -4298,7 +4259,7 @@ export default function App() {
                   <Palette size={14} />
                   <div>
                     <strong>用色浓度</strong>
-                    <span className="hint">控制强调色铺开多少：从只标选中项，到面板也带色底</span>
+                    <span className="hint">主题色在界面中的使用范围</span>
                   </div>
                 </div>
                 <div className="segmented" role="radiogroup" aria-label="用色浓度">
@@ -4329,7 +4290,7 @@ export default function App() {
                       <Sparkles size={15} />
                       AI 服务
                     </h2>
-                    <span>服务商与密钥只在这里配置，WeportAI · WeBot · WeClone 共用</span>
+                    <span>WeportAI、WeBot 和 WeClone 共用</span>
                   </div>
 
                   {aiSetupFailed ? (
@@ -4358,21 +4319,21 @@ export default function App() {
                       <Sparkles size={15} />
                       服务分配
                     </h2>
-                    <span>哪个功能面用哪个服务（默认都跟随默认服务）</span>
+                    <span>为每个功能指定 AI 服务</span>
                   </div>
                   {!aiAssignments.success ? (
                     <div className="wp-error" role="alert">读取服务分配失败 <button className="chip" onClick={() => void refreshAiAssignments()}>重试</button></div>
                   ) : aiAssignments.profiles.length === 0 ? (
-                    <div className="empty">还没有配置任何 AI 服务。到「AI 服务」添加一个服务商与模型，这里就会出现。</div>
+                    <div className="empty">还没有配置任何 AI 服务。到“AI 服务”添加一个服务商与模型，这里就会出现。</div>
                   ) : (
                     <>
                       {/* 三个功能面各一行。它们默认都跟随「默认服务」，所以绝大多数
                           用户只需要配一次；想给定时任务单独用一个便宜模型时才分开设。 */}
                       {(
                         [
-                          { id: 'chat', label: 'WeportAI', hint: '手动对话与工具调用' },
-                          { id: 'webot', label: 'WeBot', hint: '定时任务的后台执行' },
-                          { id: 'weclone', label: 'WeClone', hint: '生成人格档案' },
+                          { id: 'chat', label: 'WeportAI', hint: '对话' },
+                          { id: 'webot', label: 'WeBot', hint: '定时任务' },
+                          { id: 'weclone', label: 'WeClone', hint: '生成与对话' },
                         ] as const
                       ).map((row) => {
                         const current = aiAssignments.consumers.find((item) => item.consumer === row.id)
@@ -4409,7 +4370,7 @@ export default function App() {
                         <div className="setting-label">
                           <div>
                             <strong>默认服务</strong>
-                            <span className="hint">未单独指定时，三个功能面都用它</span>
+                            <span className="hint">没有单独指定的功能使用这个服务</span>
                           </div>
                         </div>
                         <select
@@ -4430,14 +4391,14 @@ export default function App() {
                         <div className="setting-label">
                           <div>
                             <strong>已配置的服务</strong>
-                            <span className="hint">增删改都在「AI 服务」页；这里只做分配</span>
+                            <span className="hint">可以在“AI 服务”中添加或修改</span>
                           </div>
                         </div>
                         <div className="ai-profile-list">
                           {aiAssignments.profiles.map((profile) => (
                             <div className="ai-profile-row" key={profile.id} data-active={profile.id === aiAssignments.activeProfileId}>
                               <strong>{profile.name}</strong>
-                              <span className="ai-profile-model">{profile.providerId} · {profile.model}</span>
+                              <span className="ai-profile-model">{profile.model}</span>
                               {profile.hasApiKey ? (
                                 <span className="badge ok">{profile.apiKeyHint || '已配置密钥'}</span>
                               ) : (
@@ -4473,7 +4434,7 @@ export default function App() {
                   <HardDrive size={14} />
                   <div>
                     <strong>创建备份</strong>
-                    <span className="hint">把消息、联系人、朋友圈等数据打包成压缩备份，可选择同时备份图片和视频。</span>
+                    <span className="hint">备份消息、联系人和朋友圈，可以同时备份图片和视频。</span>
                   </div>
                 </div>
                 <div className="backup-actions">
@@ -4500,7 +4461,7 @@ export default function App() {
                   <RotateCcw size={14} />
                   <div>
                     <strong>恢复备份</strong>
-                    <span className="hint">从备份恢复聊天数据。此操作会覆盖当前数据，继续后会要求确认。</span>
+                    <span className="hint">从备份恢复聊天数据，会覆盖当前数据。</span>
                   </div>
                 </div>
                 <div className="backup-actions">
@@ -4527,7 +4488,7 @@ export default function App() {
                       <Database size={15} />
                       本地 HTTP API
                     </h2>
-                    <span>只读接口，供脚本与本地工具使用</span>
+                    <span>只能读取，不能修改</span>
                   </div>
                   <div className="setting-row">
                     <div className="setting-label">
@@ -4535,7 +4496,7 @@ export default function App() {
                       <div>
                         <strong>启用本地 HTTP API</strong>
                         <span className="hint">
-                          提供 /api/sessions、/api/messages、/api/sns/timeline 等只读接口
+                          供脚本和其他程序读取聊天数据
                           {httpApiRunning ? ` · 运行中 http://127.0.0.1:${httpApiPort}` : ' · 默认端口 5031'}
                         </span>
                       </div>
@@ -4559,7 +4520,7 @@ export default function App() {
                       <Server size={15} />
                       MCP 服务
                     </h2>
-                    <span>给 Claude Desktop 等支持 MCP 的客户端调用同一批只读接口</span>
+                    <span>供 Claude Desktop 等 AI 应用读取聊天数据</span>
                   </div>
                   <div className="setting-row">
                     <div className="setting-label">
@@ -4579,12 +4540,11 @@ export default function App() {
                       onClick={() => void copyMcpClientConfig()}
                     >
                       <Copy size={13} />
-                      {mcpCopied ? '已复制' : '复制客户端配置'}
+                      {mcpCopied ? '已复制' : '复制配置'}
                     </button>
                   </div>
                   <p className="setting-note">
-                    复制得到的是 Claude Desktop 的 <code>mcpServers</code> 片段，粘进
-                    <code>claude_desktop_config.json</code> 后重启 MCP 客户端即可。
+                    把复制的配置粘贴到 Claude Desktop 的 <code>claude_desktop_config.json</code>，然后重启 Claude Desktop。
                   </p>
                 </section>
                 <DataAccessSettings />
@@ -4662,17 +4622,16 @@ export default function App() {
               <Trash2 size={15} />
               清空导出库？
             </h3>
-            <p>将删除下列内容（不可恢复）：</p>
-            <p style={{ marginTop: 8 }}>
-              <code>TXT/</code>、<code>JSON/</code>、<code>export_log.txt</code>
-              {exportPath ? (
-                <>
-                  <br />
-                  根目录：{exportPath}
-                </>
-              ) : null}
-            </p>
+            <p>将永久删除下列文件夹及其中的全部文件，无法恢复：</p>
+            <ul className="clear-library-list" translate="no">
+              {clearTarget.items.map((name) => <li key={name}><code>{name}</code></li>)}
+            </ul>
+            <p className="hint">所在目录</p>
+            <p className="clear-library-root" translate="no"><code>{clearTarget.root}</code></p>
             <div className="modal-actions">
+              <button className="ghost-btn clear-library-open" type="button" disabled={busy} onClick={() => void api.shell.openPath(clearTarget.root)}>
+                打开文件夹
+              </button>
               <button className="secondary-btn" type="button" disabled={busy} onClick={() => setClearOpen(false)}>
                 取消
               </button>
@@ -4764,7 +4723,7 @@ export default function App() {
             )}
             {muteReport.success && muteReport.nativeAvailable && muteReport.returnedKeyCount === 0 && (
               <p className="mute-report-note fail">
-                原生接口返回了 0 条 —— 和请求的 {muteReport.sessionCount} 个会话对不上，同样会导致全部按「未免打扰」处理。
+                原生接口返回了 0 条 —— 和请求的 {muteReport.sessionCount} 个会话对不上，同样会导致全部按“未免打扰”处理。
               </p>
             )}
             {muteReport.success && muteReport.nativeAvailable && muteReport.returnedKeyCount > 0 && muteReport.mutedCount === 0 && (
@@ -4881,7 +4840,7 @@ export default function App() {
               {notifyFilterBusy ? (
                 <div className="empty">正在加载会话…</div>
               ) : notifyFilteredSessions.length === 0 ? (
-                <div className="empty">{notifySessions.length === 0 ? '未找到会话（请先在连接页完成配置）' : '无匹配会话'}</div>
+                <div className="empty">{notifySessions.length === 0 ? '没有会话，请先连接微信' : '无匹配会话'}</div>
               ) : (
                 notifyFilteredSessions.map((s) => {
                   const checked = notifyFilterDraft.has(s.username)
@@ -4897,12 +4856,12 @@ export default function App() {
                           setNotifyFilterDraft(next)
                         }}
                       />
-                      <Avatar src={s.avatarUrl} name={s.displayName || s.username} size={22} shape={sessionTypeOf(s.username) === 'group' ? 'rounded' : 'circle'} className="notify-avatar" />
-                      <span className="notify-name">{s.displayName || s.username}</span>
+                      <Avatar src={s.avatarUrl} name={s.displayName || s.username} size={22} shape={isGroupSession(s.username) ? 'rounded' : 'circle'} className="notify-avatar" />
+                      <span className="notify-name" translate="no">{s.displayName || s.username}</span>
                       {/* 免打扰跟随命中的会话在这里也要标出来：用户在微信里标过免打扰，
                           但过滤对话框里看不出它已经被自动屏蔽了。 */}
                       {respectWechatMute && mutedSet.has(s.username) ? (
-                        <span className="notify-muted-chip" title="微信里标了「消息免打扰」，跟随设置不会弹窗">免打扰</span>
+                        <span className="notify-muted-chip" title="已在微信中设为免打扰，不会弹窗">免打扰</span>
                       ) : null}
                       <span className="notify-id">{s.username}</span>
                     </label>
@@ -4954,10 +4913,7 @@ export default function App() {
               <Info size={15} />
               Weport v{version}
             </h3>
-            <p>轻量微信聊天记录导出工具。读取本机微信 4.x 数据，导出全部私聊与群聊为 TXT / JSON。</p>
-            <p style={{ marginTop: 8 }}>
-              导出写入 <code>TXT/</code> 与 <code>JSON/</code> 子目录；根目录 <code>export_log.txt</code> 记录上次导出时间。
-            </p>
+            <p>在本机阅读、搜索、分析、导出和归档微信 4.x 聊天记录的桌面工具。</p>
             <p style={{ marginTop: 8 }}>聊天数据默认在本机处理。启用 AI 或连接器时，所需内容会发送给你配置的服务。</p>
             <p
               style={{

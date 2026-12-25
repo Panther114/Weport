@@ -5006,6 +5006,8 @@ export class WcdbCore {
   }
 
   async getSnsTimeline(limit: number, offset: number, usernames?: string[], keyword?: string, startTime?: number, endTime?: number): Promise<{ success: boolean; timeline?: any[]; error?: string }> {
+    // 只有开始时间时，引擎返回该时间之后最早的一页而不是最新的一页，分页会漏掉其余动态。
+    if (startTime && startTime > 0 && !(endTime && endTime > 0)) endTime = 0x7fffffff
     if (!this.ensureReady()) return { success: false, error: 'WCDB 未连接' }
     if (!this.wcdbGetSnsTimeline) return { success: false, error: '当前数据服务版本不支持获取朋友圈' }
     try {

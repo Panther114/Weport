@@ -67,6 +67,38 @@ describe('actual AI account and task boundaries', () => {
     expect(service.getChat(chat.id)?.codingDirectory).toBeUndefined()
   })
 
+  it('stores attachments apart from the message and still sends them to the model', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat()
+    const references = [{ id: 'room', label: 'Study group', kind: 'group' as const }]
+    await service.runChat(chat.id, 'Find the links', { references }, true)
+    const stored = new WeportAiService().getChat(chat.id)!
+    expect(stored.messages[0]).toMatchObject({ content: 'Find the links', references })
+    expect(stored.chat.title).toBe('Find the links')
+    const wire = (service as any).buildApiMessages(call.mock.calls[0][1], '', 'system', {})
+    expect(wire[1].content).toMatch(/^Find the links\n\n[^]*Study group \(group\) = room$/)
+  })
+
+  it('keeps text that was already streamed when a run is stopped or fails', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Interrupted')
+    call.mockResolvedValueOnce({ ok: false, content: 'Partial answer', error: 'connection reset' })
+    expect((await service.runChat(chat.id, 'Question')).success).toBe(false)
+    call.mockImplementationOnce(async () => { service.abort(chat.id); return { ok: false, content: 'Stopped here', error: 'aborted' } })
+    await service.runChat(chat.id, 'Again')
+    expect(new WeportAiService().getChat(chat.id)!.messages.filter(m => m.role === 'assistant'))
+      .toMatchObject([{ content: 'Partial answer', incomplete: true }, { content: 'Stopped here', incomplete: true }])
+  })
+
+  it('accepts an answer that arrives with tool calls at the step limit', async () => {
+    const { service, call } = setup()
+    const chat = service.createChat('Limited')
+    const step = (content: string) => ({ ok: true, content, toolCalls: [{ id: content || 'x', name: 'list_notes', args: {} }] })
+    call.mockResolvedValueOnce(step('')).mockResolvedValueOnce(step('Final answer'))
+    expect(await service.runChat(chat.id, 'Question', { maxSteps: 1 })).toMatchObject({ success: true })
+    expect(service.getChat(chat.id)!.messages.at(-1)).toMatchObject({ content: 'Final answer', toolCalls: [] })
+  })
+
   it('persists a chronological display from source records without sending card text to the model', async () => {
     const { service, call } = setup()
     const chat = service.createChat('Copyable history')

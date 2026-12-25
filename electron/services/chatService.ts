@@ -1,4 +1,5 @@
 import { installChatServiceGuards, privacyLocks } from './privacyLockService'
+import { isOfficialSession } from '../../src/utils/sessionKind'
 import { exactServerId, quoteTarget } from './quoteReferences'
 import { taskStatusService, TASK_KEY } from './taskStatusService'
 import { needsGroupDisplayName } from './groupDisplayName'
@@ -908,10 +909,10 @@ class ChatService {
       const { wxid, dbPath, decryptKey, accountDir } = snapshot
       const isCurrent = () => this.isConnectSnapshotCurrent(snapshot, generation)
       if (!wxid) {
-        return { success: false, error: '请先在设置页面配置微信ID' }
+        return { success: false, error: '请先在“连接微信”中选择账号' }
       }
       if (!dbPath) {
-        return { success: false, error: '请先在设置页面配置数据库路径' }
+        return { success: false, error: '请先在“连接微信”中选择微信数据目录' }
       }
       if (!accountDir) {
         return { success: false, error: '未找到账号目录，请检查数据库路径和微信ID配置' }
@@ -1529,14 +1530,17 @@ class ChatService {
         }
       }
 
+      const listed = new Set(sessions.map((session) => session.username))
       await this.addMissingOfficialSessions(sessions, myWxid)
       await this.addMissingHistorySessions(sessions, myWxid)
       await this.applySyntheticUnreadCounts(sessions)
-      sessions.sort((a, b) => Number(b.sortTimestamp || b.lastTimestamp || 0) - Number(a.sortTimestamp || a.lastTimestamp || 0))
+      // 通讯录里的服务号大多从未发过消息（例如“朋友圈广告数据同步备用账号”），不是会话。
+      const conversations = sessions.filter((session) => listed.has(session.username) || !isOfficialSession(session.username) || Boolean(session.messageCountHint || session.sortTimestamp))
+      conversations.sort((a, b) => Number(b.sortTimestamp || b.lastTimestamp || 0) - Number(a.sortTimestamp || a.lastTimestamp || 0))
 
       // 不等待联系人信息加载，直接返回基础会话列表
       // 前端可以异步调用 enrichSessionsWithContacts 来补充信息
-      return { success: true, sessions }
+      return { success: true, sessions: conversations }
     } catch (e) {
       console.error('ChatService: 获取会话列表失败:', e)
       return { success: false, error: String(e) }
@@ -1640,7 +1644,7 @@ class ChatService {
   private async hasAntiRevokeMessageTables(sessionId: string): Promise<boolean> {
     const tableStatsResult = await wcdbService.getMessageTableStats(sessionId)
     if (!tableStatsResult.success || !Array.isArray(tableStatsResult.tables)) {
-      throw new Error(tableStatsResult.error || `读取会话「${sessionId}」的消息表失败`)
+      throw new Error(tableStatsResult.error || `读取会话“${sessionId}”的消息表失败`)
     }
     return tableStatsResult.tables.some((row: Record<string, any>) => {
       const tableName = String(row.table_name || row.tableName || '').trim()

@@ -16,6 +16,7 @@
  * 检索阶段单遍流式读 JSONL，只把 token 与长度留在内存，原文等 top-K 定了再回读。
  */
 import { app } from 'electron'
+import { isOfficialSession } from '../../src/utils/sessionKind'
 import { join, dirname } from 'path'
 import {
   existsSync,
@@ -779,7 +780,7 @@ export class WeCloneService {
     const names = new Map<string, string>()
     let ids = sessions
       .map((s) => String(s.username || '').trim())
-      .filter((sid) => sid && !sid.startsWith('gh_'))
+      .filter((sid) => sid && !isOfficialSession(sid))
     for (const s of sessions) {
       if (s.username && s.displayName) names.set(s.username, s.displayName)
     }
@@ -1511,7 +1512,7 @@ export class WeCloneService {
     push(this.getActiveProfile())
     push(this.providerProfiles.getForConsumer('chat'))
     if (out.length === 0) {
-      throw new Error('没有可用的 AI 服务：请到「设置 → AI 服务」添加提供商与密钥')
+      throw new Error('没有可用的 AI 服务：请到“设置 → AI 服务”添加服务商与密钥')
     }
     return out
   }
@@ -2191,7 +2192,7 @@ export class WeCloneService {
       return {
         success: false,
         error: '本机还没有 WeClone',
-        hint: '在「WeClone」页面点「生成克隆」—— 全程在本机完成，不需要任何服务器。',
+        hint: '请先在“WeClone”页面新建一个。',
       }
     }
     // An explicit selection must never silently send a different persona to the provider.
@@ -2208,7 +2209,7 @@ export class WeCloneService {
       } catch { /* 单份缺失不致命，prompt 里对应小节为空 */ }
     }
     if (!mds.profile) {
-      return { success: false, error: '人格档案不完整（profile.md 缺失）', hint: '请在「WeClone」里重新生成一次。' }
+      return { success: false, error: '档案不完整', hint: '请在“WeClone”里重新生成一次。' }
     }
 
     let retrieved: string[] = []
@@ -2395,8 +2396,8 @@ export class WeCloneService {
       const resolved = this.getActiveProfile()
       return {
         success: false,
-        error: resolved ? `服务「${resolved.name}」（${resolved.providerId}/${resolved.model}）没有可用的 API Key` : '没有可用的 AI 服务',
-        hint: '到「设置 → AI 服务」填好提供商与密钥后重试。WeClone 和 WeportAI 共用这一份配置。',
+        error: resolved ? `服务“${resolved.name}”（${resolved.providerId}/${resolved.model}）没有可用的 API Key` : '没有可用的 AI 服务',
+        hint: '到“设置 → AI 服务”填好服务商与密钥后重试。',
       }
     }
 
@@ -2499,8 +2500,8 @@ export class WeCloneService {
       error: lastError,
       hint:
         attemptsRun > 1
-          ? `已依次尝试 ${attempts.map((a) => a.profile.model).join(' 与 ')}；到「设置 → AI 服务」确认提供商与密钥。`
-          : '检查「设置 → AI 服务」里的提供商与密钥是否可用。',
+          ? `已依次尝试 ${attempts.map((a) => a.profile.model).join(' 与 ')}；到“设置 → AI 服务”确认服务商与密钥。`
+          : '检查“设置 → AI 服务”里的服务商与密钥是否可用。',
     }
   }
 

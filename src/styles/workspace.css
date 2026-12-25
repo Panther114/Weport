@@ -35,12 +35,13 @@
 .settings-page .settings-pane {
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   min-height: 0;
   padding: var(--space-1);
 }
 
 .settings-page .settings-pane > * { flex-shrink: 0; }
+/* The pane scrolls, so a panel shadow is cut off at its edge and reads as a grey band. */
+.settings-page .settings-pane .panel { box-shadow: none; }
 
 :root[data-mode='dark'] .anti-revoke-list .danger-btn {
   color: color-mix(in srgb, var(--danger) 84%, var(--text));
@@ -100,6 +101,8 @@
 .ui-segmented > button {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-height: 24px;
   padding: 2px var(--space-2);
   border: 0;
@@ -199,7 +202,6 @@
 @media (max-height: 560px) {
   :root[data-density] .rail-nav {
     overflow: hidden auto;
-    scrollbar-width: thin;
   }
 }
 
@@ -252,7 +254,7 @@
 }
 .shell .rail-group { flex-shrink: 0; }
 @media (max-height: 760px) {
-  .shell .rail-group-label { font-size: 10px; padding-block: 0; line-height: 15px; }
+  .shell .rail-group-label { font-size: 11px; padding-block: 0; line-height: 15px; }
   .shell .rail-group-items { gap: 0; }
   .shell .rail-group { gap: 0; }
   .shell .rail-nav { gap: 5px; }
@@ -289,15 +291,12 @@
   min-height: 32px;
   border-radius: 7px;
 }
-.shell :is(button,input,select,summary,textarea):focus-visible,
-[data-floating-layer] :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
   .shell { transition: grid-template-columns 180ms ease-out; }
   .shell :is(.topbar,.rail,.panel,.workspace) { transition: background-color 180ms, border-color 180ms; }
 }
 
 .ai-library { display:grid; gap:6px; padding:6px 10px; }
-.ai-library input { min-width:0; width:100%; padding:4px 8px; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:7px; height:30px; }
 .ai-library div { display:flex; gap:4px; }
 .ai-library button { flex:1; height:28px; font-size:12px; color:var(--text-muted); border:0; border-radius:6px; background:transparent; }
 .ai-library button:is(:hover,[aria-pressed=true]) { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%, transparent); }
@@ -309,17 +308,14 @@
 .ai-handoff { margin:auto; max-width:680px; }
 .ai-handoff button,.ai-error-bubble button { margin-left:8px; }
 
-.poster-start { display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);padding:6px 0; }
-.poster-start span { flex:1;min-width:120px; }
-.poster-start button[aria-pressed=true],.analytics-tab[aria-pressed=true] { color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent); }
-.poster-workflow-step:disabled { opacity:.52;cursor:default; }
 
-.settings-nav > input { width:100%;min-width:0;flex:none; }
+.settings-nav > .ui-search { width:100%;min-width:0;flex:none; }
 .settings-nav:has(.settings-nav-item) .settings-empty { display:none; }
-.settings-nav-item:is([title*='提供商'],[title*='Todoist'],[title*='备份'],[title*='运行自检']) { margin-top:5px; }
 .settings-nav .settings-nav-item { min-height:32px;flex:none; }
 .settings-pane .sp-semantic { font-size:13px;line-height:1.65; }
 
 .export-outcome {display:grid;gap:5px;overflow-wrap:anywhere;font-size:12px;}
 .connectors-panel details { font-size:12px;line-height:1.65;padding-block:6px; }
 .settings-nav { overflow:auto; max-height:100%; }
+
+.analytics-tab[aria-pressed=true] { color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent); }

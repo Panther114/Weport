@@ -1,5 +1,7 @@
+import { useSidePanel } from '../hooks/useSidePanel'
+import { WorkspaceDialog } from '../components/ui/WorkspaceDialog'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, FolderPlus, ListFilter, Save } from 'lucide-react'
+import { AlertTriangle, FolderPlus, ListFilter, PanelRight, Save } from 'lucide-react'
 import SearchBar from '../components/search/SearchBar'
 import FilterChips from '../components/search/FilterChips'
 import ScopePanel from '../components/search/ScopePanel'
@@ -138,7 +140,7 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
     if (!api?.search?.indexStatus) {
       setIndex(null)
       setIndexLoading(false)
-      setIndexError('搜索通道不可用')
+      setIndexError('搜索暂不可用')
       return
     }
     const requestId = ++indexRequestId.current
@@ -409,6 +411,7 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
     [annotations, favoriteKeys],
   )
 
+  const [railOpen, toggleRail] = useSidePanel('searchPanel', '(max-width: 980px)')
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
   const saveCurrent = useCallback(() => {
@@ -501,7 +504,7 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
                 type="button"
                 aria-pressed={sort === 'relevance'}
                 onClick={() => setSort('relevance')}
-                title="按引擎给出的相关度排序"
+                title="按相关程度排序"
               >
                 相关度
               </button>
@@ -511,13 +514,17 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
             </div>
             <button
               type="button"
-              className="secondary-btn"
+              className="ghost-btn"
               onClick={saveCurrent}
               disabled={!hasAnyCondition(params)}
-              title="把当前关键词与筛选条件存成一个「保存搜索」"
+              title="把当前关键词与筛选条件存成一个“保存搜索”"
             >
               <Save size={13} aria-hidden />
               保存搜索
+            </button>
+            <button type="button" className="ghost-btn icon-only sp-panel-toggle" aria-expanded={railOpen} aria-controls="sp-side-panel"
+              title={railOpen ? '收起收藏与标签' : '展开收藏与标签'} aria-label={railOpen ? '收起收藏与标签' : '展开收藏与标签'} onClick={toggleRail}>
+              <PanelRight size={15} aria-hidden />
             </button>
           </div>
         </div>
@@ -529,7 +536,7 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
           onClearAll={clearAll}
           trailing={
             searchState.truncated ? (
-              <span className="sp-truncated" title="引擎只返回了前若干条，请细化关键词或条件">
+              <span className="sp-truncated" title="结果较多，只显示了前面一部分。请增加关键词或筛选条件">
                 <AlertTriangle size={11} aria-hidden />
                 结果已截断
               </span>
@@ -537,6 +544,7 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
           }
         />
 
+        <div className="sp-status-row">
         <IndexStatusBar index={index} indexLoading={indexLoading} indexError={indexError} onRefresh={refreshIndex} />
         <SemanticSearchControls onSettings={onSettings} mode={params.retrieval || 'lexical'} coverage={searchState.coverage}
           scope={buildEngineQuery(engineParams)?.scope} canBuild={indexReady && !tagScopePending && !tagScopeEmpty}
@@ -544,9 +552,10 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
             const next = { ...params, retrieval }
             setParams(next); setInput(queryFromParams(next))
           }} onChanged={() => { refreshIndex(); setSemanticRefresh(value => value + 1) }} />
+        </div>
       </header>
 
-      <div className="sp-body">
+      <div className="sp-body" data-panel={railOpen ? 'open' : 'closed'}>
         <div className="sp-main" role="group" aria-label="搜索结果" onKeyDown={onResultKeyDown}>
           {posterError ? <div className="sp-poster-error" role="alert">制作海报失败：{posterError}</div> : null}
           {indexReady ? (
@@ -566,7 +575,8 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
             <EmptyIndexState index={index} indexLoading={indexLoading} indexError={indexError} onRefresh={refreshIndex} />
           )}
         </div>
-        <SearchRail
+        {railOpen && <SearchRail
+          sessionNames={sessionNames}
           annotations={annotations}
           exportState={exportState}
           activeTags={params.scope.tags}
@@ -596,7 +606,7 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
           onRunSearch={runSavedSearch}
           onRenameSearch={annotations.renameSearch}
           onRemoveSearch={annotations.removeSearch}
-        />
+        />}
       </div>
 
       <ScopePanel
@@ -619,40 +629,29 @@ export default function SearchPage({ accountId = '', onSettings, onOpen, onCreat
       />
 
       {saveDialogOpen && (
-        <div className="sp-save-mask" role="dialog" aria-modal="true" aria-label="保存搜索">
-          <div className="sp-save">
-            <h3 className="sp-save-title">
-              <FolderPlus size={14} aria-hidden />
-              保存这次搜索
-            </h3>
-            <p className="sp-save-sub">
-              条件：<span className="sp-mono">{queryFromParams(params) || '（无条件）'}</span>
-            </p>
+        <WorkspaceDialog title="保存这次搜索" icon={<FolderPlus size={15} aria-hidden />} onClose={() => setSaveDialogOpen(false)}
+          actions={<>
+            <button type="button" className="ghost-btn" onClick={() => setSaveDialogOpen(false)}>取消</button>
+            <button type="button" className="primary-btn" disabled={!saveName.trim()} onClick={commitSave}>保存</button>
+          </>}>
+          <label className="ui-field">名称
             <input
-              className="sp-rail-input"
+              className="ui-input"
               type="text"
               value={saveName}
               autoFocus
               onChange={(event) => setSaveName(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                   event.preventDefault()
                   commitSave()
                 }
-                if (event.key === 'Escape') setSaveDialogOpen(false)
               }}
               aria-label="保存搜索的名称"
             />
-            <div className="sp-save-actions">
-              <button type="button" className="ghost-btn" onClick={() => setSaveDialogOpen(false)}>
-                取消
-              </button>
-              <button type="button" className="primary-btn" disabled={!saveName.trim()} onClick={commitSave}>
-                保存
-              </button>
-            </div>
-          </div>
-        </div>
+          </label>
+          <p className="ui-help">搜索条件：<span className="sp-mono" translate="no">{queryFromParams(params) || '无'}</span></p>
+        </WorkspaceDialog>
       )}
     </section>
   )

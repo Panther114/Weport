@@ -156,6 +156,10 @@ export const TASK_KEY = {
   annualReport: 'analytics.annualReport',
   dualReport: 'analytics.dualReport',
   snsCacheMigration: 'sns.cacheMigration',
+  /** 朋友圈图片导出（v1.3.6） */
+  snsImageExport: 'sns.imageExport',
+  /** WeportAI 决策模式（v1.3.6） */
+  decision: 'ai.decision',
 } as const
 
 export const taskStatusService = new TaskStatusService()

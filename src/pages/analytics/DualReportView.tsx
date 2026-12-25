@@ -72,7 +72,7 @@ const heatmapToEcharts = (data: number[][]) => {
   return values
 }
 
-export const DualReportView: React.FC<{ onBack: () => void; defaultYear: number }> = ({ onBack, defaultYear }) => {
+export const DualReportView: React.FC = () => {
   const colorMode = useColorMode()
   const reportTask = useLiveTask(LIVE_TASK.dualReport)
   const generating = reportTask.status === 'running'
@@ -80,7 +80,7 @@ export const DualReportView: React.FC<{ onBack: () => void; defaultYear: number 
   const [year, setYear] = useState(() => {
     const pending = generating ? getDualPending() : null
     const last = pending ?? getDualRunResult()
-    return last ? last.year : defaultYear > 0 ? defaultYear : 0
+    return last ? last.year : 0
   })
   const [rankings, setRankings] = useState<ContactRanking[]>([])
   const [rankingsLoading, setRankingsLoading] = useState(true)
@@ -264,14 +264,6 @@ export const DualReportView: React.FC<{ onBack: () => void; defaultYear: number 
   if (!selected) {
     return (
       <div className="v09-page dual-report-page dual-report-picker">
-        <div className="v09-toolbar">
-          <button type="button" className="chip" onClick={onBack}>
-            <ChevronLeft size={14} />
-            返回选择
-          </button>
-          <span className="v09-sub">双人年度报告 · {yearLabel}</span>
-        </div>
-
         <div className="dual-report-picker-layout">
           <div className="v09-panel dual-report-controls">
             <div className="v09-panel-head">
@@ -430,7 +422,7 @@ export const DualReportView: React.FC<{ onBack: () => void; defaultYear: number 
           <div className="v09-panel-head"><h3><Flame size={14} /> 年度第一句</h3><span className="v09-sub">{report.yearFirstChat.createTimeStr}</span></div>
           <div className="dual-report-firstchat">
             <span className="dual-report-firstchat-who">{report.yearFirstChat.isSentByMe ? report.selfName : report.friendName}</span>
-            <p>「{report.yearFirstChat.content}」</p>
+            <p>“{report.yearFirstChat.content}”</p>
           </div>
           {report.yearFirstChat.firstThreeMessages.length > 0 && (
             <div className="dual-report-chat-mini">

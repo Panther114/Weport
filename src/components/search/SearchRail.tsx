@@ -31,6 +31,7 @@ export interface SearchRailProps {
   onRunSearch: (search: SavedSearch) => void
   onRenameSearch: (id: string, name: string) => void
   onRemoveSearch: (id: string) => void
+  sessionNames: ReadonlyMap<string, string>
 }
 
 type SectionId = 'tags' | 'favorites' | 'searches'
@@ -48,6 +49,7 @@ export default function SearchRail(props: SearchRailProps) {
     onRunSearch,
     onRenameSearch,
     onRemoveSearch,
+    sessionNames,
   } = props
   const [collapsed, setCollapsed] = useState<Record<SectionId, boolean>>({ tags: false, favorites: false, searches: false })
   const [newTag, setNewTag] = useState('')
@@ -77,7 +79,7 @@ export default function SearchRail(props: SearchRailProps) {
   }
 
   return (
-    <aside className="sp-rail" aria-label="标签、收藏与保存搜索">
+    <aside id="sp-side-panel" className="sp-rail" aria-label="标签、收藏与保存搜索">
       {annotations.error && (
         <p className="sp-rail-error" role="status">
           {annotations.error}
@@ -99,7 +101,7 @@ export default function SearchRail(props: SearchRailProps) {
                 <div className="sp-skeleton-line is-thin" />
               </div>
             ) : tagRows.length === 0 ? (
-              <p className="sp-rail-empty">还没有标签。为搜索结果中的会话添加标签后，即可按标签筛选。</p>
+              <p className="sp-rail-empty">给搜索结果中的会话加上标签后，可以按标签筛选。</p>
             ) : (
               <ul className="sp-tag-list">
                 {tagRows.map((row) => {
@@ -111,7 +113,7 @@ export default function SearchRail(props: SearchRailProps) {
                         className={`sp-tag-row${on ? ' is-on' : ''}`}
                         aria-pressed={on}
                         onClick={() => onToggleTag(row.name)}
-                        title={on ? `取消按「${row.name}」筛选` : `按「${row.name}」筛选`}
+                        title={on ? `取消按“${row.name}”筛选` : `按“${row.name}”筛选`}
                       >
                         <span className="sp-tag-dot" data-tone={tagTone(row.name)} aria-hidden />
                         <span className="sp-tag-name">{row.name}</span>
@@ -120,7 +122,7 @@ export default function SearchRail(props: SearchRailProps) {
                       <button
                         type="button"
                         className="sp-icon-btn"
-                        aria-label={`删除标签「${row.name}」`}
+                        aria-label={`删除标签“${row.name}”`}
                         title="删除这个标签"
                         onClick={() => annotations.removeTag(row.name)}
                       >
@@ -144,7 +146,7 @@ export default function SearchRail(props: SearchRailProps) {
                     submitNewTag()
                   }
                 }}
-                placeholder={resultSessionIds.length ? '新标签名，回车加到当前结果' : '先在左侧搜出结果，再加标签'}
+                placeholder={resultSessionIds.length ? '新标签名，回车加到当前结果' : '搜索后可以添加标签'}
                 aria-label="新建标签"
                 disabled={resultSessionIds.length === 0}
               />
@@ -152,7 +154,7 @@ export default function SearchRail(props: SearchRailProps) {
                 type="button"
                 className="sp-icon-btn"
                 aria-label="创建标签"
-                title={resultSessionIds.length ? `给 ${resultSessionIds.length} 个会话打标签` : '先搜出结果'}
+                title={resultSessionIds.length ? `给 ${resultSessionIds.length} 个会话打标签` : '搜索后可以添加标签'}
                 disabled={!newTag.trim() || resultSessionIds.length === 0}
                 onClick={submitNewTag}
               >
@@ -187,11 +189,9 @@ export default function SearchRail(props: SearchRailProps) {
                   return (
                     <li key={key} className="sp-fav">
                       <div className="sp-fav-main">
-                        <button type="button" className="sp-fav-open" onClick={() => onOpenEntry(entry)} title="在结果里查看/打开">
-                          <span className="sp-fav-title">{entry.messageId || entry.localId ? '消息' : '会话'}</span>
-                          <span className="sp-fav-sub" title={entry.sessionId}>
-                            {entry.sessionId}
-                          </span>
+                        <button type="button" className="sp-fav-open" onClick={() => onOpenEntry(entry)} title="打开">
+                          <span className="sp-fav-title" translate="no">{sessionNames.get(entry.sessionId) || (sessionNames.size ? entry.sessionId : '…')}</span>
+                          <span className="sp-fav-sub">{entry.messageId || entry.localId ? '消息' : '会话'}</span>
                         </button>
                         <span className="sp-fav-time">{formatRelative(entry.at || entry.ts)}</span>
                         <button
@@ -285,7 +285,7 @@ export default function SearchRail(props: SearchRailProps) {
         {!collapsed.searches && (
           <div className="sp-rail-body">
             {searches.length === 0 ? (
-              <p className="sp-rail-empty">还没有保存的搜索。保存当前筛选条件，下次可直接打开。</p>
+              <p className="sp-rail-empty">保存常用的关键词和筛选条件，下次可以直接打开。</p>
             ) : (
               <ul className="sp-search-list">
                 {searches.map((item) => (
@@ -319,7 +319,7 @@ export default function SearchRail(props: SearchRailProps) {
                     <button
                       type="button"
                       className="sp-icon-btn"
-                      aria-label={`运行「${item.name}」`}
+                      aria-label={`运行“${item.name}”`}
                       title="运行"
                       onClick={() => onRunSearch(item)}
                     >
@@ -328,7 +328,7 @@ export default function SearchRail(props: SearchRailProps) {
                     <button
                       type="button"
                       className="sp-icon-btn"
-                      aria-label={`重命名「${item.name}」`}
+                      aria-label={`重命名“${item.name}”`}
                       title="重命名"
                       onClick={() => {
                         setRenamingId(item.id)
@@ -340,7 +340,7 @@ export default function SearchRail(props: SearchRailProps) {
                     <button
                       type="button"
                       className="sp-icon-btn"
-                      aria-label={`删除「${item.name}」`}
+                      aria-label={`删除“${item.name}”`}
                       title="删除"
                       onClick={() => onRemoveSearch(item.id)}
                     >
@@ -358,7 +358,7 @@ export default function SearchRail(props: SearchRailProps) {
       <section className="sp-rail-sec">
         <div className="sp-rail-head is-static">
           <Download size={13} aria-hidden />
-          <span>导出注解</span>
+          <span>导出标签与收藏</span>
         </div>
         <div className="sp-rail-body">
           <div className="sp-export-row">

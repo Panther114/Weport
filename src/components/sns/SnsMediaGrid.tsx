@@ -2,447 +2,150 @@ import { normalizeLocalMediaUrl } from '../../utils/mediaUrl'
 import { memo, useEffect, useRef, useState } from 'react'
 import { Download, Loader2, Play, RefreshCw } from 'lucide-react'
 import type { SnsMedia } from '../../types/sns'
-import { isSnsVideoUrl, snsMediaProtocolUrl } from '../../utils/snsParse'
-
-export type SnsPreviewHandler = (src: string, isVideo?: boolean, liveVideoPath?: string, mediaIndex?: number) => void
-export type SnsDecryptHandler = (mediaIndex: number, src: string, isVideo?: boolean) => void
+import { isSnsVideoUrl } from '../../utils/snsMediaUrl'
+import { loadSnsAsset, saveSnsAsset, snsMediaKey } from '../../utils/snsMedia'
+import { pushToast } from '../ui/ToastStack'
 
 interface SnsMediaGridProps {
   mediaList: SnsMedia[]
   postType?: number
-  onPreview: SnsPreviewHandler
-  onDecrypt?: SnsDecryptHandler
+  onPreview: (mediaIndex: number) => void
 }
 
-const extractVideoFrame = async (videoPath: string): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement('video')
-    video.preload = 'auto'
-    video.src = videoPath
-    video.muted = true
-    video.currentTime = 0
+const MediaItem = memo(({ media, postType, mediaIndex, onPreview }: { media: SnsMedia; postType?: number; mediaIndex: number; onPreview: (mediaIndex: number) => void }) => {
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [cover, setCover] = useState('')
+  /** 没有封面图片时，用视频自己的第一帧作封面。 */
+  const [clip, setClip] = useState('')
+  const retryCount = useRef(0)
+  const [retryKey, setRetryKey] = useState(0)
 
-    const onSeeked = () => {
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = video.videoWidth
-        canvas.height = video.videoHeight
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-          resolve(canvas.toDataURL('image/jpeg', 0.8))
-        } else {
-          reject(new Error('Canvas context failed'))
-        }
-      } catch (e) {
-        reject(e)
-      } finally {
-        video.removeEventListener('seeked', onSeeked)
-        video.src = ''
-        video.load()
-      }
-    }
+  const isVideo = isSnsVideoUrl(media.url)
+  const isLive = !!media.livePhoto
+  const key = snsMediaKey(postType, media.key)
+  // 视频自带图片封面，只有几十 KB；整段视频等到打开时才下载。
+  const coverUrl = media.thumb || media.url
 
-    video.onloadedmetadata = () => {
-      if (video.duration === Infinity || Number.isNaN(video.duration)) {
-        video.currentTime = 1
-      } else {
-        video.currentTime = Math.max(0.1, video.duration / 2)
-      }
-    }
-
-    video.onseeked = onSeeked
-    video.onerror = () => reject(new Error('Video load failed'))
-  })
-}
-
-const MediaItem = memo(
-  ({
-    media,
-    postType,
-    onPreview,
-    onDecrypt,
-    mediaIndex,
-  }: {
-    media: SnsMedia
-    postType?: number
-    onPreview: SnsPreviewHandler
-    onDecrypt?: SnsDecryptHandler
-    mediaIndex?: number
-  }) => {
-    const [error, setError] = useState('')
-    const [loading, setLoading] = useState(true)
-    const [thumbSrc, setThumbSrc] = useState('')
-    const [videoPath, setVideoPath] = useState('')
-    const [fullCachePath, setFullCachePath] = useState('')
-    const [liveVideoPath, setLiveVideoPath] = useState('')
-    const [isDecrypting, setIsDecrypting] = useState(false)
-    const [isGeneratingCover, setIsGeneratingCover] = useState(false)
-    const retryCount = useRef(0)
-    const retrySkipFailedCache = useRef(false)
-    const [retryKey, setRetryKey] = useState(0)
-    // onDecrypt 用 ref 持有：load() 依赖数组不想包含回调
-    const onDecryptRef = useRef(onDecrypt)
-    onDecryptRef.current = onDecrypt
-
-    const isVideo = isSnsVideoUrl(media.url)
-    const isLive = !!media.livePhoto
-    const targetUrl = media.thumb || media.url
-    // type 7 的朋友圈媒体不需要解密，直接使用原始 URL
-    const skipDecrypt = postType === 7
-
-    // A CDN response describes this asset only. It cannot prove post deletion.
-    const mediaFailed = (status?: number) => {
-      if (status === 404 || status === 410) {
-        setError('媒体暂不可用')
-      } else if (retryCount.current < 2) {
-        retryCount.current += 1
-        retrySkipFailedCache.current = true
-        setThumbSrc('')
-        setRetryKey(k => k + 1)
-      } else {
-        setError('加载失败')
-      }
-    }
-
-    const handleRetry = (e: React.MouseEvent) => {
-      e.stopPropagation()
-      retryCount.current = 0
-      setError('')
-      // 跳过主进程 5 分钟失败缓存，显式重试立即重新走下载解密管线
-      retrySkipFailedCache.current = true
+  // CDN 的状态码只说明这一个文件，不能据此推断动态已被删除。
+  const mediaFailed = (gone = false) => {
+    if (gone) setError(isVideo ? '视频已失效' : '原图已失效')
+    else if (retryCount.current < 2) {
+      retryCount.current += 1
+      setCover('')
+      setClip('')
       setRetryKey((k) => k + 1)
+    } else setError('加载失败')
+  }
+
+  const handleRetry = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    retryCount.current = 0
+    setError('')
+    setRetryKey((k) => k + 1)
+  }
+
+  // 视口懒加载：接近可视区域才解密，长列表滚动时显著降低 CPU / 网络 / 内存占用。
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const node = containerRef.current
+    if (!node) return
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries[0]?.isIntersecting) return
+      setVisible(true)
+      observer.disconnect()
+    }, { rootMargin: '600px 0px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!visible) return
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    void (async () => {
+      // 网格只需要缩略图：dataUrl 已缩到 720px，比整张原图便宜得多。
+      const r = await window.electronAPI.sns.proxyImage({ url: coverUrl, key, skipFailedCache: retryKey > 0 }).catch(() => null)
+      if (cancelled) return
+      if (r?.success && r.dataUrl) setCover(r.dataUrl)
+      else if (isVideo) {
+        const asset = await loadSnsAsset(media.url, key, retryKey > 0)
+        if (cancelled) return
+        if (asset.ok) setClip(asset.src)
+        else mediaFailed(asset.gone)
+      } else mediaFailed(r?.status === 404 || r?.status === 410)
+      setLoading(false)
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, coverUrl, media, retryKey])
+
+  const handleDownload = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (saving) return
+    setSaving(true)
+    try {
+      const asset = await loadSnsAsset(media.url || media.thumb, key, true)
+      if (!asset.ok) throw new Error(asset.gone ? '微信服务器已清理原图' : '请检查网络后重试')
+      await saveSnsAsset(asset)
+      pushToast('ok', asset.thumbnail ? '原图已失效，已保存缩略图' : '已保存到下载文件夹')
+    } catch (failure) {
+      pushToast('err', '保存失败', failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setSaving(false)
     }
+  }
 
-    const toLocalUrl = (p: string) => snsMediaProtocolUrl(p)
-
-    // 视口懒加载：仅当媒体进入可视区域（或接近可视区域）时才解密加载，
-    // 长列表滚动时显著降低 CPU / 网络 / 内存占用
-    const containerRef = useRef<HTMLDivElement>(null)
-    const [visible, setVisible] = useState(false)
-
-    useEffect(() => {
-      const node = containerRef.current
-      if (!node) return
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries[0]?.isIntersecting) {
-            setVisible(true)
-            observer.disconnect()
-          }
-        },
-        { rootMargin: '600px 0px' },
-      )
-      observer.observe(node)
-      return () => observer.disconnect()
-    }, [])
-
-    // 进入视口后加载 / 解密媒体
-    useEffect(() => {
-      if (!visible) return
-      let cancelled = false
-      setLoading(true)
-      setError('')
-
-      const load = async () => {
-        try {
-          if (!isVideo) {
-            const res = await window.electronAPI.sns.proxyImage({
-              // The grid only needs the thumbnail. Fetch the encrypted full
-              // asset when the user opens or downloads it.
-              url: targetUrl,
-              key: skipDecrypt ? undefined : media.key,
-              skipFailedCache: retrySkipFailedCache.current,
-            })
-            if (cancelled) return
-            if (res.success) {
-              if (res.dataUrl) {
-                setThumbSrc(res.dataUrl)
-              } else if (res.videoPath) setThumbSrc(toLocalUrl(res.videoPath))
-              else if (res.cachePath) setThumbSrc(toLocalUrl(res.cachePath))
-              else mediaFailed()
-              // If no separate thumbnail exists, this response is already the
-              // full asset and can be reused by the lightbox.
-              if (targetUrl === media.url) {
-                if (res.cachePath) setFullCachePath(res.cachePath)
-                if (typeof mediaIndex === 'number') {
-                  const best = res.cachePath ? toLocalUrl(res.cachePath) : res.dataUrl || ''
-                  if (best) onDecryptRef.current?.(mediaIndex, best, false)
-                }
-              }
-            } else {
-              mediaFailed(res.status)
-            }
-          } else if (targetUrl && targetUrl !== media.url && !isSnsVideoUrl(targetUrl)) {
-            // Video posts usually carry an image thumbnail. Do not download
-            // and decrypt the full MP4 just to paint a grid tile.
-            const res = await window.electronAPI.sns.proxyImage({
-              url: targetUrl,
-              key: skipDecrypt ? undefined : media.key,
-              skipFailedCache: retrySkipFailedCache.current,
-            })
-            if (cancelled) return
-            if (res.success) {
-              if (res.dataUrl) setThumbSrc(res.dataUrl)
-              else if (res.videoPath) setThumbSrc(toLocalUrl(res.videoPath))
-              else if (res.cachePath) setThumbSrc(toLocalUrl(res.cachePath))
-              else mediaFailed()
-            } else {
-              mediaFailed(res.status)
-            }
-          } else {
-            setIsGeneratingCover(true)
-            const result = await window.electronAPI.sns.proxyImage({
-              url: media.url,
-              key: skipDecrypt ? undefined : media.key,
-              skipFailedCache: retrySkipFailedCache.current,
-            })
-            if (cancelled) return
-            if (result.success && result.videoPath) {
-              const localPath = toLocalUrl(result.videoPath)
-              setVideoPath(localPath)
-              if (typeof mediaIndex === 'number') onDecryptRef.current?.(mediaIndex, localPath, true)
-              try {
-                const coverDataUrl = await extractVideoFrame(localPath)
-                if (!cancelled) setThumbSrc(coverDataUrl)
-              } catch {
-                if (!cancelled) setThumbSrc(localPath)
-              }
-            } else {
-              mediaFailed(result.status)
-            }
-            setIsGeneratingCover(false)
-          }
-        } catch {
-          if (!cancelled) {
-            mediaFailed()
-            setIsGeneratingCover(false)
-          }
-        } finally {
-          if (!cancelled) setLoading(false)
-        }
-      }
-
-      void load()
-      return () => {
-        cancelled = true
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [visible, isVideo, isLive, targetUrl, media, retryKey])
-
-    const handlePreview = async (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (isVideo) {
-        if (!videoPath) {
-          setIsDecrypting(true)
-          try {
-            const res = await window.electronAPI.sns.proxyImage({
-              url: media.url,
-              key: skipDecrypt ? undefined : media.key,
-              skipFailedCache: retrySkipFailedCache.current,
-            })
-            if (res.success && res.videoPath) {
-              const local = toLocalUrl(res.videoPath)
-              setVideoPath(local)
-              if (typeof mediaIndex === 'number') onDecryptRef.current?.(mediaIndex, local, true)
-              onPreview(local, true, undefined, mediaIndex)
-            } else {
-              setError('视频暂不可用')
-            }
-          } catch {
-            setError('媒体暂不可用')
-            return
-          } finally {
-            setIsDecrypting(false)
-          }
-        } else {
-          onPreview(videoPath, true, undefined, mediaIndex)
-        }
-      } else {
-        // The grid may have loaded only a thumbnail. Resolve the full image
-        // on demand, then keep its local path for subsequent lightbox opens.
-        let fullSrc = fullCachePath ? toLocalUrl(fullCachePath) : ''
-        if (!fullSrc && media.url && media.url !== targetUrl) {
-          setIsDecrypting(true)
-          try {
-            const res = await window.electronAPI.sns.proxyImage({
-              url: media.url,
-              key: skipDecrypt ? undefined : media.key,
-              skipFailedCache: retrySkipFailedCache.current,
-            })
-            if (res.success) {
-              if (res.cachePath) {
-                setFullCachePath(res.cachePath)
-                fullSrc = toLocalUrl(res.cachePath)
-              } else if (res.dataUrl) {
-                fullSrc = res.dataUrl
-              }
-              if (fullSrc && typeof mediaIndex === 'number') {
-                onDecryptRef.current?.(mediaIndex, fullSrc, false)
-              }
-            }
-          } catch {
-            setError('媒体暂不可用')
-            return
-          } finally {
-            setIsDecrypting(false)
-          }
-        }
-        if (isLive && media.livePhoto?.url && !liveVideoPath) {
-          void window.electronAPI.sns
-            .proxyImage({
-              url: media.livePhoto.url,
-              key: skipDecrypt ? undefined : media.livePhoto.key || media.key,
-              skipFailedCache: retrySkipFailedCache.current,
-            })
-            .then((res: any) => {
-              if (res.success && res.videoPath) setLiveVideoPath(toLocalUrl(res.videoPath))
-            })
-            .catch(() => {})
-        }
-        onPreview(fullSrc || thumbSrc || targetUrl, false, liveVideoPath, mediaIndex)
-      }
-    }
-
-    const handleDownload = async (e: React.MouseEvent) => {
-      e.stopPropagation()
-      setLoading(true)
-      try {
-        const result = await window.electronAPI.sns.proxyImage({
-          url: media.url,
-          key: skipDecrypt ? undefined : media.key,
-        })
-        if (result.success) {
-          const link = document.createElement('a')
-          link.download = `sns_media_${Date.now()}.${isVideo ? 'mp4' : 'jpg'}`
-          if (isVideo && result.videoPath) {
-            const local = toLocalUrl(result.videoPath)
-            try {
-              const response = await fetch(local)
-              const blob = await response.blob()
-              const url = URL.createObjectURL(blob)
-              link.href = url
-              window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-            } catch {
-              link.href = local
-            }
-          } else if (result.cachePath) {
-            // 全图磁盘缓存 → 本地协议读取（避免下载缩略图）
-            const local = toLocalUrl(result.cachePath)
-            try {
-              const response = await fetch(local)
-              const blob = await response.blob()
-              const url = URL.createObjectURL(blob)
-              link.href = url
-              window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-            } catch {
-              link.href = local
-            }
-          } else if (result.dataUrl) {
-            link.href = result.dataUrl
-          }
-          document.body.appendChild(link)
-          link.click()
-          document.body.removeChild(link)
-        } else {
-          window.alert('下载失败: 无法获取资源')
-        }
-      } catch {
-        window.alert('下载出错')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    if (error) {
-      return (
-        <button type="button" className="sns-media-item failed-media" onClick={handleRetry} title="重新加载媒体">
-          <span className="failed-placeholder">
-            <RefreshCw size={18} />
-            <span>{error} · 重试</span>
-          </span>
-        </button>
-      )
-    }
-
-    const showVideoTag = thumbSrc && !thumbSrc.startsWith('data:') && (thumbSrc.toLowerCase().endsWith('.mp4') || thumbSrc.includes('video'))
-
+  if (error) {
     return (
-      <div
-        ref={containerRef}
-        className={`sns-media-item ${isDecrypting ? 'decrypting' : ''}`}
-        onClick={handlePreview}
-      >
-        {!visible ? (
-          <div className="media-skeleton" />
-        ) : showVideoTag ? (
-          <video
-            key={thumbSrc}
-            src={`${normalizeLocalMediaUrl(thumbSrc)}#t=0.1`}
-            className="media-image"
-            preload="auto"
-            muted
-            playsInline
-            disablePictureInPicture
-            disableRemotePlayback
-            onError={() => mediaFailed()}
-            onLoadedMetadata={(e) => {
-              e.currentTarget.currentTime = 0.1
-            }}
-          />
-        ) : thumbSrc ? (
+      <button type="button" className="sns-media-item failed-media" onClick={handleRetry} title="重新加载">
+        <span className="failed-placeholder">
+          <RefreshCw size={16} />
+          <span>{error}</span>
+          <span>点击重试</span>
+        </span>
+      </button>
+    )
+  }
+
+  return (
+    <div ref={containerRef} className="sns-media-item">
+      <button type="button" className="sns-media-open" aria-label={isVideo ? '播放视频' : '查看大图'} onClick={(e) => { e.stopPropagation(); onPreview(mediaIndex) }}>
+        {cover && (
           <img
-            src={normalizeLocalMediaUrl(thumbSrc)}
+            src={normalizeLocalMediaUrl(cover)}
             className="media-image"
             loading="lazy"
-            // 异步解码：缩略图是 720px 的原图缩到网格尺寸，解码放在渲染关键路径上
-            // 会直接变成切页/滚动时的掉帧（实测朋友圈切页的 (program) 自持时间
-            // 1.7s 里很大一块就是图像解码与缩放）。
+            // 异步解码：放在渲染关键路径上会直接变成切页/滚动时的掉帧。
             decoding="async"
-            onError={() => {
-              mediaFailed()
-            }}
+            onError={() => mediaFailed()}
             alt=""
           />
-        ) : null}
-
-        {(loading || isGeneratingCover) && (
-          <div className="media-decrypting-mask">
-            <Loader2 className="spin" size={20} />
-            <span>{isGeneratingCover ? '解码中' : '解密中'}</span>
-          </div>
         )}
+        {!cover && clip && <video src={`${normalizeLocalMediaUrl(clip)}#t=0.1`} className="media-image" preload="metadata" muted playsInline aria-hidden="true" />}
+        {!cover && !visible && <span className="media-skeleton" />}
+        {visible && loading && !cover && !clip && <span className="media-decrypting-mask"><Loader2 className="spin" size={18} /></span>}
+        {isVideo && <span className="media-badge video"><Play size={18} fill="currentColor" /></span>}
+        {isLive && !isVideo && <span className="media-badge live">实况</span>}
+      </button>
+      <button type="button" className="media-download-btn" onClick={(e) => void handleDownload(e)} disabled={saving} title="保存原图" aria-label="保存">
+        {saving ? <Loader2 className="spin" size={14} /> : <Download size={14} />}
+      </button>
+    </div>
+  )
+})
 
-        {isVideo && (
-          <div className="media-badge video">
-            {isDecrypting ? <Loader2 className="spin" size={14} /> : <Play size={14} fill="currentColor" />}
-          </div>
-        )}
-        {isLive && !isVideo && <div className="media-badge live">实况</div>}
-
-        <div className="media-download-btn" onClick={handleDownload} title="下载">
-          <Download size={14} />
-        </div>
-      </div>
-    )
-  },
-)
-
-export const SnsMediaGrid = memo(function SnsMediaGrid({ mediaList, postType, onPreview, onDecrypt }: SnsMediaGridProps) {
-  if (!mediaList || mediaList.length === 0) return null
-
+export const SnsMediaGrid = memo(function SnsMediaGrid({ mediaList, postType, onPreview }: SnsMediaGridProps) {
+  if (!mediaList?.length) return null
   const count = mediaList.length
-  let gridClass = 'grid-1'
-  if (count === 2) gridClass = 'grid-2'
-  else if (count === 3) gridClass = 'grid-3'
-  else if (count === 4) gridClass = 'grid-4'
-  else if (count <= 6) gridClass = 'grid-6'
-  else gridClass = 'grid-9'
-
+  const gridClass = count <= 4 ? `grid-${count}` : count <= 6 ? 'grid-6' : 'grid-9'
   return (
     <div className={`sns-media-grid ${gridClass}`}>
       {mediaList.map((media, idx) => (
-        <MediaItem key={idx + ":" + media.url + ":" + media.thumb} media={media} postType={postType} onPreview={onPreview} onDecrypt={onDecrypt} mediaIndex={idx} />
+        <MediaItem key={idx + ':' + media.url + ':' + media.thumb} media={media} postType={postType} onPreview={onPreview} mediaIndex={idx} />
       ))}
     </div>
   )

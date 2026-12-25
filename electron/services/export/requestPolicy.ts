@@ -1,4 +1,5 @@
 import type { ExportOptions } from './types'
+import { isOfficialSession } from '../../../src/utils/sessionKind'
 
 /** Explicit layout choices always win, including when media is enabled. */
 export function resolveRequestedSessionLayout(options: Pick<ExportOptions, 'sessionLayout' | 'exportMedia'>): 'shared' | 'per-session' {
@@ -16,7 +17,7 @@ export async function selectUnmutedConversations(
   sessionIds: string[],
   getStatuses: (ids: string[]) => Promise<StatusReply>,
 ): Promise<string[]> {
-  const candidates = sessionIds.filter(id => !id.startsWith('gh_'))
+  const candidates = sessionIds.filter(id => !isOfficialSession(id))
   const selected: string[] = []
   for (let offset = 0; offset < candidates.length; offset += 200) {
     const batch = candidates.slice(offset, offset + 200)

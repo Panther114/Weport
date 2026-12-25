@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import { groupTurns } from './turns'
 
-const prompt = { role: 'user' as const, createdAt: 100 }
-const step = { role: 'assistant' as const, createdAt: 1100, timing: { outputTokens: 10, decodeMs: 500 } }
-const tool = { role: 'tool' as const, createdAt: 3000 }
+const prompt = { role: 'user' as const, content: 'q', createdAt: 100 }
+const step = { role: 'assistant' as const, content: 'a', createdAt: 1100, timing: { outputTokens: 10, decodeMs: 500 } }
+const tool = { role: 'tool' as const, content: 'r', createdAt: 3000 }
 const answer = { ...step, createdAt: 5100, timing: { outputTokens: 150, decodeMs: 1500 } }
 
 it('uses a single weighted decode rate per entire response, independent of tool time', () => {

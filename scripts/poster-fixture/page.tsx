@@ -11,6 +11,7 @@
  *  - `poster:saveImage` **故意不给** → 验证导出走 `<a download>` 回退时，
  *    界面上确实说出了"引擎保存通道未接入"，而不是假装保存成功。
  */
+import ToastStack from '../../src/components/ui/ToastStack'
 import { createRoot } from 'react-dom/client'
 import PosterPage from '../../src/pages/PosterPage.tsx'
 // 与 App.tsx 同一组样式入口（顺序照抄），否则截图里的骨架（.v09-page / .annual-head /
@@ -70,7 +71,7 @@ installBridge()
 
 const host = document.getElementById('root')
 if (!host) throw new Error('缺少 #root')
-createRoot(host).render(<PosterPage />)
+createRoot(host).render(<><PosterPage /><ToastStack /></>)
 
 // 页面挂载完成的信号（harness 等它）
 window.setTimeout(() => {

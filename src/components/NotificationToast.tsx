@@ -1,3 +1,4 @@
+import { formatTimeOfDay } from '../utils/clockTime'
 import React, { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Avatar } from './Avatar'
 import LiquidGlass, { type LiquidGlassBackdropImage } from './LiquidGlass'
@@ -389,7 +390,7 @@ export function NotificationToast({
                                 {currentData.title}
                             </span>
                             <span className="notification-time">
-                                {new Date(currentData.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                {formatTimeOfDay(currentData.timestamp * 1000, false)}
                             </span>
                         </div>
                         <div className="notification-body">

@@ -17,7 +17,7 @@ export default function ChatHistoryCard({ history }: { history: ChatHistoryDispl
   return <section className="ai-history-card" aria-label={`${title}聊天记录`}>
     <header>
       <strong title={title}>{title}</strong>
-      <span>{rows.length} 条{clipped ? ' · 此页已截断' : hasMore ? ' · 还有更多' : ''}</span>
+      <span>{rows.length} 条{clipped ? ' · 内容过长，未完整读取' : hasMore ? ' · 还有更多' : ''}</span>
       {rows.length > 0 && <button type="button" onClick={() => void copy()}>
         {copyState === 'copied' ? <Check size={13} /> : <Copy size={13} />}
         <span aria-live="polite">{copyState === 'copied' ? '已复制' : copyState === 'failed' ? '重试复制' : '复制'}</span>

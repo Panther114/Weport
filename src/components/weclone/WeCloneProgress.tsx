@@ -113,9 +113,9 @@ export default function WeCloneProgress({
           )}
           克隆生成进度
         </h3>
-        <span className="hint">档案与语料保存在本机；生成时，所需的聊天片段会发送给所选 AI 服务</span>
+        <span className="hint">生成时，相关聊天内容会发送给所选的 AI 服务</span>
         {running && elapsed && (
-          <span className="weclone-progress-clock" title="已用时间（主进程在跑，切页面或最小化都不会中断）">
+          <span className="weclone-progress-clock" title="已用时间">
             <Clock size={11} />
             {elapsed}
           </span>
@@ -186,8 +186,7 @@ export default function WeCloneProgress({
             取消生成
           </button>
           <span className="hint">
-            这一段是逐段提炼，每一段都是一次完整的模型调用，所以整体可能持续十几分钟；
-            中间不推进是正常的，可以随时取消。
+            这一步可能需要十几分钟，可以随时取消。
           </span>
         </div>
       )}

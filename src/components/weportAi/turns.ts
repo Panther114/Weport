@@ -1,5 +1,9 @@
+import { answerSteps } from '../../../electron/services/ai/turnAnswer'
+
 type Message = {
   role: 'assistant' | 'user' | 'tool'
+  content: string
+  toolCalls?: Array<{ name: string }>
   createdAt: number
   timing?: { decodeMs: number; outputTokens: number }
 }
@@ -11,19 +15,22 @@ export interface ResponseStats {
 }
 
 export function groupTurns<T extends Message>(messages: readonly T[], running: boolean) {
-  type Turn = { prompt?: T; steps: T[]; stats?: ResponseStats }
+  /** `answer`: steps whose text is shown in full; the rest of `steps` is process detail. */
+  type Turn = { prompt?: T; steps: T[]; answer: T[]; stats?: ResponseStats }
   const turns: Turn[] = []
   for (const message of messages) {
     if (message.role === 'tool') continue
-    if (message.role === 'user') turns.push({ prompt: message, steps: [] })
+    if (message.role === 'user') turns.push({ prompt: message, steps: [], answer: [] })
     else {
-      if (!turns.length) turns.push({ steps: [] })
+      if (!turns.length) turns.push({ steps: [], answer: [] })
       turns[turns.length - 1].steps.push(message)
     }
   }
   for (const turn of turns) {
+    const active = running && turn === turns[turns.length - 1]
+    turn.answer = answerSteps(turn.steps, active)
     const last = turn.steps[turn.steps.length - 1]
-    if (!last || !turn.prompt || (running && turn === turns[turns.length - 1])) continue
+    if (!last || !turn.prompt || active) continue
     let tokens = 0
     let decodeMs = 0
     for (const step of turn.steps) {

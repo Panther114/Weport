@@ -72,15 +72,17 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-button {
+/* 表单控件默认不继承字体（Chromium 用 Arial 13.33px）。零特异性，任何组件都能覆盖。 */
+:where(button, input, select, textarea) {
   font-family: inherit;
+  font-size: 13px;
+  letter-spacing: inherit;
 }
 
+/* 焦点环贴合元素自身的圆角，不改变形状。文本输入框的焦点见 foundation.css。 */
 :focus-visible {
-  outline: 2px solid var(--accent, rgba(91, 142, 255, 0.9));
+  outline: 2px solid var(--accent, #5b8eff);
   outline-offset: 2px;
-  border-radius: 6px;
-  box-shadow: 0 0 0 4px var(--accent-soft, rgba(91, 142, 255, 0.15));
 }
 
 .shell {
@@ -146,13 +148,13 @@ button {
 
 .brand-text h1 {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.6px;
   line-height: 1.2;
 }
 
 .brand-text p {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
   max-width: 320px;
   overflow: hidden;
@@ -182,7 +184,7 @@ button {
   background: transparent;
   border: none;
   color: var(--text-dim);
-  font-size: 13.5px;
+  font-size: 13px;
   padding: 7px 14px;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -227,7 +229,7 @@ button {
 .tab[data-active="true"] {
   background: #fff;
   color: #000;
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: 0 2px 10px rgba(255, 255, 255, 0.15);
 }
 
@@ -312,7 +314,7 @@ button {
 }
 
 .update-banner h2 {
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .update-banner-body {
@@ -330,7 +332,7 @@ button {
 /* 白色横幅内的 Markdown：黑色文字、紧凑排版 */
 .update-banner .ai-md {
   color: #000;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -405,7 +407,7 @@ button {
   background: var(--accent-soft);
   color: var(--accent-2);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .changelog-body {
@@ -461,7 +463,7 @@ button {
 }
 
 .update-progress span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: rgba(0, 0, 0, 0.6);
   font-family: var(--font-mono);
   min-width: 34px;
@@ -547,7 +549,7 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 2px 16px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--elev-panel);
   transition: border-color 0.2s ease, box-shadow 0.22s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
@@ -572,8 +574,8 @@ button {
 }
 
 .panel-head h2 {
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0.4px;
   display: inline-flex;
   align-items: center;
@@ -585,7 +587,7 @@ button {
 }
 
 .panel-head span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -660,7 +662,7 @@ button {
   border-radius: var(--radius-sm);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 9px 10px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -690,8 +692,8 @@ button {
   color: #000;
   border: 1px solid #fff;
   border-radius: var(--radius-sm);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   padding: 9px 18px;
   cursor: pointer;
   transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
@@ -711,7 +713,7 @@ button {
 .primary-btn.block {
   width: 100%;
   padding: 13px;
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 .secondary-btn {
@@ -742,7 +744,7 @@ button {
   color: var(--text-dim);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 8px 14px;
   cursor: pointer;
   white-space: nowrap;
@@ -806,7 +808,7 @@ button:disabled {
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 1px 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-family: var(--font-mono);
 }
 
@@ -821,7 +823,7 @@ button:disabled {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
   padding: 4px 0;
   line-height: 1.5;
@@ -835,8 +837,8 @@ button:disabled {
   background: var(--elevated);
   border: 1px solid var(--line-strong);
   color: var(--text);
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -852,7 +854,7 @@ button:disabled {
   color: var(--text);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   margin-top: 8px;
   animation: callout-in 0.2s ease;
 }
@@ -871,7 +873,7 @@ button:disabled {
   color: var(--ok);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   margin-top: 8px;
   animation: callout-in 0.2s ease;
 }
@@ -945,7 +947,7 @@ button:disabled {
 
 .account-item strong {
   display: block;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1064,8 +1066,8 @@ button:disabled {
 }
 
 .anti-revoke-list .ar-name {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text);
   flex: 0 1 45%;
   min-width: 0;
@@ -1075,7 +1077,7 @@ button:disabled {
 }
 
 .anti-revoke-list .ar-id {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
   flex: 1;
   min-width: 0;
@@ -1159,7 +1161,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-dim);
   border: 1px solid var(--line-strong);
 }
@@ -1188,7 +1190,7 @@ button:disabled {
 
 .empty {
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: center;
   padding: 24px 0;
   border: 1px dashed var(--line);
@@ -1208,7 +1210,7 @@ button:disabled {
   border-radius: var(--radius-sm);
   color: var(--text-dim);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 9px 22px;
   cursor: pointer;
   transition: border-color 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.16s ease, transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
@@ -1260,6 +1262,7 @@ button:disabled {
 }
 
 /* v0.9.6 export session selection */
+.secondary-btn.compact,
 .ghost-btn.compact {
   min-height: 28px;
   padding: 0 9px;
@@ -1280,144 +1283,6 @@ button:disabled {
   to { transform: rotate(360deg); }
 }
 
-.export-session-row {
-  display: flex;
-  align-items: center;
-  width: 0;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  gap: 8px;
-  padding: 5px 8px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-
-.export-session-row-wrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 0;
-}
-
-.export-session-favorite {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  min-height: 34px;
-  flex: 0 0 32px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-
-.export-session-favorite:hover:not(:disabled) {
-  color: var(--accent);
-  background: var(--elevated);
-  border-color: var(--line);
-  transform: translateY(-1px);
-}
-
-.export-session-favorite[data-favorite="true"] {
-  color: var(--accent);
-}
-
-.export-session-favorite:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.export-session-row:hover {
-  background: var(--elevated);
-}
-
-.export-session-row[data-selected="true"] {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.export-session-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  color: #fff;
-}
-
-.export-session-row[data-selected="true"] .export-session-check {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.export-session-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--elevated);
-  color: var(--text-dim);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.export-session-avatar.group { color: var(--accent-deep); }
-.export-session-avatar.official { color: var(--accent-4); }
-
-.export-session-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.export-session-copy strong,
-.export-session-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.export-session-copy strong {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.export-session-copy span {
-  color: var(--text-faint);
-  font-size: 10.5px;
-}
-
-.export-session-count {
-  color: var(--text-faint);
-  font-size: 10px;
-}
-
-.export-session-empty {
-  display: grid;
-  min-height: 90px;
-  place-items: center;
-  color: var(--text-faint);
-  font-size: 12px;
-}
-
 /* 导出数据标题与输出设置之间的间距略收紧 */
 .panel-head + .exp-section {
   padding-top: 4px;
@@ -1428,7 +1293,7 @@ button:disabled {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   margin-bottom: 10px;
   user-select: none;
@@ -1447,8 +1312,8 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-dim);
   flex-shrink: 0;
 }
@@ -1542,7 +1407,7 @@ button:disabled {
 }
 
 .opt-row > .opt-label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
   flex-shrink: 0;
 }
@@ -1573,7 +1438,7 @@ button:disabled {
   border-right: 1px solid var(--line);
   color: var(--text-dim);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 7px 14px;
   cursor: pointer;
   white-space: nowrap;
@@ -1592,7 +1457,7 @@ button:disabled {
 .seg button[data-active="true"] {
   background: #fff;
   color: #000;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .num-input {
@@ -1602,7 +1467,7 @@ button:disabled {
   border-radius: var(--radius-sm);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 8px 10px;
   outline: none;
 }
@@ -1671,7 +1536,7 @@ button:disabled {
 }
 
 .notify-name {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1697,7 +1562,7 @@ button:disabled {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--accent-2);
-  font-size: 10.5px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -1809,7 +1674,7 @@ button:disabled {
 
 .progress-session {
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1819,7 +1684,7 @@ button:disabled {
 
 .progress-count {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   flex-shrink: 0;
   min-width: 92px;
   max-width: 92px;
@@ -1846,8 +1711,8 @@ button:disabled {
 }
 
 .checklist-title {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
   margin-bottom: 8px;
   display: inline-flex;
@@ -1863,7 +1728,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
   padding: 3px 0;
   transition: background 0.15s ease, color 0.15s ease;
@@ -1877,7 +1742,7 @@ button:disabled {
   width: 16px;
   text-align: center;
   color: var(--text-faint);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .check-row .check.ok {
@@ -1887,7 +1752,7 @@ button:disabled {
 .check-row .detail {
   margin-left: auto;
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .check-row .detail.ok {
@@ -1898,7 +1763,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 13px;
   cursor: pointer;
   user-select: none;
 }
@@ -2014,7 +1879,7 @@ button:disabled {
 }
 
 .setting-row .hint {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .switch {
@@ -2056,14 +1921,14 @@ button:disabled {
 }
 
 .switch input:checked + .track {
-  background: #fff;
-  border-color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
   animation: switch-track-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .switch input:checked + .track::after {
   transform: translateX(16px) scale(1);
-  background: #000;
+  background: var(--bg);
   animation: switch-knob-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -2200,7 +2065,7 @@ button:disabled {
 
 .toast h4 {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 2px;
 }
 
@@ -2444,7 +2309,7 @@ button:disabled {
   background: none;
   border: none;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
   min-width: 0;
@@ -2608,7 +2473,7 @@ button:disabled {
 .ai-warn-banner {
   flex: none;
   padding: 8px 16px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
   background: var(--bg-raised);
   border-bottom: 1px solid var(--line);
@@ -2650,14 +2515,14 @@ button:disabled {
 }
 
 .ai-empty h2 {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 500;
   margin-bottom: 8px;
   color: var(--text);
 }
 
 .ai-empty p {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -2708,7 +2573,7 @@ button:disabled {
   border: 1px solid var(--line-strong);
   border-radius: 14px 14px 4px 14px;
   padding: 10px 14px;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
@@ -2725,7 +2590,7 @@ button:disabled {
   color: var(--danger);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   max-width: 78%;
   white-space: pre-wrap;
@@ -2745,7 +2610,7 @@ button:disabled {
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
   cursor: pointer;
   user-select: none;
@@ -2784,7 +2649,7 @@ button:disabled {
   border: none;
   border-radius: 0;
   background: none;
-  font-size: 11.5px;
+  font-size: 12px;
   overflow: visible;
 }
 
@@ -2807,8 +2672,8 @@ button:disabled {
   border: none;
   border-radius: 0;
   color: #8bc8f3;
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.02em;
 }
 
@@ -2822,8 +2687,8 @@ button:disabled {
   border: none;
   border-radius: 0;
   color: var(--accent-2);
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .ai-tool-image-badge svg {
@@ -2868,7 +2733,7 @@ button:disabled {
   flex: none;
   width: 10px;
   color: var(--text-faint);
-  font-size: 9px;
+  font-size: 11px;
   transition: none;
 }
 
@@ -2900,7 +2765,7 @@ button:disabled {
   align-items: center;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-faint);
 }
 
@@ -2924,8 +2789,8 @@ button:disabled {
 /* 展开区里的「参数 / 结果」小标题：两组 pre 直接摞在一起时看不出哪段是哪段 */
 .ai-tool-detail-label {
   padding: 4px 0 0;
-  font-size: 9.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--text-faint);
   text-transform: uppercase;
@@ -2937,7 +2802,7 @@ button:disabled {
   align-items: center;
   gap: 8px;
   margin-top: -2px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
 }
 
@@ -2968,8 +2833,8 @@ button:disabled {
   background: color-mix(in srgb, var(--panel) 88%, transparent);
   backdrop-filter: blur(8px);
   color: var(--text-dim);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   animation: wp-enter 0.16s ease both;
@@ -2991,25 +2856,6 @@ button:disabled {
 @keyframes ai-follow-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
-}
-
-/* 顶栏里的动作型 meter（压缩上下文） */
-.ai-meter.ai-meter-action {
-  border: 1px solid var(--line-strong);
-  background: none;
-  cursor: pointer;
-  font: inherit;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.ai-meter.ai-meter-action:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.ai-meter.ai-meter-action:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* 轻量提示条：压缩结果这类不该打断操作的信息 */
@@ -3069,7 +2915,7 @@ button:disabled {
   align-items: center;
   gap: 8px;
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ai-thinking-dots {
@@ -3146,7 +2992,7 @@ button:disabled {
   border-radius: 12px;
   color: var(--text);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.6;
   padding: 10px 14px;
   max-height: 160px;
@@ -3210,7 +3056,7 @@ button:disabled {
   padding: 12px 14px 8px;
   font-size: 12px;
   color: var(--text-dim);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .ai-ws-refresh {
@@ -3240,7 +3086,7 @@ button:disabled {
   background: var(--panel);
   border: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3258,7 +3104,7 @@ button:disabled {
 }
 
 .ai-ws-empty {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
   line-height: 1.6;
   padding: 8px 0;
@@ -3276,7 +3122,7 @@ button:disabled {
 }
 
 .ai-ws-usage > span {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
 }
 
@@ -3291,15 +3137,15 @@ button:disabled {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
 .ai-bar-label em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text);
 }
 
@@ -3325,13 +3171,13 @@ button:disabled {
 }
 
 .ai-bar-sub {
-  font-size: 9.5px !important;
+  font-size: 11px !important;
   color: var(--text-faint);
   font-family: var(--font-mono);
 }
 
 .ai-bar-total {
-  font-size: 10px !important;
+  font-size: 11px !important;
   color: var(--text-faint);
   font-family: var(--font-mono);
   border-top: 1px solid var(--line);
@@ -3359,18 +3205,18 @@ button:disabled {
 
 .ai-reasoning.inline summary {
   padding: 3px 9px;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .ai-reasoning.inline pre {
   padding: 6px 9px;
-  font-size: 10.5px;
+  font-size: 11px;
   max-height: 180px;
 }
 
 /* ---------- Markdown ---------- */
 .ai-md {
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--text);
   word-break: break-word;
@@ -3392,8 +3238,8 @@ button:disabled {
   line-height: 1.4;
 }
 
-.ai-md h1 { font-size: 17px; }
-.ai-md h2 { font-size: 15.5px; }
+.ai-md h1 { font-size: 16px; }
+.ai-md h2 { font-size: 15px; }
 .ai-md h3 { font-size: 14px; }
 .ai-md h4 { font-size: 13px; }
 
@@ -3445,7 +3291,7 @@ button:disabled {
 }
 
 .ai-md a {
-  color: var(--ok);
+  color: var(--accent);
   text-decoration: none;
   transition: color 0.15s ease;
 }
@@ -3463,7 +3309,7 @@ button:disabled {
 .ai-md table {
   border-collapse: collapse;
   margin: 9px 0;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ai-md th,
@@ -3478,7 +3324,7 @@ button:disabled {
 }
 
 .ai-md strong {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* ---------- 设置弹窗 ---------- */
@@ -3537,7 +3383,7 @@ button:disabled {
   border-radius: var(--radius-sm);
   color: var(--text);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   padding: 9px 12px;
   outline: none;
@@ -3602,7 +3448,7 @@ button:disabled {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-dim);
 }
 
@@ -3629,7 +3475,7 @@ button:disabled {
 
 .ai-slider-label strong {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   font-family: var(--font-mono);
 }
@@ -3682,7 +3528,7 @@ button:disabled {
 .ai-input-wide {
   width: 100%;
   min-height: 38px;
-  font-size: 13.5px;
+  font-size: 13px;
   padding: 9px 14px;
 }
 
@@ -3721,7 +3567,7 @@ button:disabled {
 .ai-tool-toggle code {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-faint);
 }
 
@@ -3817,8 +3663,8 @@ button:disabled {
 }
 
 .ai-action-item strong {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .ai-action-item span {
@@ -3842,8 +3688,8 @@ button:disabled {
   align-items: center;
   gap: 5px;
   margin: 8px 0 4px;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-faint);
   letter-spacing: 0.3px;
 }
@@ -3916,7 +3762,7 @@ button:disabled {
 }
 
 .ai-ws-note-main strong {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-dim);
   overflow: hidden;
@@ -3925,7 +3771,7 @@ button:disabled {
 }
 
 .ai-ws-note-main span {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-faint);
   font-family: var(--font-mono);
 }
@@ -4001,3 +3847,8 @@ button:disabled {
 /* Inline emphasis separates words in translated setup instructions. */
 html:not(:lang(zh)):not(:lang(ja)) .steps strong { margin-inline-start: .25em; }
 html:not(:lang(zh)):not(:lang(ja)):not(:lang(en)) .steps li:nth-child(3) strong { margin-inline-end: .25em; }
+
+/* 清空导出库：只列磁盘上确实存在的文件夹 */
+.clear-library-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+.clear-library-open { margin-inline-end: auto; }
+.clear-library-root { overflow-wrap: anywhere; }

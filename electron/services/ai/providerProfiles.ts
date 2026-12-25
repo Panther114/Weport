@@ -317,6 +317,14 @@ export class ProviderProfileService {
     return this.read().profiles.map(summary)
   }
 
+  /** 含密钥，仅供主进程内的服务使用；默认服务排在最前。绝不能经 IPC 返回。 */
+  credentials(): Array<Pick<ProviderProfile, 'providerId' | 'baseUrl' | 'apiKey'>> {
+    const store = this.read()
+    return [...store.profiles]
+      .sort((a, b) => Number(b.id === store.activeProfileId) - Number(a.id === store.activeProfileId))
+      .map(({ providerId, baseUrl, apiKey }) => ({ providerId, baseUrl, apiKey }))
+  }
+
   getActive(): ProviderProfile | null {
     const store = this.read()
     return store.profiles.find((profile) => profile.id === store.activeProfileId) || store.profiles[0] || null

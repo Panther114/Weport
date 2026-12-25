@@ -13,7 +13,7 @@ describe('blacklist：屏蔽数 = 已选 ∪ 跟随免打扰', () => {
   it('免打扰会话计入屏蔽数', () => {
     const summary = summarizeNotifyScope({ mode: 'blacklist', selectedCount: 3, mutedExtraCount: 41, followMute: true })
     expect(summary.primary).toBe('屏蔽 44 个会话的通知')
-    expect(summary.detail).toBe('已选 3 + 跟随微信免打扰 41')
+    expect(summary.detail).toBe('已选 3 · 跟随微信免打扰 41')
     expect(summary.blockedCount).toBe(44)
   })
 
@@ -41,7 +41,7 @@ describe('blacklist：屏蔽数 = 已选 ∪ 跟随免打扰', () => {
   it('已选为空但跟随免打扰打开时，屏蔽数就是免打扰的数量', () => {
     const summary = summarizeNotifyScope({ mode: 'blacklist', selectedCount: 0, mutedExtraCount: 12, followMute: true })
     expect(summary.primary).toBe('屏蔽 12 个会话的通知')
-    expect(summary.detail).toBe('已选 0 + 跟随微信免打扰 12')
+    expect(summary.detail).toBe('已选 0 · 跟随微信免打扰 12')
   })
 })
 
@@ -49,7 +49,7 @@ describe('whitelist：说明白"已选里的免打扰同样不会响"', () => {
   it('列出实际不会弹窗的数量', () => {
     const summary = summarizeNotifyScope({ mode: 'whitelist', selectedCount: 10, mutedExtraCount: 2, followMute: true })
     expect(summary.primary).toBe('仅通知已选 10 个会话')
-    expect(summary.detail).toBe('其中 2 个会话在微信里是「消息免打扰」，实际不会弹窗')
+    expect(summary.detail).toBe('其中 2 个会话在微信里是“消息免打扰”，实际不会弹窗')
   })
 
   it('没有免打扰时不加说明', () => {

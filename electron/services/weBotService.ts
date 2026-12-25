@@ -220,6 +220,9 @@ function normalizeNote(raw: unknown): WeBotNote | null {
  * 3. **调度状态可恢复**。`nextRunAt` 与运行历史都落盘，进程重启后不会重复
  *    执行也不会漏掉（补偿策略见 weBotSchedule.ts）。
  */
+/** Longer than any realistic answer; notes are loaded together as one state file. */
+const MAX_NOTE_CHARS = 20000
+
 export class WeBotService {
   private readonly dataDir: string
   private readonly dispatchFn: WeBotServiceOptions['dispatch']
@@ -536,7 +539,8 @@ export class WeBotService {
       runId: run.id,
       createdAt: this.nowFn(),
       title: content.title.slice(0, 120),
-      summary: content.summary.slice(0, 4000),
+      summary: content.summary.length > MAX_NOTE_CHARS
+        ? `${content.summary.slice(0, MAX_NOTE_CHARS)}\n\n…（笔记过长，完整内容见运行对话）` : content.summary,
       status: 'ok',
       references: task.references.map((reference) => ({ ...reference })),
       pinned: false,

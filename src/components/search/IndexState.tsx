@@ -67,14 +67,11 @@ export function IndexStatusBar({ index, indexLoading, indexError, onRefresh }: I
           {progress > 0 ? ` · ${Math.round(progress)}%` : ''}
         </span>
       ) : index?.ready ? (
-        <span className="sp-status-text">
-          索引就绪 · {index.docs.toLocaleString('zh-CN')} 条
-          {index.engine === 'bigram-inverted-v1' ? ' · 子串倒排索引' : ''}
-          {index.truncated ? ' · 索引覆盖不完整' : index.reconciled === false ? ' · 尚未完成全量核对' : ''}
+        <span className="sp-status-text" title={(index.accounts || []).map((account) => account.wxid).join('、') || undefined}>
+          已索引 {index.docs.toLocaleString('zh-CN')} 条消息
+          {index.truncated ? ' · 部分消息未能索引' : index.reconciled === false ? ' · 部分聊天尚未核对' : ''}
           {index.lastBuiltAt ? ` · 更新于 ${formatRelative(index.lastBuiltAt)}` : ''}
-          {index.accounts?.length
-            ? ` · ${index.accounts.map((account) => `${account.wxid}${account.stale ? '（待更新）' : ''}`).join('、')}`
-            : ''}
+          {stale ? ' · 有新消息未收录' : ''}
         </span>
       ) : indexLoading ? (
         <span className="sp-status-text">正在检查索引…</span>
@@ -97,7 +94,7 @@ export function IndexStatusBar({ index, indexLoading, indexError, onRefresh }: I
           </button>
         )}
         {!building && (stale || !index?.ready) && (
-          <BuildButton onStarted={onRefresh} label={index?.ready ? '重建索引' : '建立索引'} />
+          <BuildButton onStarted={onRefresh} label={index?.ready ? '更新索引' : '建立索引'} />
         )}
         {!building && index?.ready && !stale && (
           <BuildButton onStarted={onRefresh} label="重建" subtle icon={<RefreshCw size={12} aria-hidden />} />
@@ -138,7 +135,7 @@ function BuildButton({
         onClick={() => {
           const api = typeof window !== 'undefined' ? window.electronAPI : undefined
           if (!api?.search?.buildIndex) {
-            setError('建索引通道不可用')
+            setError('暂时无法建立索引')
             return
           }
           setBusy(true)
@@ -148,7 +145,7 @@ function BuildButton({
             .then((res) => {
               // Main owns task state. A fast build may finish before IPC resolves;
               // starting locally here would resurrect a completed task.
-              if (!res || typeof res.taskId !== 'string' || !res.taskId) setError('建索引没有返回任务号')
+              if (!res || typeof res.taskId !== 'string' || !res.taskId) setError('建立索引失败，请重试')
               onStarted()
             })
             .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))

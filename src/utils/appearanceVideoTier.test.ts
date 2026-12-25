@@ -43,7 +43,7 @@ describe('背景视频档位：渲染层镜像的契约', () => {
   it('每档都有中文名与非空说明（设置页要直接展示）', () => {
     for (const option of VIDEO_QUALITY_OPTIONS) {
       expect(option.label, option.id).toBeTruthy()
-      expect(option.hint.length, option.id).toBeGreaterThan(10)
+      expect(option.hint.length, option.id).toBeGreaterThan(5)
     }
   })
 })

@@ -3,9 +3,9 @@
 :root {
   --motion-spring: cubic-bezier(.22, 1.45, .38, 1);
   --motion-settle: cubic-bezier(.16, 1, .3, 1);
-  --icon-color: var(--accent-2, var(--accent));
+  /* 普通图标只带一点主题色，纯强调色留给选中项和主操作。 */
+  --icon-color: color-mix(in srgb, var(--accent) 42%, var(--text-dim));
 }
-:root[data-mode='light'] { --icon-color: var(--accent); }
 
 :is(.shell, [data-floating-layer='true']) {
   caret-color: var(--accent);
@@ -34,11 +34,6 @@
     transition-duration: 90ms;
   }
 
-  :where(button, [role='button'], a, input, select, textarea, summary):focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
   // Give wayfinding and actions color without recoloring user content or posters.
   :is(.rail-item, .settings-nav-item, .setting-label, .panel-head h2,
     .exp-sec-head, .dx-title, .reader-toolbar, .search-toolbar,
@@ -47,13 +42,10 @@
     transition: color 180ms ease, transform 280ms var(--motion-spring);
   }
 
-  :is(.rail-item, .settings-nav-item, .secondary-btn, .ghost-btn):not(:disabled):hover > svg {
-    transform: rotate(-7deg) scale(1.14);
-  }
 
   :is(.panel-head h2, .v09-panel-head h3, .v09-toolbar-title h2,
     .exp-sec-head, .dx-title, .reader-header h2, .search-header h2,
-    .poster-items-panel-heading h3, .poster-step-card-heading h3, .sp-save-title) {
+    .sp-save-title) {
     color: color-mix(in srgb, var(--text) 72%, var(--accent) 28%);
   }
 
@@ -117,7 +109,7 @@
   .shell .rail-brand { padding-block: 2px; }
   .shell .rail-group-label { padding-block: 0; line-height: 18px; }
   :root[data-density='compact'] .shell .rail-nav { gap: 6px; }
-  .shell .rail-foot { font-size: 10px; padding-top: 4px; }
+  .shell .rail-foot { font-size: 11px; padding-top: 4px; }
 }
 
 @keyframes nav-unfold {

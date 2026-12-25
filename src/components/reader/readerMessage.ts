@@ -13,6 +13,7 @@ import type {
   ReaderSession,
   ReaderSessionKind,
 } from './readerTypes'
+import { sessionKindOf } from '../../utils/sessionKind'
 
 // ---------------------------------------------------------------------------
 // 基础归一
@@ -37,12 +38,7 @@ export function toEngineSeconds(value: number): number {
   return Math.floor(value / 1000)
 }
 
-export function sessionKindOf(sessionId: string): ReaderSessionKind {
-  const id = String(sessionId || '')
-  if (id.endsWith('@chatroom')) return 'group'
-  if (id.startsWith('gh_')) return 'official'
-  return 'private'
-}
+export { sessionKindOf }
 
 export const SESSION_KIND_LABEL: Record<ReaderSessionKind, string> = {
   group: '群聊',
@@ -621,7 +617,7 @@ export function imageMimeFromBase64(base64: string): string {
 
 /** 媒体通道的返回 → 可直接塞进 `<img src>` / `<video src>` 的 URL。 */
 export function mediaUrlFromPayload(payload: unknown): { url?: string; error?: string } {
-  if (!payload || typeof payload !== 'object') return { error: '媒体通道没有返回数据' }
+  if (!payload || typeof payload !== 'object') return { error: '没有读取到文件' }
   const record = payload as { success?: unknown; data?: unknown; url?: unknown; localPath?: unknown; filePath?: unknown; error?: unknown; mime?: unknown }
   if (record.success === false) return { error: String(record.error || '媒体读取失败') }
   const directUrl = str(record.url)
@@ -632,7 +628,7 @@ export function mediaUrlFromPayload(payload: unknown): { url?: string; error?: s
     return { url: localMediaUrl(localPath) }
   }
   const data = str(record.data)
-  if (!data) return { error: '媒体通道没有返回数据' }
+  if (!data) return { error: '没有读取到文件' }
   if (data.startsWith('data:')) return { url: data }
   return { url: `data:${str(record.mime) || imageMimeFromBase64(data)};base64,${data}` }
 }

@@ -320,7 +320,7 @@ export function selectVerifiedImageKey(options: ImageKeySelectionInput): ImageKe
     return {
       success: false,
       tried: [accountHint, `模板扫描目录：${scanned}`],
-      error: '这个账号还没有可用的图片缓存。请在微信里打开 2–3 张图片大图，再点「获取图片密钥」。'
+      error: '这个账号还没有可用的图片缓存。请在微信里打开 2–3 张图片大图，再点“获取图片密钥”。'
     }
   }
 

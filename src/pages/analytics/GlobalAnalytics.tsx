@@ -438,7 +438,7 @@ export const GlobalAnalytics: React.FC = () => {
 
   return (
     <div className="analytics-global">
-      {detailsLoading ? <div className="v09-sub" role="status">基本统计已就绪，正在加载详细图表…</div> : null}
+      {detailsLoading ? <div className="v09-sub" role="status">正在加载图表…</div> : null}
       {Object.entries(failures).map(([label, failure]) => <div key={label} className="wp-error" role="alert">{label}加载失败 · {failure.message} <button className="chip" onClick={() => void failure.retry()}>重试{label}</button></div>)}
       {detailsError ? <div className="wp-error" role="alert">{detailsError} <button className="chip" onClick={() => { setDetailsError(''); void loadRankings(rankingLimit, includeGroups, { force:true }) }}>重试排行</button></div> : null}
       {/* 页面顶部改成和其他页一致的状态条：左边一句话说清「这些数字覆盖什么
@@ -447,14 +447,14 @@ export const GlobalAnalytics: React.FC = () => {
       <div className="status-bar">
         <LineChart size={15} />
         <div className="status-bar-text">
-          <strong>全部私聊会话 · {formatNumber(stats.totalMessages)} 条消息</strong>
+          <strong>全部私聊</strong>
           <span className="hint">
-            统计范围：{formatDate(stats.firstMessageTime)} 至 {formatDate(stats.lastMessageTime)} · {stats.activeDays} 个活跃日
+            {formatDate(stats.firstMessageTime)} 至 {formatDate(stats.lastMessageTime)}
           </span>
         </div>
         <button type="button" className="secondary-btn" onClick={() => void loadAll(true)}>
           <RefreshCw size={13} />
-          刷新统计
+          刷新
         </button>
       </div>
 
@@ -464,7 +464,6 @@ export const GlobalAnalytics: React.FC = () => {
             <Sparkles size={15} />
             概览
           </h2>
-          <span>全部消息量与类型构成</span>
         </div>
       {/* KPI 与消息类型：保持一条信息带，避免摘要被拆成两层 */}
       <div className="analytics-summary-strip">

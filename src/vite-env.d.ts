@@ -110,7 +110,7 @@ interface WeCloneMetaInfo {
  * 单个克隆自己的设置（v1.0.1）。
  *
  * `refusal` 决定 system prompt 里有没有"有些事你不说"这一节：
- * `character` = 以本人的方式带过去（默认）；`off` = 完全不设限。
+ * `character` = 自然回避（默认）；`off` = 完全不设限。
  */
 type WeCloneRefusalMode = 'character' | 'off'
 interface WeCloneSettings {
@@ -486,13 +486,23 @@ interface ElectronApi {
   export: {
     exportSessions: (outputRoot: string, options?: ExportRequest) => Promise<any>
     cancelTask: (taskId: string) => Promise<{ success: boolean }>
-    getExportLog: (outputRoot: string) => Promise<{ path: string; txt: string | null; json: string | null; exists: boolean }>
+    getExportLog: (outputRoot: string) => Promise<{ path: string; entries: Array<{ folder: string; when: string; success: number | null; fail: number | null }>; exists: boolean }>
     /** v1.2 §10.2 ②：导出正确性自检报告（`<格式目录>/integrity-report.json`）。 */
     integrityReport: (outputRoot: string) => Promise<{ success: boolean; report?: any; path?: string; csvPath?: string; error?: string }>
     /** v1.2 §10.2 ②：对已存在的导出目录重跑一次自检（不重新导出）。 */
     runIntegrityCheck: (outputRoot: string) => Promise<{ success: boolean; report?: any; error?: string }>
-    clearLibrary: (outputRoot: string) => Promise<{ success: boolean; removed: string[]; error?: string }>
+    listLibrary: (outputRoot: string) => Promise<{ success: boolean; items: string[]; error?: string }>
+    clearLibrary: (outputRoot: string, items: string[]) => Promise<{ success: boolean; removed: string[]; error?: string }>
     onProgress: (callback: (payload: any) => void) => () => void
+  }
+  decision: {
+    status: () => Promise<{ hasKey: boolean; model: string; freeModel: string }>
+    list: () => Promise<{ success: true; value: import('../electron/services/decision/decisionRunService').DecisionRunMeta[] } | { success: false; error: string }>
+    get: (id: string) => Promise<import('../electron/services/decision/decisionRunService').DecisionRun | null>
+    start: (spec: import('../electron/services/decision/decisionRunService').DecisionSpec) => Promise<{ success: true; value: string } | { success: false; error: string }>
+    cancel: () => Promise<void>
+    delete: (id: string) => Promise<{ success: boolean; error?: string }>
+    export: (id: string, minScore: number) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>
   }
   ai: {
     getSetup: () => Promise<{
@@ -603,7 +613,8 @@ interface ElectronApi {
         createdAt: number
         /** 本轮解码计时（ttft / decode / output tokens），用于消息尾部 tok/s 读数 */
         timing?: { ttftMs: number; decodeMs: number; outputTokens: number }
-      }>
+        incomplete?: boolean
+      } & import('../electron/services/ai/messageAttachments').MessageAttachments>
       lastRun?: {
         usage?: { totalTokens?: number; promptTokens?: number; completionTokens?: number; reasoningTokens?: number; promptCacheHitTokens?: number }
         context?: { promptTokens?: number; cacheHitTokens?: number; lastRequestTokens?: number; recentRate?: number; contextWindow?: number }
@@ -635,11 +646,13 @@ interface ElectronApi {
     getExportStatsFast: () => Promise<{ success: boolean; data?: { totalPosts: number; totalFriends: number; myPosts: number | null }; error?: string }>
     getUserPostStats: (username: string) => Promise<{ success: boolean; data?: { username: string; totalPosts: number }; error?: string }>
     debugResource: (url: string) => Promise<{ success: boolean; status?: number; headers?: any; error?: string }>
-    proxyImage: (payload: string | { url: string; key?: string | number; skipFailedCache?: boolean }) => Promise<{ success: boolean; dataUrl?: string; videoPath?: string; cachePath?: string; status?: number; error?: string }>
+    proxyImage: (payload: string | { url: string; key?: string | number; skipFailedCache?: boolean }) => Promise<{ success: boolean; dataUrl?: string; videoPath?: string; cachePath?: string; status?: number; error?: string; thumbnail?: boolean }>
     warmupTimeline: () => Promise<void>
     peekNewestTimeline: () => Promise<{ success: boolean; newestId?: string; newestTime?: number; error?: string }>
     downloadImage: (payload: { url: string; key?: string | number }) => Promise<{ success: boolean; filePath?: string; error?: string }>
-    exportTimeline: (options: any) => Promise<{ success: boolean; filePath?: string; postCount?: number; mediaCount?: number; paused?: boolean; stopped?: boolean; error?: string }>
+    exportTimeline: (options: any) => Promise<{ success: boolean; filePath?: string; postCount?: number; mediaCount?: number; mediaFailed?: number; paused?: boolean; stopped?: boolean; error?: string }>
+    countImages: (scope: { usernames?: string[]; keyword?: string; startTime?: number; endTime?: number }) => Promise<{ success: boolean; superseded?: boolean; images?: number; posts?: number; people?: number; error?: string }>
+    exportImages: (options: { taskId: string } & import('../electron/services/snsImageExport').SnsImageExportOptions) => Promise<Partial<import('../electron/services/snsImageExport').SnsImageExportResult> & { success: boolean }>
     selectExportDir: () => Promise<{ canceled: boolean; filePath?: string }>
     getProtectionState: (accountId?: string) => Promise<{ success: boolean; error?: string; state: { desired: boolean; pending: boolean; error?: string; updatedAt: number; requestId: string } | null }>
     installBlockDeleteTrigger: (accountId?: string) => Promise<{ success: boolean; alreadyInstalled?: boolean; pending?: boolean; error?: string }>

@@ -1,6 +1,6 @@
 .v13-controls { min-width: 0; color: var(--text); }
-.v13-controls h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; color: var(--accent); }
-.v13-controls h3 { margin: 12px 0 8px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.v13-controls h2 { margin: 0 0 12px; font-size: 18px; font-weight: 500; color: var(--accent); }
+.v13-controls h3 { margin: 12px 0 8px; font-size: 14px; font-weight: 500; color: var(--accent); }
 .v13-controls p { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .v13-controls label { display: grid; gap: 7px; margin: 10px 0; color: var(--text-dim); font-size: 13px; }
 .v13-controls input:not([type='checkbox']), .v13-controls select, .v13-controls textarea {
@@ -14,7 +14,7 @@
 .v13-controls input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px; }
 .v13-controls option:checked { background: var(--accent-softer, var(--elevated)); color: var(--text); }
 .v13-controls textarea { min-height: 80px; resize: vertical; }
-.v13-controls summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; color: var(--text-dim); font-size: 13px; font-weight: 600; padding: 10px 0; border-radius: 6px; }
+.v13-controls summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; color: var(--text-dim); font-size: 13px; font-weight: 500; padding: 10px 0; border-radius: 6px; }
 .v13-controls summary::-webkit-details-marker { display: none; }
 .v13-controls summary::after { content: ''; flex: 0 0 6px; width: 6px; height: 6px; margin: 0 3px 0 auto; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .18s ease; }
 .v13-controls details[open] > summary::after, details.v13-controls[open] > summary::after { transform: rotate(45deg); }

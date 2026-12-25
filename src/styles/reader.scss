@@ -62,10 +62,10 @@
 
 .reader-session {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 9px;
   width: 100%;
-  padding: 8px;
+  padding: 5px 8px;
   border: none;
   background: transparent;
   border-radius: var(--radius-sm);
@@ -92,7 +92,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
+  line-height: 1.4;
 }
 
 .reader-session-top {
@@ -128,7 +129,7 @@
   flex: 1;
   min-width: 0;
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -247,7 +248,7 @@
   background: var(--elevated);
   color: var(--text-dim);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 
@@ -308,7 +309,7 @@
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 
   &::placeholder {
     color: var(--text-faint);
@@ -326,7 +327,7 @@
 
 .reader-toolbar-note,
 .reader-toolbar-result {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 
@@ -417,7 +418,7 @@
 }
 
 .reader-hits-note {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   line-height: 1.5;
 }
@@ -483,7 +484,7 @@
   display: flex;
   justify-content: center;
   padding: 10px 0 14px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 
   &[data-state='loading'] {
@@ -566,7 +567,7 @@
 }
 
 .reader-sender {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   padding: 0 2px;
 }
@@ -603,7 +604,7 @@
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   transition: background .15s ease, color .15s ease, transform .12s ease;
   svg { color: var(--accent); }
@@ -612,7 +613,7 @@
   .reader-row[data-send='true'] & { background: transparent; }
 }
 .reader-bubble-content { display: contents; }
-.reader-locked-hint { color: var(--text-faint); font-size: 11.5px; }
+.reader-locked-hint { color: var(--text-faint); font-size: 12px; }
 .reader-locked-tag {
   display: inline-flex;
   align-items: center;
@@ -630,7 +631,7 @@
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   svg { color: var(--accent); flex: none; }
   span { flex: 1; }
 }
@@ -639,7 +640,7 @@
   display: grid;
   gap: 8px;
   padding: 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   strong { font-size: 13px; }
   ul { margin: 0; padding-left: 18px; color: var(--text-dim); }
@@ -813,7 +814,7 @@
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-sm);
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -938,7 +939,7 @@
 .reader-voice-transcript-label {
   flex: 0 0 auto;
   color: var(--text-faint);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .reader-audio {
@@ -962,7 +963,7 @@
 }
 
 .reader-file-name {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -1049,7 +1050,7 @@
 }
 
 .reader-link-title {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   overflow: hidden;
   display: -webkit-box;
@@ -1111,7 +1112,7 @@
 
 .reader-row-main {
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .reader-row-sub {
@@ -1137,7 +1138,7 @@
   font-size: 12px;
 
   code {
-    font-size: 10.5px;
+    font-size: 11px;
     color: var(--text-faint);
   }
 }
@@ -1154,7 +1155,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
 }
 
@@ -1193,7 +1194,7 @@
 }
 
 .reader-gap-title {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text);
 }
 
@@ -1219,13 +1220,13 @@
 }
 
 .reader-empty-hint {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
   max-width: 520px;
 }
 
 .reader-empty-gap {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -1272,19 +1273,22 @@
   font-size: 12px;
 }
 
+// 小窗口仍是两栏：上下叠放时会话列表只露出一条半，切换会话要不停滚动。
 @media (max-width: 980px) {
   .reader-page {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(180px, 28%) minmax(0, 1fr);
+    grid-template-columns: 188px minmax(0, 1fr);
+    gap: var(--space-2);
   }
 
-  .reader-rail {
-    max-height: none;
-  }
+  .reader-rail-head { padding: 6px; }
 
   .reader-rail-filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .reader-session-foot .reader-session-flag,
+  .reader-session-foot .reader-tag { display: none; }
 }
 
 // Keep conversation actions, message navigation and selection commands in coherent rows.

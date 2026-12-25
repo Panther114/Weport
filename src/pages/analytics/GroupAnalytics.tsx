@@ -537,7 +537,7 @@ export const GroupAnalytics: React.FC = () => {
       {error && <div className="wp-error">{error}</div>}
       <div className="group-layout">
         <aside className="group-list-panel">
-          <div className="sns-sidebar-search">
+          <div className="ui-search">
             <Search size={14} />
             <input value={search} placeholder="搜索群聊…" onChange={(e) => setSearch(e.target.value)} />
           </div>

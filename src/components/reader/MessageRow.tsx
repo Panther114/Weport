@@ -180,7 +180,7 @@ function MessageContent({
         <CompactRow
           icon={message.revoked ? <Ban size={15} /> : <AlertTriangle size={15} />}
           title={message.text || '系统消息'}
-          sub={message.revoked ? '原文保留需要防撤回通道（引擎未提供）' : undefined}
+          sub={message.revoked ? '原消息未保留' : undefined}
           tone="system"
         />
       )
@@ -348,7 +348,7 @@ export const MessageRow = memo(function MessageRow({
               <StarAction
                 marked={marked}
                 disabled={!annotationsReady}
-                title={annotationsReady ? (marked ? '取消标记' : '标记这条消息') : '注解通道不可用（annotations:mutate 未接线），标记不会保存'}
+                title={annotationsReady ? (marked ? '取消标记' : '标记这条消息') : '标签与收藏暂时无法保存'}
                 onToggle={() => onToggleMark(message)}
               />
               {(!locked || revealed) && <CopyAction message={message} onCopy={onCopy} />}
@@ -401,9 +401,9 @@ function NoteAction({
         className="reader-note-input"
         name="note"
         defaultValue={note}
-        placeholder={disabled ? '注解通道不可用' : '备注（回车保存）'}
+        placeholder={disabled ? '标签与收藏暂不可用' : '备注（回车保存）'}
         disabled={disabled}
-        title={disabled ? 'annotations:mutate 未接线，备注无法保存' : '备注保存在本机，不写入微信数据'}
+        title={disabled ? '备注暂时无法保存' : '备注保存在本机，不写入微信数据'}
       />
     </form>
   )

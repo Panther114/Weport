@@ -62,7 +62,7 @@ export default function DiagnosticsPage() {
     const refresh = async () => {
       if (busy) return
       if (typeof monitorApi !== 'function') {
-        setMonitorError('当前运行形态尚未提供实时文件监控通道。')
+        setMonitorError('当前版本不支持实时监控。')
         return
       }
       busy = true
@@ -126,7 +126,7 @@ export default function DiagnosticsPage() {
 
   async function exportBundle(): Promise<void> {
     if (typeof api?.exportBundle !== 'function') {
-      setBundle({ success: false, error: '当前运行形态没有提供 diagnostics.exportBundle 接口。' })
+      setBundle({ success: false, error: '当前版本无法导出诊断包。' })
       return
     }
     setExporting(true)
@@ -147,7 +147,7 @@ export default function DiagnosticsPage() {
     if (!target) return
     const openPath = window.electronAPI?.shell?.openPath
     if (typeof openPath !== 'function') {
-      setRevealNote('当前运行形态没有 shell.openPath 接口。')
+      setRevealNote('当前版本无法打开文件夹。')
       return
     }
     try {
@@ -216,7 +216,7 @@ export default function DiagnosticsPage() {
             disabled={busy || !report}
             onClick={() => void copyAll()}
           >
-            {copiedAll ? '已复制' : '复制脱敏连接结论'}
+            {copiedAll ? '已复制' : '复制检查结论'}
           </button>
           <button
             type="button"
@@ -290,7 +290,7 @@ export default function DiagnosticsPage() {
           <div className="dx-state-block">
             <Stethoscope size={30} strokeWidth={1.3} />
             <span>还没有检测结果。</span>
-            <span className="dx-note">点右上角「重新检测」开始；整个过程只读，不会修改你的数据。</span>
+            <span className="dx-note">点右上角“重新检测”开始；整个过程只读，不会修改你的数据。</span>
           </div>
         </div>
       ) : null}
@@ -301,8 +301,7 @@ export default function DiagnosticsPage() {
             <div className="dx-result" data-kind="error">
               <AlertTriangle size={15} strokeWidth={1.8} aria-hidden="true" />
               <span className="dx-note" style={{ flex: 1 }}>
-                有 {counts.fail} 项异常：先看「数据库与密钥」和「权限」两组里标红的检查，
-                每条结论后面都写了下一步该做什么。
+                有 {counts.fail} 项异常：先看“数据库与密钥”和“权限”两组里标红的检查， 每条结论后面都写了下一步该做什么。
               </span>
             </div>
           ) : null}
@@ -314,7 +313,7 @@ export default function DiagnosticsPage() {
         <div className="dx-monitor-head">
           <div>
             <h3>实时监控</h3>
-            <p>每 5 秒只读采样数据库、任务与 Weport 主进程状态；文件增长按大小差值估算，同大小写入无法检测。</p>
+            <p>每 5 秒更新一次。</p>
           </div>
           {monitor ? <span className="dx-monitor-time">更新于 {new Date(monitor.collectedAt).toLocaleTimeString('zh-CN')}</span> : null}
         </div>
@@ -322,8 +321,8 @@ export default function DiagnosticsPage() {
         {monitor ? (
           <>
             <div className="dx-monitor-cards">
-              <div><span>Weport RSS</span><b>{formatBytes(monitor.runtime.rssBytes)}</b></div>
-              <div><span>内存占用</span><b>{formatBytes(monitor.runtime.heapUsedBytes)}</b></div>
+              <div><span>Weport 内存</span><b>{formatBytes(monitor.runtime.rssBytes)}</b></div>
+              <div><span>其中脚本内存</span><b>{formatBytes(monitor.runtime.heapUsedBytes)}</b></div>
               <div><span>CPU</span><b>{monitor.runtime.cpuPercent === null ? '采样中…' : `${monitor.runtime.cpuPercent.toFixed(1)}%`}</b></div>
               <div><span>数据库文件</span><b>{monitor.totals.files} 个 · {formatBytes(monitor.totals.bytes)}</b></div>
               <div><span>文件大小增长</span><b>{monitor.totals.sizeGrowthBytesPerSecond === null ? '采样中…' : `${formatBytes(monitor.totals.sizeGrowthBytesPerSecond)}/s`}</b></div>
@@ -335,6 +334,7 @@ export default function DiagnosticsPage() {
               <span data-state={monitor.subsystems.imageKeyConfigured === null ? 'unknown' : monitor.subsystems.imageKeyConfigured ? 'ok' : 'warn'}>图片密钥 {monitor.subsystems.imageKeyConfigured === null ? '未知' : monitor.subsystems.imageKeyConfigured ? '已配置' : '未配置'}</span>
             </div>
             {monitor.files.length > 0 ? (
+              <details className="dx-monitor-details"><summary>查看数据库文件</summary>
               <div className="dx-monitor-files" aria-label="数据库文件大小变化">
                 {monitor.files.slice().sort((a, b) => b.modifiedAt - a.modifiedAt).slice(0, 18).map((file) => (
                   <div className="dx-monitor-file" key={`${file.name}:${file.kind}`}>
@@ -345,7 +345,7 @@ export default function DiagnosticsPage() {
                     <span>{file.sizeGrowthBytesPerSecond === null ? '—' : `${formatBytes(file.sizeGrowthBytesPerSecond)}/s`}</span>
                   </div>
                 ))}
-              </div>
+              </div></details>
             ) : <p className="dx-note">尚未找到当前账号的数据库文件；选择数据目录并连接账号后会显示数据库文件变化。</p>}
             {monitor.tasks.length > 0 ? (
               <div className="dx-monitor-tasks">
@@ -366,9 +366,9 @@ export default function DiagnosticsPage() {
       <LogTailPanel />
 
       <ul className="dx-note">
-        <li>复制内容：「复制脱敏连接结论」仅复制连接阶段与计数，不含账号、路径、密钥或聊天内容。</li>
-        <li>诊断包内容：本地 zip，包含 diagnostics.json、checks.md、日志尾部与脱敏配置。配置只按白名单收录，白名单外的键只保留键名；密钥或令牌形状的字符串会替换为 <code>«redacted:sha256:first8»</code>。</li>
-        <li>分享前请检查：详细包可能包含个人路径、账号标识及日志信息。诊断包不会自动上传或发送。</li>
+        <li>“复制检查结论”只包含检查步骤与数量，不含账号、路径、密钥或聊天内容。</li>
+        <li>诊断包是一个 zip 文件，包含检查结果、最近的日志和去除密钥后的配置。</li>
+        <li>诊断包不会自动上传。其中可能有文件路径和账号标识，分享前请先查看。</li>
       </ul>
     </div>
   )

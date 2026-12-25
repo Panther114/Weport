@@ -1,4 +1,5 @@
 import { SYSTEM_PROMPT } from './ai/systemPrompt'
+import { matchesSessionFilter, sessionKindOf } from '../../src/utils/sessionKind'
 /**
  * WeportAI — Weport 原生聊天历史分析助手（v0.8）。
  *
@@ -62,6 +63,8 @@ import { appendArchive, readArchive, readTranscript, mergeTranscript } from './a
 import { resolveStorageLocation } from './storageLocations'
 import { CodingWorkspace } from './ai/codingWorkspace'
 import type { ChatHistoryDisplay } from './ai/chatHistoryDisplay'
+import { modelContent, normalizeReferences, referenceContext, splitLegacyAttachments, type MessageAttachments } from './ai/messageAttachments'
+import { latestAnswer } from './ai/turnAnswer'
 export type { AiImagePart } from './ai/imageParts'
 
 /**
@@ -109,7 +112,7 @@ export interface AiStepTiming {
   outputTokens: number
 }
 
-export interface AiMessage {
+export interface AiMessage extends MessageAttachments {
   id: string
   role: 'user' | 'assistant' | 'tool'
   content: string
@@ -122,6 +125,8 @@ export interface AiMessage {
   createdAt: number
   /** 本轮解码计时，用于消息尾部的 `N tok/s` 读数 */
   timing?: AiStepTiming
+  /** The reply was cut off by a stop request or a failed request. */
+  incomplete?: boolean
   /**
    * 随这条工具结果**附给模型看**的图片（base64，不含 `data:` 前缀）。
    *
@@ -367,8 +372,9 @@ function dateKeyOf(sec: number): string {
 }
 
 function sessionTypeLabel(username: string): '群聊' | '私聊' | '公众号' {
-  if (username.endsWith('@chatroom')) return '群聊'
-  if (username.startsWith('gh_')) return '公众号'
+  const kind = sessionKindOf(username)
+  if (kind === 'group') return '群聊'
+  if (kind === 'official') return '公众号'
   return '私聊'
 }
 
@@ -672,11 +678,14 @@ export class WeportAiService {
   }
 
   private loadArchivedMessages(chatId: string): AiMessage[] {
-    return readArchive<AiMessage>(this.chatArchivePath(chatId))
+    const automation = this.chats.find(chat => chat.id === chatId)?.invocation?.kind === 'automation'
+    return readArchive<AiMessage>(this.chatArchivePath(chatId)).map(message => splitLegacyAttachments(message, automation))
   }
 
   private loadMessages(chatId: string): { messages: AiMessage[]; compressed: string; lastRun?: AiChatData['lastRun'] } {
-    return readTranscript<AiMessage, AiChatData['lastRun']>(this.chatFilePath(chatId))
+    const automation = this.chats.find(chat => chat.id === chatId)?.invocation?.kind === 'automation'
+    const stored = readTranscript<AiMessage, AiChatData['lastRun']>(this.chatFilePath(chatId))
+    return { ...stored, messages: stored.messages.map(message => splitLegacyAttachments(message, automation)) }
   }
 
   private persistMessages(
@@ -1786,10 +1795,8 @@ export class WeportAiService {
           const sessions = Array.from(sessionMap.values())
           const matching = sessions
             .filter((s) => {
-              if (type === 'group' && !s.username.endsWith('@chatroom')) return false
-              if (type === 'private' && s.username.endsWith('@chatroom')) return false
-              if (type === 'private' && s.username.startsWith('gh_')) return false
-              if (type === 'official' && !s.username.startsWith('gh_')) return false
+              const kind = sessionKindOf(s.username)
+              if ((type === 'group' || type === 'private' || type === 'official') && kind !== type) return false
               if (keyword) {
                 const name = String(s.displayName || '').toLowerCase()
                 const id = s.username.toLowerCase()
@@ -1825,7 +1832,7 @@ export class WeportAiService {
         },
         friendly: (args, ctx) => {
           const id = String(args.sessionId || '').trim()
-          return id ? `同步了「${ctx.getSessionName(id)}」的最新聊天数据` : '同步了全部会话的最新数据'
+          return id ? `同步了“${ctx.getSessionName(id)}”的最新聊天数据` : '同步了全部会话的最新数据'
         },
         handler: async (args, ctx) => {
           const sessionId = args.sessionId ? this.resolveToolSession(args.sessionId, ctx) : ''
@@ -1965,7 +1972,7 @@ export class WeportAiService {
           const recentDays = clampInt(args.recentDays, 30, 730, 180)
           const sessionMap = await this.getSessionMap()
           const sessions = Array.from(sessionMap.values()).filter(
-            (s) => !s.username.endsWith('@chatroom') && !s.username.startsWith('gh_'),
+            (s) => sessionKindOf(s.username) === 'private',
           )
           const ids = sessions.map((s) => s.username)
           const batch = await wcdbService.getSessionMessageDateCountsBatch(ids)
@@ -2023,7 +2030,7 @@ export class WeportAiService {
           },
           required: ['sessionId'],
         },
-        friendly: (args, ctx) => `分层抽样了「${ctx.getSessionName(String(args.sessionId || ''))}」的早期、中期与近期聊天`,
+        friendly: (args, ctx) => `分层抽样了“${ctx.getSessionName(String(args.sessionId || ''))}”的早期、中期与近期聊天`,
         handler: async (args, ctx) => {
           const sessionId = String(args.sessionId || '').trim()
           if (!sessionId) return '错误：缺少 sessionId。'
@@ -2115,9 +2122,9 @@ export class WeportAiService {
               const canonical = [...this.loadArchivedMessages(chat.id), ...stored.messages]
               const users = canonical.filter((m) => m.role === 'user')
               const assistants = canonical.filter((m) => m.role === 'assistant')
-              const final = [...assistants].reverse().find((m) => !m.toolCalls?.length && m.content.trim())
+              const final = latestAnswer(canonical)
               const tools = assistants.flatMap((m) => m.toolCalls || []).map((call) => call.name)
-              const haystack = `${chat.title}\n${users.map((m) => m.content).join('\n')}\n${final?.content || ''}`.toLowerCase()
+              const haystack = `${chat.title}\n${users.map((m) => m.content).join('\n')}\n${final}`.toLowerCase()
               return { chat, users, final, tools, lastRun: stored.lastRun, matches: !keyword || haystack.includes(keyword) }
             })
             .filter((row) => row.matches && row.users.length > 0)
@@ -2133,7 +2140,7 @@ export class WeportAiService {
                 `\n${index + 1}. ${row.chat.title}（${new Date(row.chat.updatedAt).toLocaleString()}）`,
                 `用户问题：${row.users.map((m) => m.content.slice(0, 240)).join(' / ')}`,
                 `调查路径：${uniqueTools.length ? uniqueTools.join(' → ') : '未使用工具'}（共 ${row.tools.length} 次）`,
-                `旧结论摘录（非证据）：${String(row.final?.content || '未完成').replace(/\s+/g, ' ').slice(0, 900)}`,
+                `旧结论摘录（非证据）：${(row.final || '未完成').replace(/\s+/g, ' ').slice(0, 900)}`,
                 context ? `旧运行缓存：累计=${context.promptTokens > 0 ? ((context.cacheHitTokens / context.promptTokens) * 100).toFixed(1) : '0'}%，稳态≈${context.recentRate}%` : '',
               ].filter(Boolean).join('\n')
             }),
@@ -2143,7 +2150,7 @@ export class WeportAiService {
       ...['read_session_messages', 'display_chat_history'].map((toolName): ToolDefinition => ({
         name: toolName,
         description: toolName === 'display_chat_history'
-          ? 'When asked to see or receive WeChat messages without a specified format, use this tool to show actual records in a copyable card. For a filtered request (topic, keyword, sender, or handpicked messages), first use search_messages or read_session_messages, then pass only the matching source URLs as evidenceUrls. Use one card per conversation. For a contiguous page, omit evidenceUrls and use the conversation, dates and quantity, with nextOffset for more pages. Do not duplicate the records in the answer. Follow explicitly requested formats instead.'
+          ? 'When asked to see or receive WeChat messages without a specified format, use this tool to show actual records in a copyable card. For a filtered request (topic, keyword, sender, or handpicked messages), first use search_messages or read_session_messages, then pass only the matching source URLs as evidenceUrls. Use one card per conversation. Call this before writing the answer. For a contiguous page, omit evidenceUrls and use the conversation, dates and quantity, with nextOffset for more pages. Do not duplicate the records in the answer. Follow explicitly requested formats instead.'
           : 'Read a chronological page of messages from one conversation, with source links and continuation offsets.',
         parameters: {
           type: 'object',
@@ -2171,9 +2178,9 @@ export class WeportAiService {
         },
         friendly: (args, ctx) => {
           const name = ctx.getSessionName(String(args.sessionId || ''))
-          if (toolName === 'display_chat_history') return `显示「${name}」的聊天记录`
-          const n = clampInt(args.limit, 1, 500, 400)
-          return `连续阅读「${name}」的聊天记录（最多 ${n} 条，起点 ${Math.max(0, Math.floor(Number(args.offset) || 0))}）`
+          if (toolName === 'display_chat_history') return `展示了“${name}”的聊天记录`
+          const offset = Math.max(0, Math.floor(Number(args.offset) || 0))
+          return `读取了“${name}”的聊天记录${offset > 0 ? `（从第 ${offset + 1} 条起）` : ''}`
         },
         handler: async (args, ctx) => {
           const sessionId = this.resolveToolSession(args.sessionId, ctx)
@@ -2233,8 +2240,7 @@ export class WeportAiService {
           const end = normalizeWindowEnd(args.endTime)
           if (!start || (end && end < start)) throw new Error('Provide a valid image discovery window.')
           const sessions = [...ctx.sessionsByName.values()].filter(session =>
-            args.include === 'group' ? session.username.endsWith('@chatroom') :
-              args.include === 'private' ? !session.username.endsWith('@chatroom') : true)
+            args.include === 'group' || args.include === 'private' ? matchesSessionFilter(session.username, args.include) : true)
             .sort((a, b) => a.username.localeCompare(b.username))
           const offset = Math.max(0, Math.floor(Number(args.offset) || 0))
           const page = sessions.slice(offset, offset + 40)
@@ -2276,7 +2282,7 @@ export class WeportAiService {
         friendly: (args, ctx) => {
           const name = ctx.getSessionName(String(args.sessionId || ''))
           const range = args.startTime ? `（${String(args.startTime)} 起）` : ''
-          return `看了「${name}」里的图片${range}`
+          return `看了“${name}”里的图片${range}`
         },
         handler: async (args, ctx) => {
           const sessionId = this.resolveToolSession(args.sessionId, ctx)
@@ -2445,7 +2451,7 @@ export class WeportAiService {
         },
         friendly: (args, ctx) => {
           const name = args.sessionId ? ctx.getSessionName(String(args.sessionId)) : ''
-          return `搜索了「${String(args.keyword || '')}」${name ? `（仅 ${name}）` : '（全部会话）'}`
+          return `搜索了“${String(args.keyword || '')}”${name ? `（仅 ${name}）` : '（全部会话）'}`
         },
         handler: async (args, ctx) => {
           const keyword = String(args.keyword || '').trim()
@@ -2552,7 +2558,7 @@ export class WeportAiService {
         },
         friendly: (args, ctx) => {
           const name = args.sessionId ? ctx.getSessionName(String(args.sessionId)) : ''
-          return `列出了${name ? `「${name}」` : '全部会话'}的消息活跃日期`
+          return `列出了${name ? `“${name}”` : '全部会话'}的消息活跃日期`
         },
         handler: async (args, ctx) => {
           const sessionId = String(args.sessionId || '').trim()
@@ -2962,7 +2968,7 @@ export class WeportAiService {
         },
         required: ['content'],
       },
-      friendly: (args) => `新建待办「${String(args.content || '').slice(0, 24)}」`,
+      friendly: (args) => `新建待办“${String(args.content || '').slice(0, 24)}”`,
       handler: async (args) => {
         const id = String(args.connector || connected[0])
         const result = await connectorsService.createTask(id, {
@@ -3026,8 +3032,7 @@ export class WeportAiService {
     if (Array.isArray(focusSessions) && focusSessions.length > 0) {
       ids = focusSessions.map(String).map((s) => s.trim()).filter(Boolean)
     }
-    if (include === 'group') ids = ids.filter((id) => id.endsWith('@chatroom'))
-    if (include === 'private') ids = ids.filter((id) => !id.endsWith('@chatroom'))
+    if (include === 'group' || include === 'private') ids = ids.filter((id) => matchesSessionFilter(id, include))
     if (ids.length === 0) return '没有符合条件的会话。'
 
     const batch = await wcdbService.getSessionMessageDateCountsBatch(ids)
@@ -3133,6 +3138,8 @@ export class WeportAiService {
     this.persistChats()
     const userText = String(text || '').trim()
     if (!userText) return { success: false, error: '消息为空' }
+    const references = normalizeReferences(options?.references)
+    const context = String(options?.context || '').trim() || referenceContext(references)
 
     const consumer = options?.consumer || 'chat'
     const activeProfile = this.providerProfiles.getForConsumer(consumer)
@@ -3144,7 +3151,7 @@ export class WeportAiService {
     }
     chat.processing = processing
     this.persistChats()
-    if (!activeProfile?.apiKey && !getProviderCatalogEntry(activeProfile?.providerId || '')?.apiKeyOptional) return { success: false, error: '未配置 AI API Key，请在「设置 → AI 服务」中添加服务配置' }
+    if (!activeProfile?.apiKey && !getProviderCatalogEntry(activeProfile?.providerId || '')?.apiKeyOptional) return { success: false, error: '未配置 AI API Key，请在“设置 → AI 服务”中添加服务配置' }
 
     const stored = this.loadMessages(chatId)
     const ctrl = new AbortController()
@@ -3161,6 +3168,9 @@ export class WeportAiService {
       id: randomUUID(),
       role: 'user',
       content: userText,
+      ...(context ? { context } : {}),
+      ...(references.length ? { references } : {}),
+      ...(scope ? { contextRange: { from: scope.from, to: scope.to } } : {}),
       createdAt: Date.now(),
     }
     messages.push(userMessage)
@@ -3283,6 +3293,12 @@ export class WeportAiService {
         const stepResult = await this.callModel(chatId, messages, ctrl.signal, compressed, requestShape, consumer, activeProfile, finalize ? 'none' : 'auto', outputCap, processing === 'local-only')
         assertRunAccount(runAccount, this.currentAccount())
         if (!stepResult.ok) {
+          // Text already streamed to the user stays in the conversation.
+          if (stepResult.content?.trim()) {
+            const partial: AiMessage = { id: randomUUID(), role: 'assistant', content: stepResult.content, createdAt: Date.now(), incomplete: true }
+            messages.push(partial)
+            this.emit({ type: 'assistant_message', chatId, message: partial })
+          }
           if (ctrl.signal.aborted) { aborted = true; break }
           error = stepResult.error || '模型调用失败'
           // 保留网关的原文：映射后的中文只是提示，真正定位问题的是 provider 的
@@ -3331,6 +3347,8 @@ export class WeportAiService {
           })
         }
 
+        // An answer that arrives with disallowed tool calls is still the answer.
+        if (finalize && stepResult.content?.trim()) stepResult.toolCalls = []
         if (finalize && stepResult.toolCalls?.length) {
           error = '模型服务未遵守最终回答模式，请重试或更换服务'
           break
@@ -3609,7 +3627,7 @@ export class WeportAiService {
     for (let index = 0; index < history.length; index += 1) {
       const m = history[index]
       if (m.role === 'user') {
-        out.push({ role: 'user', content: sanitizeForApi(m.content) })
+        out.push({ role: 'user', content: sanitizeForApi(modelContent(m)) })
       } else if (m.role === 'assistant') {
         const item: Record<string, unknown> = { role: 'assistant', content: sanitizeForApi(m.content || '') }
         const completeToolTurn = completeAssistantIndexes.has(index)
@@ -3935,6 +3953,7 @@ export class WeportAiService {
       ...(prefixChange.restored ? { restored: true } : {}),
     })
     const startedAt = Date.now()
+    let streamedText = ''
     const callProfile: ProviderProfile = { ...this.withGatewayHeaders(profile), modelProtocol: resolved.protocol }
     try {
       // 解码计时：首个 delta（思考或正文）到达即认为开始解码，和 DSH 的
@@ -3962,6 +3981,7 @@ export class WeportAiService {
         },
         onText: (delta) => {
           markFirstToken()
+          streamedText += delta
           this.emit({ type: 'text_delta', chatId, delta })
         },
         // tool-only 步骤也要有「首 token」：参数流的第一个增量就是解码的开始，
@@ -4010,11 +4030,11 @@ export class WeportAiService {
         timing,
       }
     } catch (error) {
-      if (signal.aborted) return { ok: false, error: '已中止' }
+      if (signal.aborted) return { ok: false, content: streamedText, error: '已中止' }
       const status = Number((error as { status?: number })?.status)
       const detail = String((error as Error)?.message || error).trim()
       this.appendDebugLog({ kind: 'error', chatId, provider: profile.providerId, protocol: resolved.protocol, httpStatus: status || undefined, error: detail, durationMs: Date.now() - startedAt })
-      return { ok: false, error: detail || '模型调用失败', httpStatus: status || undefined }
+      return { ok: false, content: streamedText, error: detail || '模型调用失败', httpStatus: status || undefined }
     }
   }
 }

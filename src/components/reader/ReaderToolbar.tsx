@@ -27,12 +27,14 @@ import {
   X,
 } from 'lucide-react'
 import FloatingLayer from '../ui/FloatingLayer'
+import { useEscape } from '../../utils/useEscape'
 import type { ReaderChannelStatus } from './readerSource'
 import type { ReaderSearchHit, ReaderSession } from './readerTypes'
 import { SESSION_KIND_LABEL, formatCount } from './readerMessage'
 
 /** 点浮层外面关闭。挂到 body 的浮层不能用 `ref.contains` 判断（见文件头注释）。 */
 function useDismiss(open: boolean, onClose: () => void, anchor: React.RefObject<HTMLElement | null>) {
+  useEscape(onClose, open)
   useEffect(() => {
     if (!open) return
     const handler = (event: MouseEvent) => {
@@ -163,7 +165,7 @@ export function ReaderToolbar({
             className="reader-tool"
             data-active={favorite ? 'true' : undefined}
             disabled={!annotationsReady}
-            title={annotationsReady ? (favorite ? '取消收藏这个会话' : '收藏这个会话') : '注解通道不可用（annotations:mutate 未接线）'}
+            title={annotationsReady ? (favorite ? '取消收藏这个会话' : '收藏这个会话') : '标签与收藏暂时无法保存'}
             onClick={onToggleFavorite}
           >
             <Star size={14} fill={favorite ? 'currentColor' : 'none'} />
@@ -177,7 +179,7 @@ export function ReaderToolbar({
             ref={tagAnchor}
             data-active={tagOpen ? 'true' : undefined}
             disabled={!annotationsReady}
-            title={annotationsReady ? '给这个会话打标签' : '注解通道不可用（annotations:mutate 未接线）'}
+            title={annotationsReady ? '给这个会话打标签' : '标签与收藏暂时无法保存'}
             aria-expanded={tagOpen}
             onClick={() => setTagOpen((value) => !value)}
           >
@@ -191,7 +193,7 @@ export function ReaderToolbar({
             className="reader-tool"
             disabled={exporting.busy}
             aria-haspopup="dialog"
-            title="把这个会话交给导出流程（格式与目录沿用导出页的设置）"
+            title="导出这个会话"
             onClick={onExport}
           >
             <Download size={14} />
@@ -203,7 +205,7 @@ export function ReaderToolbar({
             type="button"
             className="reader-tool"
             data-active={pickMode ? 'true' : undefined}
-            title="进入多选，点消息选取一段后复制为文本"
+            title="选择多条消息"
             onClick={onTogglePickMode}
           >
             <Copy size={14} />
@@ -235,7 +237,7 @@ export function ReaderToolbar({
 
         <div className="reader-tool-group reader-navigation-tools" role="group" aria-label="消息定位">
           {/* 跳到某一天 */}
-          <label className="reader-jump" title="跳到某一天（按日期重新取窗口）">
+          <label className="reader-jump" title="跳到某一天">
             <CalendarClock size={14} />
             <input
               type="date"
@@ -291,7 +293,7 @@ export function ReaderToolbar({
 
       {pickMode && (
         <div className="reader-selection-tools" role="group" aria-label="所选消息操作">
-          <button type="button" className="ghost-btn" disabled={!posterEnabled} onClick={onCreatePoster} title="把选中的消息送到海报工作室">
+          <button type="button" className="ghost-btn" disabled={!posterEnabled} onClick={onCreatePoster} title="用选中的消息制作海报">
             <ImagePlus size={13} />制作海报
           </button>
           <button type="button" className="ghost-btn" disabled={pickedCount === 0} onClick={onCopyPicked}>
@@ -315,13 +317,13 @@ export function ReaderToolbar({
       {lockOpen && (
         <FloatingLayer anchor={lockAnchor} open={lockOpen} width={300} className="reader-popover" role="dialog" aria-label="锁定这个聊天">
           <div className="reader-lock-confirm">
-            <strong>锁定「{session.name}」？</strong>
+            <strong>锁定“{session.name}”？</strong>
             <ul>
               <li>这个聊天会从会话列表、搜索、分析和导出中消失。</li>
               <li>WeportAI、WeBot、WeClone 和外部工具（MCP、HTTP）都读不到它。</li>
               <li>微信里的原始记录不会被修改。</li>
             </ul>
-            <p className="reader-hint">可以在「设置 → 隐私 → 已锁定」中打开或解除锁定。</p>
+            <p className="reader-hint">可以在“设置 → 隐私 → 已锁定”中打开或解除锁定。</p>
             <div className="reader-lock-actions">
               <button type="button" className="ghost-btn" onClick={closeLock}>取消</button>
               <button type="button" className="primary-btn" onClick={() => { setLockOpen(false); onLockChat() }}>

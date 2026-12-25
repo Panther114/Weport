@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FloatingLayer from '../ui/FloatingLayer'
+import { useEscape } from '../../utils/useEscape'
 import './evidencePreview.scss'
 import { marked, type Tokens } from 'marked'
 
@@ -59,12 +60,7 @@ export default function AiMarkdown({ text, className }: { text: string; classNam
     return () => { if (closeTimer.current) clearTimeout(closeTimer.current); revision.current++ }
   }, [])
   useEffect(() => { close() }, [text])
-  useEffect(() => {
-    if (!preview) return
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [!!preview])
+  useEscape(close, !!preview)
   async function showSource(target: EventTarget | null) {
     const link = target instanceof Element ? target.closest<HTMLElement>('a.ai-evidence-link') : null
     if (!link) return

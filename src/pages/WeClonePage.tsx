@@ -2,6 +2,7 @@ import { pushToast } from '../components/ui/ToastStack'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  HardDrive,
   ArrowRight,
   CheckCircle2,
   Fingerprint,
@@ -192,7 +193,7 @@ export default function WeClonePage() {
   useEffect(() => {
     void api.ai.getConsumerAssignments().then(({consumers}) => {
       const name = (id: string) => consumers.find(item => item.consumer === id)?.model || '尚未配置'
-      setModels('生成：' + name('weclone') + ' · 对话首选：' + name('chat'))
+      setModels(`生成：${name('weclone')} · 对话首选：${name('chat')}`)
     }).catch(() => setModels('模型信息不可用，请在设置中检查服务分配'))
   }, [api, section])
 
@@ -213,7 +214,7 @@ export default function WeClonePage() {
         api.config.get('myWxid'),
       ])
       if (!String(dbPath || '').trim() || String(decryptKey || '').trim().length !== 64 || !String(myWxid || '').trim()) {
-        pushToast('err', '请先完成「连接微信」配置', '需要数据目录、账号与 64 位解密密钥就绪后才能扫描聊天记录')
+        pushToast('err', '请先完成“连接微信”配置', '需要数据目录、账号与 64 位解密密钥就绪后才能扫描聊天记录')
         return
       }
     } catch { /* 主进程不可用时让服务端报错 */ }
@@ -223,7 +224,7 @@ export default function WeClonePage() {
       const { consumers, profiles } = await api.ai.getConsumerAssignments()
       const generation = consumers.find(row => row.consumer === 'weclone')
       if (!generation?.model || !profiles.some(row => row.id === generation.profileId && row.hasApiKey)) {
-        pushToast('err', '请先配置 AI 服务', '请前往「设置 → AI 服务」添加可用的模型。')
+        pushToast('err', '请先配置 AI 服务', '请前往“设置 → AI 服务”添加可用的模型。')
         return
       }
     } catch { /* 忽略预检失败，由主进程兜底报错 */ }
@@ -238,11 +239,11 @@ export default function WeClonePage() {
       const result = await api.weclone.generate({ redact })
       const task = liveTask(LIVE_TASK.wecloneGenerate)
       if (result.success) {
-        pushToast('ok', '克隆生成完成', '人格档案与语料已保存在本机，可以开始对话了', 7000)
+        pushToast('ok', 'WeClone 已生成', '可以开始对话了', 7000)
         task.update({ status: 'done', progress: 100, message: '生成完成' })
         void refreshList()
       } else if (result.aborted) {
-        pushToast('info', '已取消生成', '已扫描的部分不会保留')
+        pushToast('info', '已取消生成')
         task.update({ status: 'aborted', message: '已取消' })
       } else {
         const msg = String(result.error || '未知错误')
@@ -266,7 +267,7 @@ export default function WeClonePage() {
     abortRef.current?.abort()
     try {
       await api.weclone.cancel()
-      pushToast('info', '正在取消生成…', '等待当前步骤安全退出')
+      pushToast('info', '正在取消生成…')
     } catch { /* noop */ }
   }, [api, pushToast])
 
@@ -278,7 +279,7 @@ export default function WeClonePage() {
     try {
       const result = await api.weclone.delete(target.id)
       if (result.success) {
-        pushToast('ok', '克隆已删除', '本机档案与语料已移除')
+        pushToast('ok', '已删除')
         setConfirmDelete(null)
         void refreshList()
       } else {
@@ -296,22 +297,12 @@ export default function WeClonePage() {
     <div className="v09-toolbar">
       <div className="v09-toolbar-title">
         <Fingerprint size={17} />
-        <span>{section === 'manage' ? '管理 WeClone' : '新建 WeClone'}</span>
-        <span className="v09-sub">
-          {models}
-        </span>
+        <span>{section === 'manage' ? '我的 WeClone' : '新建 WeClone'}</span>
+        {section === 'manage' && clones.length > 0 && <span className="v09-sub">{models}</span>}
       </div>
       <div className="v09-actions">
-        {section === 'manage' && (
-          /* 原来这里是一个"服务器在线/离线"指示灯 —— 没有服务器了，改成说明
-             这个功能的边界。用户最该知道的一件事就是"数据不出本机"。 */
-          <span className="weclone-server-chip online" title="人格档案与语料保存在本机；对话时相关材料交给你配置的模型服务">
-            <span className="weclone-server-dot" />
-            档案保存在本机
-          </span>
-        )}
-        {section === 'create' ? <button type="button" className="chip" onClick={() => gotoSection('manage')}><ArrowLeft size={14} />返回档案</button> :
-          <button type="button" className="chip weclone-new" onClick={() => gotoSection('create')}><Sparkles size={14} />{generating ? '查看进度' : '新建 WeClone'}</button>}
+        {section === 'create' ? <button type="button" className="chip" onClick={() => gotoSection('manage')}><ArrowLeft size={14} />返回</button> :
+          (generating || clones.length > 0) && <button type="button" className="chip weclone-new" onClick={() => gotoSection('create')}><Sparkles size={14} />{generating ? '查看进度' : '新建 WeClone'}</button>}
       </div>
     </div>
   )
@@ -332,26 +323,26 @@ export default function WeClonePage() {
         {listLoading ? (
           <div className="page-loading">
             <Loader2 size={22} className="spin" />
-            <span className="hint">正在加载克隆列表…</span>
+            <span className="hint">正在加载…</span>
           </div>
         ) : clones.length === 0 ? (
           <div className="v09-panel">
             <EmptyState
               icon={Fingerprint}
               title="还没有 WeClone"
-              hint="前往「新建 WeClone」，把聊天记录逐段提炼成人格档案。生成时会将材料发给分配的模型服务。"
+              hint="根据聊天记录生成档案，之后可以与它对话。生成时，聊天内容会发送给所选的 AI 服务。"
             />
             <div className="weclone-empty-cta">
               <button className="primary-btn" type="button" disabled={generating} onClick={() => gotoSection('create')}>
                 <Sparkles size={14} />
-                去新建 WeClone
+                新建 WeClone
               </button>
             </div>
           </div>
         ) : (
           <>
             <div className="v09-toolbar-sub">
-              <h3 style={{ margin: 0, fontSize: 13.5 }}>我的克隆</h3>
+              <h3>全部</h3>
               {totalClones > 0 && <span className="badge">{totalClones}</span>}
               {remoteError && (
                 <span className="hint">远端列表获取失败：{remoteError}（仅显示本地档案）</span>
@@ -388,7 +379,7 @@ export default function WeClonePage() {
                   // 关掉设置、重读列表，让卡片显示的是当前这一版，而不是继续
                   // 让用户在上一版上改设置（改十次十次都会被回滚）。
                   setSettingsTarget(null)
-                  pushToast('info', '这个克隆已被新的一次生成替换', '列表已刷新，请在新的卡片上修改设置', 8000)
+                  pushToast('info', '这个 WeClone 已重新生成', '列表已刷新，请在新的卡片上修改设置', 8000)
                   void refreshList()
                 }}
               />
@@ -403,9 +394,9 @@ export default function WeClonePage() {
               <div className="wp-dialog-icon danger">
                 <Trash2 size={20} />
               </div>
-              <h3 className="wp-dialog-title">删除克隆「{confirmDelete.displayName || confirmDelete.id}」？</h3>
+              <h3 className="wp-dialog-title">删除“{confirmDelete.displayName || confirmDelete.id}”？</h3>
               <p className="wp-dialog-desc">
-                将删除本机的人格档案与语料。本机是唯一副本，删除后无法恢复。
+                将删除本机保存的档案，删除后无法恢复。
               </p>
               <div className="wp-dialog-actions">
                 <button className="secondary-btn" type="button" disabled={deleteBusy} onClick={() => setConfirmDelete(null)}>
@@ -430,11 +421,9 @@ export default function WeClonePage() {
 
       <div className="v09-panel weclone-generate">
         <div className="weclone-generate-main">
-          <strong>一键生成 WeClone</strong>
+          <strong>从聊天记录生成</strong>
           <span>
-            扫描全部聊天记录（<strong>不抽样、不截断</strong>），按时间切成若干段逐段交给 AI 提炼，
-            再归并成人格画像、关系图谱、知识库、时间线与语料样例，全部<strong>在本机</strong>保存，
-            随后就能像「你本人」一样与它对话。整个过程通常要几分钟到十几分钟。
+            AI 会阅读全部聊天记录，整理出你的性格、人际关系、经历和说话习惯，之后可以像和你本人一样与它对话。通常需要几分钟到十几分钟。
           </span>
         </div>
       </div>
@@ -456,7 +445,7 @@ export default function WeClonePage() {
             <span className="weclone-option-main">
               <strong>移除敏感信息（推荐）</strong>
               <span>
-                扫描时会将身份证号、手机号、银行卡号、密码和详细住址替换为占位符，并在生成时再次检查。
+                隐去身份证号、手机号、银行卡号、密码和详细住址。
               </span>
             </span>
           </label>
@@ -465,15 +454,14 @@ export default function WeClonePage() {
           <p className="weclone-option-warn">
             <ShieldAlert size={12} />
             <span>
-              已关闭脱敏：语料会保留原文，人格档案里也可能出现原始的手机号、住址等内容。
-              未遮盖的材料会交给模型服务，可能包含隐私信息。
+              聊天中的手机号、住址等信息会发送给 AI 服务，并保留在档案中。
             </span>
           </p>
         )}
         <p className="weclone-exp-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <ShieldCheck size={12} />
           <span>
-            生成进度会一直显示，切换页面或最小化都不会中断；它跑在本机，随时可以取消。
+            可以切换页面或最小化窗口，生成会继续进行。
           </span>
         </p>
         <div className="weclone-generate-actions">
@@ -518,8 +506,8 @@ export default function WeClonePage() {
           <div className="weclone-done-main">
             <CheckCircle2 size={16} />
             <span>
-              <strong>克隆已生成。</strong>
-              人格档案、语气语料与风格指纹都在本机，可以开始对话了。
+              <strong>已生成。</strong>
+              档案已保存在本机，可以开始对话了。
             </span>
           </div>
           <button className="primary-btn" type="button" onClick={() => gotoSection('manage')}>
@@ -533,9 +521,8 @@ export default function WeClonePage() {
         <div className="v09-panel-head">
           <h3>
             <KeyRound size={15} />
-            生成用的模型
+            使用的 AI 服务
           </h3>
-          <span className="v09-sub">用哪个 AI 把聊天记录提炼成人格档案</span>
         </div>
 
         <WeCloneModelCard />
@@ -543,8 +530,7 @@ export default function WeClonePage() {
         <p className="weclone-exp-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <ShieldCheck size={12} />
           <span>
-            你的聊天记录、生成出的档案与语料<strong>只保存在本机</strong>
-            。生成及对话时，相关内容会发送给配置的模型服务。
+            档案保存在本机。生成和对话时，相关聊天内容会发送给所选的 AI 服务。
           </span>
         </p>
       </div>

@@ -11,36 +11,35 @@ interface AnalyticsModuleProps {
   onSectionChange: (section: AnalyticsSection) => void
 }
 
+const SECTIONS: Array<{ id: AnalyticsSection; label: string; hint: string }> = [
+  { id: 'global', label: '全局分析', hint: '全部私聊的消息统计' },
+  { id: 'group', label: '群聊分析', hint: '单个群聊的成员与活跃时间' },
+  { id: 'annual', label: '年度报告', hint: '一年聊天的回顾，可导出为图片' },
+  { id: 'dual', label: '双人报告', hint: '你与一位好友的聊天回顾' },
+]
+
 export default function AnalyticsModule({ section, onSectionChange }: AnalyticsModuleProps) {
-  if (section === 'annual') {
-    return <AnnualReportView onClose={() => onSectionChange('global')} />
-  }
-
-  if (section === 'dual') {
-    return <DualReportView onBack={() => onSectionChange('global')} defaultYear={0} />
-  }
-
+  const active = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0]
   return (
     <div className="v09-page analytics-page">
       <div className="v09-toolbar">
         <div className="v09-toolbar-title">
           <LineChart size={17} />
-          <span>{section === 'global' ? '全局分析' : '群聊分析'}</span>
-          <span className="v09-sub">{section === 'global' ? '全部私聊会话的确定性统计' : '单群成员与活跃度统计'}</span>
+          <span>{active.label}</span>
+          <span className="v09-sub">{active.hint}</span>
         </div>
         <div className="v09-actions">
-          {(['global','group','annual','dual'] as const).map((id,i) => (
-            <button type="button" key={id} className="chip analytics-tab" aria-pressed={id === section}
-              onClick={() => onSectionChange(id)}>{['全局分析','群聊分析','年度报告','双人报告'][i]}</button>
+          {SECTIONS.map((item) => (
+            <button type="button" key={item.id} className="chip analytics-tab" aria-pressed={item.id === section}
+              onClick={() => onSectionChange(item.id)}>{item.label}</button>
           ))}
         </div>
       </div>
 
-      {section === 'global' ? (
-        <GlobalAnalytics />
-      ) : (
-        <GroupAnalytics />
-      )}
+      {section === 'global' && <GlobalAnalytics />}
+      {section === 'group' && <GroupAnalytics />}
+      {section === 'annual' && <AnnualReportView />}
+      {section === 'dual' && <DualReportView />}
     </div>
   )
 }

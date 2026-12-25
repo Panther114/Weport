@@ -38,3 +38,28 @@ describe('interface translation', () => {
     expect(normalizeLanguage(undefined)).toBe('zh-CN')
   })
 })
+
+describe('composed labels and localized values', () => {
+  const catalog = {
+    strings: { 今天: 'Today' },
+    patterns: { '已选 {0}': 'Selected: {0}', '已选 {0} 个': '{0} selected', '显示 {0} 个': 'showing {0}', '统计范围：{0} 至 {1}': 'Range: {0} to {1}', '每天 {0}': 'Daily at {0}', '{0} · 共 {1} 条': '{0} · {1} total' },
+  }
+  const en = new Translator(catalog, 'en')
+
+  it('translates each label of a joined line instead of swallowing the rest as a placeholder', () => {
+    expect(en.translate('已选 3 个 · 显示 8 个')).toBe('3 selected · showing 8')
+    expect(en.translate('http://127.0.0.1:1 · 今天')).toBe('http://127.0.0.1:1 · Today')
+    expect(en.translate('今天 · 共 5 条')).toBe('Today · 5 total')
+    expect(en.translate('张三 · 李四')).toBeNull()
+  })
+
+  it('formats dates, clock times and 万 in the target language, also inside templates', () => {
+    expect(en.translate('2022年3月14日')).toBe('Mar 14, 2022')
+    expect(en.translate('12月23日 15:58')).toBe('Dec 23 15:58')
+    expect(en.translate('2月29日')).toBe('Feb 29')
+    expect(en.translate('4.8 万')).toBe('48K')
+    expect(en.translate('每天 下午 8:15')?.replace(/\u202f/g, ' ')).toBe('Daily at 8:15 PM')
+    expect(en.translate('上午 12:05')?.replace(/\u202f/g, ' ')).toBe('12:05 AM')
+    expect(en.translate('统计范围：2022年3月14日 至 2026年12月24日')).toBe('Range: Mar 14, 2022 to Dec 24, 2026')
+  })
+})

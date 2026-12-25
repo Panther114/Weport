@@ -18,7 +18,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'openai',
     name: 'OpenAI',
-    description: 'OpenAI Responses API，支持工具调用与流式输出。',
+    description: 'OpenAI 官方接口。',
     protocol: 'openai',
     baseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-5.6',
@@ -29,7 +29,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'anthropic',
     name: 'Anthropic',
-    description: 'Anthropic Messages API，使用 x-api-key 认证。',
+    description: 'Anthropic 官方接口。',
     protocol: 'anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
     defaultModel: 'claude-sonnet-5',
@@ -40,7 +40,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'google',
     name: 'Google Gemini',
-    description: 'Google Gemini 原生 generateContent API。',
+    description: 'Google Gemini 官方接口。',
     protocol: 'google',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-3.8-flash',
@@ -51,7 +51,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'gemini-compatible',
     name: 'Gemini 兼容接口',
-    description: 'Google 提供的 OpenAI-compatible Gemini 入口。',
+    description: 'Gemini 的 OpenAI 兼容接口。',
     protocol: 'gemini-compatible',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModel: 'gemini-3.8-flash',
@@ -62,7 +62,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'deepseek',
     name: 'DeepSeek',
-    description: 'DeepSeek OpenAI-compatible API，兼容现有 WeportAI 配置。',
+    description: 'DeepSeek 官方接口。',
     protocol: 'openai-compatible',
     baseUrl: 'https://api.deepseek.com',
     // `deepseek-v4-flash` rather than the `deepseek-flash` alias: both are served
@@ -109,7 +109,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'minimax',
     name: 'MiniMax',
-    description: 'MiniMax API。注意：MiniMax 的 M 系列在官方端点是 Anthropic 格式（/messages），provider 层会按模型自动选择。',
+    description: 'MiniMax 官方接口。',
     protocol: 'openai-compatible',
     baseUrl: 'https://api.minimaxi.com/v1',
     defaultModel: 'MiniMax-M2.5',
@@ -197,7 +197,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'azure-openai',
     name: 'Azure OpenAI',
-    description: 'Azure OpenAI deployment endpoint。请填写部署地址和 API version。',
+    description: 'Azure OpenAI。请填写部署地址和 API 版本。',
     protocol: 'openai-compatible',
     baseUrl: '',
     defaultModel: '',
@@ -209,7 +209,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'ollama',
     name: 'Ollama',
-    description: '本地 Ollama OpenAI-compatible API，无需 API key。',
+    description: '本机的 Ollama 服务，无需 API 密钥。',
     protocol: 'openai-compatible',
     baseUrl: 'http://127.0.0.1:11434/v1',
     defaultModel: '',
@@ -222,7 +222,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'lm-studio',
     name: 'LM Studio',
-    description: '本地 LM Studio OpenAI-compatible API，无需 API key。',
+    description: '本机的 LM Studio 服务，无需 API 密钥。',
     protocol: 'openai-compatible',
     baseUrl: 'http://127.0.0.1:1234/v1',
     defaultModel: '',
@@ -234,7 +234,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'opencode-zen',
     name: 'OpenCode Zen',
-    description: 'OpenCode Zen 按量付费网关（https://opencode.ai/zen/v1），覆盖 GPT/Claude/Gemini/DeepSeek 等全量模型。',
+    description: 'OpenCode Zen 按量付费服务，包含多家模型。',
     protocol: 'openai-compatible',
     baseUrl: 'https://opencode.ai/zen/v1',
     defaultModel: 'deepseek-v4-flash',
@@ -269,7 +269,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'opencode-go',
     name: 'OpenCode Go',
-    description: 'OpenCode Go 订阅网关（https://opencode.ai/zen/go/v1），$10/月低成本订阅，适合国际用户。',
+    description: 'OpenCode Go 订阅服务。',
     protocol: 'openai-compatible',
     baseUrl: 'https://opencode.ai/zen/go/v1',
     defaultModel: 'deepseek-v4-flash',
@@ -301,7 +301,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'openai-compatible',
     name: 'OpenAI Compatible',
-    description: '适用于本地服务、网关和第三方 OpenAI-compatible API。',
+    description: '适用于本机服务和第三方 OpenAI 兼容接口。',
     protocol: 'openai-compatible',
     baseUrl: '',
     defaultModel: '',
@@ -312,7 +312,7 @@ const CATALOG: ProviderCatalogEntry[] = [
   {
     id: 'custom',
     name: '自定义服务',
-    description: '自定义地址与协议，可选择 OpenAI、Anthropic、Google 或兼容入口。',
+    description: '自行填写接口地址与协议。',
     protocol: 'openai-compatible',
     baseUrl: '',
     defaultModel: '',

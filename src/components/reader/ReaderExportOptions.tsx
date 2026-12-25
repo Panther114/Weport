@@ -39,19 +39,19 @@ export function ReaderExportOptions({ busy, onExport, onClose }: {
         <>
           <button type="button" className="ghost-btn" onClick={onClose}>关闭</button>
           <button type="button" className="primary-btn" disabled={busy} onClick={submit}>
-            {busy ? '正在导出…' : '按以上设置导出本会话'}
+            {busy ? '正在导出…' : '导出'}
           </button>
         </>
       }
     >
-      <p className="ui-help">格式、媒体种类和目录沿用导出页设置。日期范围仅用于本次导出。</p>
+      <p className="ui-help">格式、媒体和保存位置与“导出数据”页相同。日期只用于这一次。</p>
       <ExportDateFields start={start} end={end} disabled={busy}
         onStart={value => { setStart(value); setError('') }}
         onEnd={value => { setEnd(value); setError('') }}
       />
-      <p className="ui-help">使用本地时间，包含起止时刻。留空表示不限。</p>
-      <label className="ui-field">图片策略
-        <select className="ui-input" aria-label="阅读器导出图片策略" value={policy} disabled={busy} onChange={event => {
+      <p className="ui-help">留空表示不限。</p>
+      <label className="ui-field">图片
+        <select className="ui-input" aria-label="图片" value={policy} disabled={busy} onChange={event => {
           editedPolicy.current = true
           setPolicy(event.target.value as typeof policy)
         }}>

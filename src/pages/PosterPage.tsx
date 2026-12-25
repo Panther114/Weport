@@ -1,26 +1,23 @@
 import { pushToast } from '../components/ui/ToastStack'
+import { sessionKindOf } from '../utils/sessionKind'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
     ArrowLeft,
-    ArrowRight,
-    AlertTriangle,
     Camera,
     ClipboardCopy,
     Download,
     Images,
     FileInput,
-    FileOutput,
     Loader2,
     Palette,
     QrCode,
     Save,
     ShieldCheck,
-    ShieldOff,
     Trash2,
 } from 'lucide-react'
 import '../components/poster/poster.css'
 import type { PosterItem, PosterOptions, PosterSession, PosterSourceKind } from '../components/poster/posterTypes.ts'
-import { DEFAULT_POSTER_OPTIONS, POSTER_WIDTH } from '../components/poster/posterTypes.ts'
+import { DEFAULT_POSTER_OPTIONS } from '../components/poster/posterTypes.ts'
 import type { SavedPosterTemplate } from '../components/poster/posterTemplates.ts'
 import {
     applyTemplate,
@@ -42,7 +39,7 @@ import {
     estimateCaptureCost,
     isolateKeys,
 } from '../components/poster/posterLayout.ts'
-import { effectiveRedactionOptions, findRedactions, summarizeMatches, type RedactionMatch } from '../components/poster/posterRedaction.ts'
+import { effectiveRedactionOptions, findRedactions, type RedactionMatch } from '../components/poster/posterRedaction.ts'
 import type { PosterRenderContext } from '../components/poster/posterDom.ts'
 import { PosterPreview, PREVIEW_PAGE_GAP, type PosterPreviewHandle } from '../components/poster/PosterPreview.tsx'
 import { PosterItemEditor } from '../components/poster/PosterItemEditor.tsx'
@@ -72,13 +69,20 @@ import type { ReaderPosterRequest } from './ReaderPage'
 
 const SAVED_TEMPLATE_KEY = 'weport.poster.savedTemplates.v1'
 
-const POSTER_WORKFLOW_STEPS = [
-    { id: 'content', label: '内容', hint: '选择来源与条目', icon: FileInput },
-    { id: 'style', label: '样式', hint: '模板、配色与排版', icon: Palette },
-    { id: 'privacy', label: '隐私检查', hint: '确认遮挡后导出', icon: ShieldCheck },
+const POSTER_STEPS = [
+    { id: 'content', label: '内容', icon: FileInput },
+    { id: 'style', label: '样式', icon: Palette },
+    { id: 'privacy', label: '打码', icon: ShieldCheck },
 ] as const
 
-type PosterWorkflowStep = (typeof POSTER_WORKFLOW_STEPS)[number]['id']
+const PAGE_SIZES = [[12000, '长图'], [1080, '1:1'], [1440, '3:4'], [1920, '9:16']] as const
+const MESSAGE_LIMITS = [10, 30, 60, 100, 300]
+
+const noop = () => undefined
+
+const folderOf = (path: string) => path.replace(/[\\/][^\\/]*$/, '')
+
+type PosterWorkflowStep = (typeof POSTER_STEPS)[number]['id']
 
 function readSavedPosterTemplates(): SavedPosterTemplate[] {
     try {
@@ -124,16 +128,23 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
     const [sessionsLoading, setSessionsLoading] = useState(false)
     const [sessionsError, setSessionsError] = useState<string | null>(null)
     const [activeSession, setActiveSession] = useState<PosterSession | null>(null)
-    const [filters, setFilters] = useState<PosterSessionFilters>({ startDate: '', endDate: '', limit: 60, onlyMine: false, onlyText: false })
+    const [filters, setFilters] = useState<PosterSessionFilters>({ startDate: '', endDate: '', limit: 30, onlyMine: false, onlyText: false })
     const [loadingItems, setLoadingItems] = useState(false)
+    /** 正在挑来源（true）还是在整理已经载入的条目（false）。 */
+    const [picking, setPicking] = useState(true)
+    /** 条目来自本页读取的会话时，改读取条件会重新读取；从阅读器带进来的选中消息不会被覆盖。 */
+    const [reloadable, setReloadable] = useState(false)
+    const loadSeq = useRef(0)
     const [manualText, setManualText] = useState('')
     const [manualSender, setManualSender] = useState('')
     const [snsUsername, setSnsUsername] = useState('')
     const [snsKeyword, setSnsKeyword] = useState('')
-    const setStatus = useCallback((status: { kind: 'ok' | 'error' | 'warn'; text: string } | null) => {
-        if (status) pushToast(status.kind === 'error' ? 'err' : status.kind === 'warn' ? 'info' : 'ok', status.text, undefined, undefined, { key: 'poster' })
+    const setStatus = useCallback((status: { kind: 'ok' | 'error' | 'warn'; text: string; body?: string; folder?: string } | null) => {
+        if (status) pushToast(status.kind === 'error' ? 'err' : status.kind === 'warn' ? 'info' : 'ok', status.text, status.body, status.folder ? 8000 : undefined, {
+            key: 'poster',
+            action: status.folder ? { label: '打开文件夹', run: () => void window.electronAPI.shell.openPath(status.folder!) } : undefined,
+        })
     }, [])
-    const [maskedCount, setMaskedCount] = useState(0)
     const [redactionConfirmSeen, setRedactionConfirmSeen] = useState(false)
     const [imageBusyKey, setImageBusyKey] = useState<string | null>(null)
     const [dragging, setDragging] = useState(false)
@@ -161,6 +172,8 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
             void itemFromMoment(sourceRequest.moment).then(item => {
                 if (!current) return
                 setItems([item])
+                setReloadable(false)
+                setPicking(false)
                 if (item.imageUnavailable) setStatus({ kind: 'warn', text: '首张图片不可用，请核对海报内容' })
             }).catch(e => { if (current) setStatus({ kind: 'error', text: String(e) }) })
               .finally(() => { if (current) setLoadingItems(false) })
@@ -172,20 +185,22 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         setActiveSession({
             id: sourceRequest.sessionId,
             name: sourceRequest.sessionName,
-            kind: sourceRequest.sessionId.endsWith('@chatroom') ? 'group' : 'private',
+            kind: sessionKindOf(sourceRequest.sessionId),
             lastAt: sourceItems[sourceItems.length - 1]?.ts ?? 0,
             summary: sourceItems[sourceItems.length - 1]?.text ?? '',
             messageCount: sourceItems.length,
         })
         setItems(sourceItems)
-        setStatus({ kind: sourceItems.length ? 'ok' : 'warn', text: sourceItems.length ? `已从阅读器载入 ${sourceItems.length} 条选中消息` : '阅读器没有可用于海报的消息' })
+        setReloadable(false)
+        setPicking(!sourceItems.length)
+        if (!sourceItems.length) setStatus({ kind: 'warn', text: '所选消息无法用于制作海报' })
     }, [sourceRequest])
 
     useEffect(() => {
         try {
             window.localStorage.setItem(SAVED_TEMPLATE_KEY, serializeSavedPosterTemplates(savedTemplates))
         } catch {
-            if (savedTemplates.length) setStatus({ kind: 'error', text: '保存模板失败：本机浏览器存储不可用或空间不足。' })
+            if (savedTemplates.length) setStatus({ kind: 'error', text: '保存样式失败，本机存储空间不足' })
         }
     }, [savedTemplates])
 
@@ -272,55 +287,65 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
     )
 
     const cost = useMemo(() => estimateCaptureCost(debouncedItems, debouncedOptions, extras), [debouncedItems, renderSignature, extras])
-    const activeTemplate = getTemplate(options.template)
 
     const patchOptions = useCallback((patch: Partial<PosterOptions>) => {
         setOptions((prev) => ({ ...prev, ...patch }))
     }, [])
 
     // ---- 内容装载 ----------------------------------------------------------
-    const onLoadSession = useCallback(async () => {
-        if (!activeSession) return
+    const loadSession = useCallback(async (session: PosterSession, next: PosterSessionFilters, keepItems: boolean) => {
+        const seq = ++loadSeq.current
+        setActiveSession(session)
         setLoadingItems(true)
-        setStatus(null)
-        const startTs = filters.startDate ? new Date(`${filters.startDate}T00:00:00`).getTime() : 0
-        const endTs = filters.endDate ? new Date(`${filters.endDate}T23:59:59`).getTime() : 0
         const result = await loadSessionItems({
-            sessionId: activeSession.id,
-            startTs,
-            endTs,
-            onlyMine: filters.onlyMine,
-            onlyText: filters.onlyText,
-            max: filters.limit,
+            sessionId: session.id,
+            sessionName: session.name,
+            startTs: next.startDate ? new Date(`${next.startDate}T00:00:00`).getTime() : 0,
+            endTs: next.endDate ? new Date(`${next.endDate}T23:59:59`).getTime() : 0,
+            onlyMine: next.onlyMine,
+            onlyText: next.onlyText,
+            max: next.limit,
         })
-        setItems(result.items)
+        if (seq !== loadSeq.current) return
         setLoadingItems(false)
-        if (result.channelMissing) setStatus({ kind: 'warn', text: result.error ?? '消息通道未接入' })
-        else if (result.error) setStatus({ kind: 'error', text: result.error })
-        else
-            setStatus({
-                kind: result.items.length > 0 ? 'ok' : 'warn',
-                text:
-                    result.items.length > 0
-                        ? `已载入 ${result.items.length} 条（扫描 ${result.scanned} 条${result.truncated ? '，已按上限截断' : ''}）`
-                        : '这段范围内没有符合条件的消息',
-            })
-    }, [activeSession, filters])
+        if (result.channelMissing || result.error) {
+            setStatus({ kind: 'error', text: result.error || '读取消息失败' })
+            return
+        }
+        if (!result.items.length) {
+            setStatus({ kind: 'warn', text: keepItems ? '没有符合条件的消息' : '这个聊天没有可用于海报的消息' })
+            if (!keepItems) return
+        }
+        setItems(result.items)
+        setReloadable(true)
+        setPicking(false)
+    }, [])
+
+    const changeFilters = useCallback((patch: Partial<PosterSessionFilters>) => {
+        const next = { ...filters, ...patch }
+        setFilters(next)
+        if (activeSession) void loadSession(activeSession, next, true)
+    }, [filters, activeSession, loadSession])
 
     const onLoadSns = useCallback(async () => {
+        const seq = ++loadSeq.current
         setLoadingItems(true)
-        setStatus(null)
         const result = await loadSnsItems({
             usernames: snsUsername.trim() ? [snsUsername.trim()] : undefined,
             keyword: snsKeyword.trim() || undefined,
             limit: 30,
             inlineImages: true,
         })
-        setItems(result.items)
+        if (seq !== loadSeq.current) return
         setLoadingItems(false)
-        if (result.channelMissing) setStatus({ kind: 'warn', text: result.error ?? '朋友圈通道未接入' })
-        else if (result.error) setStatus({ kind: 'error', text: result.error })
-        else setStatus({ kind: result.items.length > 0 ? 'ok' : 'warn', text: `已载入 ${result.items.length} 条朋友圈动态` })
+        if (result.channelMissing || result.error) setStatus({ kind: 'error', text: result.error || '读取朋友圈失败' })
+        else if (!result.items.length) setStatus({ kind: 'warn', text: '没有符合条件的动态' })
+        else {
+            setActiveSession(null)
+            setItems(result.items)
+            setReloadable(false)
+            setPicking(false)
+        }
     }, [snsUsername, snsKeyword])
 
     const onAddManualQuote = useCallback(() => {
@@ -328,7 +353,8 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         if (!text) return
         setItems((prev) => [...prev, manualQuoteItem({ text, senderName: manualSender.trim() || '我' })])
         setManualText('')
-        setStatus({ kind: 'ok', text: '已加入 1 条手写引用' })
+        setReloadable(false)
+        setPicking(false)
     }, [manualText, manualSender])
 
     const onLoadImage = useCallback(async (key: string) => {
@@ -342,13 +368,12 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
             return
         }
         setItems((prev) => prev.map((entry) => (entry.key === key ? { ...entry, imageSrc: result.src, imageUnavailable: false } : entry)))
-        setStatus({ kind: 'ok', text: '图片已解密并放入海报' })
     }, [items])
 
     const onLoadVisibleImages = useCallback(async () => {
         const targets = items.filter((item) => item.visible && item.kind === 'image' && item.imageUnavailable).slice(0, 9)
         if (targets.length === 0) {
-            setStatus({ kind: 'warn', text: '没有待解密的图片（可能都已载入，或模板没有图片条目）' })
+            setStatus({ kind: 'warn', text: '图片都已载入' })
             return
         }
         setLoadingItems(true)
@@ -374,13 +399,13 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
             )
         }
         setLoadingItems(false)
-        setStatus({ kind: ok > 0 ? 'ok' : 'error', text: ok > 0 ? `已载入 ${ok}/${targets.length} 张图片` : '图片全部载入失败（通道未接入或解密失败）' })
+        setStatus({ kind: ok > 0 ? 'ok' : 'error', text: ok > 0 ? `已载入 ${ok}/${targets.length} 张图片` : '图片载入失败，请先在微信中打开这些图片' })
     }, [items])
 
     const onDetectQr = useCallback(async () => {
         const images = items.filter((item) => item.visible && item.imageSrc)
         if (images.length === 0) {
-            setQrNote('没有可检测的图片：先载入图片（朋友圈图片自带 data URL）。')
+            setQrNote('请先载入图片。')
             return
         }
         let supported = false
@@ -388,7 +413,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         for (const item of images) {
             const result = await detectQrBoxes(item.imageSrc as string)
             if (!result.supported) {
-                setQrNote('本机无法识别二维码。请用条目上的「遮挡」手动框选，遮挡区域会被画进导出的图片。')
+                setQrNote('本机无法识别二维码，请在“内容”中手动框选。')
                 return
             }
             supported = true
@@ -397,24 +422,24 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                 setItems((prev) => prev.map((entry) => (entry.key === item.key ? { ...entry, maskBox: { x: box.x, y: box.y, w: box.w, h: box.h } } : entry)))
             }
         }
-        if (!supported) setQrNote('本机无法识别二维码：二维码请手动框选遮挡。')
-        else setQrNote(hits > 0 ? `检测到 ${hits} 个二维码并已遮挡。` : '没有检测到二维码。')
+        if (!supported) setQrNote('本机无法识别二维码，请在“内容”中手动框选。')
+        else setQrNote(hits > 0 ? `检测到 ${hits} 个二维码并已遮挡` : '没有检测到二维码')
     }, [items])
 
     // ---- 导出 --------------------------------------------------------------
     const runExport = useCallback(
         async (mode: 'save' | 'clipboard') => {
             if (dragging) {
-                setStatus({ kind: 'warn', text: '正在拖动排序：松手之后再导出（拖动中抓图会抓到半张）' })
+                setStatus({ kind: 'warn', text: '请先完成排序再导出' })
                 return
             }
             if (!debouncedItems.some((item) => item.visible)) {
-                setStatus({ kind: 'warn', text: '目前没有可见内容：先载入消息，并至少保留一条可见条目。' })
+                setStatus({ kind: 'warn', text: '请至少选择一条内容' })
                 return
             }
             const host = previewRef.current?.exportHost()
             if (!host) {
-                setStatus({ kind: 'error', text: '离屏导出容器没准备好（页面可能刚重挂载），请重试。' })
+                setStatus({ kind: 'error', text: '页面尚未就绪，请重试。' })
                 return
             }
             setExporting(true)
@@ -425,7 +450,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                 // toDataURL 抛 SecurityError（见 posterCapture 顶部注释）。
                 const prepared = await inlineItemImages(debouncedItems)
                 if (prepared.some((item) => item.imageUnavailable && item.kind === 'image')) {
-                    setExportStage('部分图片没能内联，继续导出（会在图里标成占位块）…')
+                    setExportStage('部分图片无法读取，将显示为空白…')
                 }
                 const result = await capturePoster({
                     host,
@@ -436,12 +461,12 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                     scale: exportScale,
                     onStage: (stage, done, total) => {
                         if (stage === 'capture') setExportStage(`抓取第 ${done}/${total} 页…`)
-                        else if (stage === 'relayout') setExportStage('按实测高度重新分页…')
+                        else if (stage === 'relayout') setExportStage('正在排版…')
                         else setExportStage('排版…')
                     },
                 })
                 if (result.pages.length === 0) {
-                    setStatus({ kind: 'error', text: `导出失败：${result.failures[0]?.error ?? '没有可抓取的页面'}` })
+                    setStatus({ kind: 'error', text: `导出失败：${result.failures[0]?.error ?? '没有可导出的内容'}` })
                     return
                 }
 
@@ -450,7 +475,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                     setStatus(
                         copied.success
                             ? { kind: 'ok', text: `已复制第 1 页到剪贴板（${result.pages[0].width}×${result.pages[0].height}，${formatBytes(result.pages[0].bytes)}）` }
-                            : { kind: 'error', text: `复制失败：${copied.error ?? '当前环境不支持'}。请改用「导出 PNG」。` }
+                            : { kind: 'error', text: `复制失败：${copied.error ?? '当前环境不支持'}。请改用“导出图片”` }
                     )
                     return
                 }
@@ -463,8 +488,6 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                     if (outcome.success) saved.push(outcome.path ?? page.name)
                     else failures.push(`${page.name}：${outcome.error ?? '未知原因'}`)
                 }
-                const sizeText = result.pages.map((page) => `${page.width}×${page.height} ${formatBytes(page.bytes)}`).join('，')
-                const costText = `实测 ${result.elapsedMs}ms${result.repaginated ? '（按实测高度重排过一次）' : ''}`
                 // canvas 超限预警优先显示：它意味着"图可能被裁"，比一个漂亮的"已保存"重要
                 const warningText = result.warnings.length > 0 ? `⚠ ${result.warnings.join(' ')} ` : ''
                 if (failures.length > 0 && saved.length === 0) {
@@ -472,12 +495,15 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                 } else if (fallback) {
                     setStatus({
                         kind: 'warn',
-                        text: `${warningText}引擎保存通道未接入（poster:saveImage），已改用浏览器下载：${saved.length} 个文件进入下载目录，路径由浏览器决定（不是我们写的路径）。尺寸 ${sizeText}。`,
+                        text: `已保存 ${saved.length} 张海报`,
+                        body: `${warningText}文件在系统的下载目录中。`,
                     })
                 } else {
                     setStatus({
                         kind: result.warnings.length > 0 ? 'warn' : 'ok',
-                        text: `${warningText}已保存 ${saved.length} 张：${sizeText}；${costText}${failures.length > 0 ? `；${failures.length} 张失败` : ''}`,
+                        text: failures.length > 0 ? `已保存 ${saved.length} 张海报，${failures.length} 张失败` : `已保存 ${saved.length} 张海报`,
+                        body: `${warningText}${saved.length === 1 ? saved[0] : folderOf(saved[0])}`,
+                        folder: folderOf(saved[0]),
                     })
                 }
             } catch (e) {
@@ -501,12 +527,12 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         }
         setSavedTemplates((current) => [template, ...current])
         setTemplateName('')
-        setStatus({ kind: 'ok', text: `已保存模板「${template.name}」` })
+        setStatus({ kind: 'ok', text: `已保存样式“${template.name}”` })
     }, [options, templateName])
 
     const exportTemplates = useCallback(() => {
         if (savedTemplates.length === 0) {
-            setStatus({ kind: 'warn', text: '还没有可导出的个人模板。' })
+            setStatus({ kind: 'warn', text: '还没有保存过样式' })
             return
         }
         const blob = new Blob([serializeSavedPosterTemplates(savedTemplates)], { type: 'application/json;charset=utf-8' })
@@ -516,7 +542,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         anchor.download = `weport-poster-templates-${new Date().toISOString().slice(0, 10)}.json`
         anchor.click()
         window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-        setStatus({ kind: 'ok', text: `已导出 ${savedTemplates.length} 个个人模板 JSON。` })
+        setStatus({ kind: 'ok', text: `已导出 ${savedTemplates.length} 个样式` })
     }, [savedTemplates])
 
     const importTemplates = useCallback(async (file?: File) => {
@@ -524,7 +550,7 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
         try {
             const imported = parseSavedPosterTemplates(JSON.parse(await file.text()))
             if (imported.length === 0) {
-                setStatus({ kind: 'error', text: '文件中没有有效的 Weport 海报模板。' })
+                setStatus({ kind: 'error', text: '文件中没有可用的海报样式' })
                 return
             }
             setSavedTemplates((current) => {
@@ -540,84 +566,62 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                 }
                 return [...byId.values()]
             })
-            setStatus({ kind: 'ok', text: `已导入 ${imported.length} 个个人模板。` })
+            setStatus({ kind: 'ok', text: `已导入 ${imported.length} 个样式` })
         } catch (error) {
-            setStatus({ kind: 'error', text: `模板文件无法读取：${String((error as Error)?.message || error)}` })
+            setStatus({ kind: 'error', text: `无法读取样式文件：${String((error as Error)?.message || error)}` })
         } finally {
             if (importTemplateRef.current) importTemplateRef.current.value = ''
         }
     }, [])
 
-    const summary = summarizeMatches(matches)
     const visibleItems = items.filter((item) => item.visible)
     const visibleImages = visibleItems.filter((item) => item.kind === 'image')
     const maskedImages = visibleImages.filter((item) => Boolean(item.maskBox)).length
     const pendingImages = visibleImages.filter((item) => item.imageUnavailable).length
     const loadedImages = visibleImages.filter((item) => Boolean(item.imageSrc)).length
     const exportDisabled = visibleItems.length === 0 || exporting || dragging
-    const currentStepIndex = POSTER_WORKFLOW_STEPS.findIndex((step) => step.id === workflowStep)
-    const nextStep = POSTER_WORKFLOW_STEPS[currentStepIndex + 1]
-    const previousStep = POSTER_WORKFLOW_STEPS[currentStepIndex - 1]
-    const stepSummary = {
-        content: items.length > 0 ? `${visibleItems.length}/${items.length} 条可见` : '选择会话或写引用',
-        style: activeTemplate.name,
-        privacy: options.redaction.enabled ? `自动打码 · ${matches.length} 处命中` : '自动打码已关闭',
+    const showPicker = picking || (!items.length && !reloadable)
+    const showSample = () => {
+        loadSeq.current++
+        setLoadingItems(false)
+        setSource('manual')
+        setActiveSession(null)
+        setItems([manualQuoteItem({ text: '雨停了，桥下的水面映着整座城的灯。', senderName: '示例' })])
+        setReloadable(false)
+        setPicking(false)
+        setWorkflowStep('style')
     }
 
     return (
         <div className="v09-page poster-root" style={{ '--pp-accent': options.accent, '--pp-accent-ink': contrastTextOn(options.accent) } as CSSProperties}>
-            <nav className="poster-workflow" aria-label="海报制作步骤">
-                {POSTER_WORKFLOW_STEPS.map(step => {
-                    const StepIcon = step.icon
-                    const active = workflowStep === step.id
-                    return (
-                        <button
-                            key={step.id}
-                            type="button"
-                            className="poster-workflow-step"
-                            data-step={step.id}
-                            data-active={active}
-                            disabled={step.id !== 'content' && !visibleItems.length}
-                            title={step.id !== 'content' && !visibleItems.length ? '先选择可见内容或试用示例' : undefined}
-                            aria-current={active ? 'step' : undefined}
-                            onClick={() => setWorkflowStep(step.id)}
-                        >
-                            <span className="poster-flow-icon"><StepIcon size={17} strokeWidth={2} aria-hidden="true" /></span>
-                            <span className="poster-flow-copy">
-                                <strong>{step.label}</strong>
-                                <small>{step.id === 'content' ? stepSummary.content : step.id === 'style' ? stepSummary.style : stepSummary.privacy}</small>
-                            </span>
-                        </button>
-                    )
-                })}
-            </nav>
-
             <div className="poster-grid">
-                <section className="poster-workflow-column" aria-label="海报设置">
+                <section className="poster-side-panel" aria-label="海报设置">
+                    <nav className="ui-segmented poster-steps" aria-label="海报设置">
+                        {POSTER_STEPS.map((step) => (
+                            <button key={step.id} type="button" className="poster-workflow-step" data-step={step.id} aria-pressed={workflowStep === step.id} onClick={() => setWorkflowStep(step.id)}>
+                                <step.icon size={14} />{step.label}
+                            </button>
+                        ))}
+                    </nav>
+
                     <div key={workflowStep} className="poster-step-scroll" data-step={workflowStep}>
-                        {workflowStep === 'content' ? (
+                        {workflowStep === 'content' ? (showPicker ? (
                             <>
-                                {!items.length && <div className="poster-start"><span>在阅读器多选消息、从朋友圈带入动态，或直接写一句话。</span>
-                                    <button className="secondary-btn" disabled={loadingItems} onClick={() => {
-                                        setSource('manual')
-                                        setItems([manualQuoteItem({ text: '雨停了，桥下的水面映着整座城的灯。', senderName: '示例' })])
-                                        setWorkflowStep('style')
-                                    }}>用示例预览</button></div>}
+                                {items.length > 0 ? (
+                                    <button type="button" className="ui-link poster-back" onClick={() => setPicking(false)}><ArrowLeft size={13} />返回已选内容</button>
+                                ) : null}
                                 <PosterSourcePanel
                                     source={source}
                                     onSourceChange={setSource}
-                                    searchValue={sessionSearch}
+                                    search={sessionSearch}
                                     onSearchChange={setSessionSearch}
                                     sessions={sessions}
                                     sessionsLoading={sessionsLoading}
                                     sessionsError={sessionsError}
                                     channel={channel}
                                     activeSessionId={activeSession?.id ?? null}
-                                    onSelectSession={setActiveSession}
+                                    onSelectSession={(session) => void loadSession(session, filters, false)}
                                     onReloadSessions={() => void reloadSessions()}
-                                    filters={filters}
-                                    onFilterChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
-                                    onLoadSession={() => void onLoadSession()}
                                     loadingItems={loadingItems}
                                     snsUsername={snsUsername}
                                     onSnsUsernameChange={setSnsUsername}
@@ -629,17 +633,32 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                                     manualSender={manualSender}
                                     onManualSenderChange={setManualSender}
                                     onAddManualQuote={onAddManualQuote}
-                                    itemCount={items.length}
                                 />
-
-                                <section className="poster-items-panel v09-panel" id="poster-content-items" aria-label="海报条目">
-                                    <div className="poster-items-panel-heading">
-                                        <div>
-                                            <h3>整理条目</h3>
-                                            <span className="v09-sub">选择显示内容，可排序，也可为图片裁剪或手动遮挡</span>
-                                        </div>
-                                        <span className="poster-item-count">{visibleItems.length}/{items.length}</span>
+                            </>
+                        ) : (
+                            <section className="poster-items-panel" id="poster-content-items" aria-label="海报内容">
+                                <div className="poster-section-title">
+                                    <h3 translate="no">{activeSession?.name ?? (source === 'sns' ? '朋友圈动态' : '手写文字')}</h3>
+                                    <button type="button" className="ui-link" onClick={() => setPicking(true)}>{source === 'manual' ? '添加内容' : '更换内容'}</button>
+                                </div>
+                                {reloadable ? (
+                                    <div className="poster-load-filters">
+                                        <select className="ui-input" aria-label="消息数量" value={filters.limit} onChange={(event) => changeFilters({ limit: Number(event.target.value) })}>
+                                            {MESSAGE_LIMITS.map((limit) => <option key={limit} value={limit}>{`最多 ${limit} 条`}</option>)}
+                                        </select>
+                                        <label className="check-row"><input type="checkbox" checked={filters.onlyMine} onChange={(event) => changeFilters({ onlyMine: event.target.checked })} />只看我发的</label>
+                                        <label className="check-row"><input type="checkbox" checked={filters.onlyText} onChange={(event) => changeFilters({ onlyText: event.target.checked })} />只看文字</label>
+                                        <details>
+                                            <summary>{filters.startDate || filters.endDate ? '已限定日期' : '限定日期'}</summary>
+                                            <div className="poster-dates">
+                                                <input className="ui-input" type="date" value={filters.startDate} max={filters.endDate || undefined} aria-label="开始日期" onChange={(event) => changeFilters({ startDate: event.target.value })} />
+                                                <span>至</span>
+                                                <input className="ui-input" type="date" value={filters.endDate} min={filters.startDate || undefined} aria-label="结束日期" onChange={(event) => changeFilters({ endDate: event.target.value })} />
+                                            </div>
+                                        </details>
                                     </div>
+                                ) : null}
+                                {items.length > 0 ? (
                                     <PosterItemEditor
                                         items={items}
                                         onReorder={(from, to) => setItems((prev) => applyReorder(prev, from, to))}
@@ -654,231 +673,108 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                                         onDragStateChange={setDragging}
                                         busyKey={imageBusyKey}
                                     />
-                                </section>
-                            </>
-                        ) : null}
+                                ) : <span className="poster-hint">{loadingItems ? '正在读取消息…' : '没有符合条件的消息'}</span>}
+                            </section>
+                        )) : null}
 
                         {workflowStep === 'style' ? (
-                            <section className="poster-step-card v09-panel" aria-label="样式与排版">
-                                <div className="poster-step-card-heading" data-step="style">
-                                    <span className="poster-step-card-icon"><Palette size={17} aria-hidden="true" /></span>
-                                    <div>
-                                        <span className="poster-step-card-kicker">第 2 步</span>
-                                        <h3>设计画面</h3>
-                                        <p>先选内容结构，再调整颜色、字号和标题。</p>
-                                    </div>
-                                </div>
-
+                            <section className="poster-form" aria-label="样式">
                                 <PosterTemplatePicker options={options} onApply={(id) => setOptions((prev) => applyTemplate(prev, id))} />
-                                <div className="poster-start">画布
-                                    {([[12000,'长图'],[1080,'1:1'],[1440,'3:4'],[1920,'9:16']] as const).map(([height,name]) =>
-                                        <button key={height} className="chip" aria-pressed={options.pageMaxHeight === height} onClick={() => patchOptions({pageMaxHeight:height})}>{name}</button>)}
-                                    <small>超长单条自动加高，避免裁切。</small>
-                                </div>
-                                <div className="poster-template-current">
-                                    <span className="poster-template-current-dot" />
-                                    <span>当前：<strong>{activeTemplate.name}</strong> · {activeTemplate.hint}</span>
-                                </div>
-
-                                <div className="poster-step-section">
-                                    <div className="poster-step-section-heading">
-                                        <strong>我的模板</strong>
-                                        <span>将常用配色与排版保存在本机</span>
+                                <div className="poster-line" role="group" aria-label="尺寸">
+                                    <span>尺寸</span>
+                                    <div className="ui-segmented">
+                                        {PAGE_SIZES.map(([height, name]) => (
+                                            <button key={height} type="button" aria-pressed={options.pageMaxHeight === height} onClick={() => patchOptions({ pageMaxHeight: height })}>{name}</button>
+                                        ))}
                                     </div>
+                                </div>
+                                <PosterStylePanel options={options} onChange={patchOptions} />
+
+                                <details className="poster-saved">
+                                    <summary>{savedTemplates.length > 0 ? `我的样式（${savedTemplates.length}）` : '保存为我的样式'}</summary>
                                     <div className="poster-saved-template-add">
                                         <input
-                                            className="pp-input"
+                                            className="ui-input"
                                             value={templateName}
                                             maxLength={60}
-                                            placeholder="模板名称"
-                                            aria-label="个人模板名称"
+                                            placeholder="样式名称"
+                                            aria-label="样式名称"
                                             onChange={(event) => setTemplateName(event.target.value)}
-                                            onKeyDown={(event) => { if (event.key === 'Enter') saveTemplate() }}
+                                            onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) saveTemplate() }}
                                         />
-                                        <button type="button" className="poster-mini-btn" disabled={!templateName.trim()} onClick={saveTemplate}>
-                                            <Save size={11} />保存
-                                        </button>
-                                    </div>
-                                    <div className="poster-saved-template-actions">
-                                        <button type="button" className="poster-mini-btn" onClick={() => importTemplateRef.current?.click()}>
-                                            <FileInput size={11} />导入 JSON
-                                        </button>
-                                        <button type="button" className="poster-mini-btn" onClick={exportTemplates}>
-                                            <FileOutput size={11} />导出 JSON
-                                        </button>
-                                        <input
-                                            ref={importTemplateRef}
-                                            type="file"
-                                            accept="application/json,.json"
-                                            hidden
-                                            onChange={(event) => void importTemplates(event.target.files?.[0])}
-                                        />
+                                        <button type="button" className="ghost-btn" disabled={!templateName.trim()} onClick={saveTemplate}><Save size={14} />保存</button>
                                     </div>
                                     {savedTemplates.length > 0 ? (
                                         <ul className="poster-saved-template-list">
                                             {savedTemplates.map((template) => (
                                                 <li key={template.id}>
-                                                    <button
-                                                        type="button"
-                                                        className="poster-saved-template-apply"
-                                                        title={`应用「${template.name}」的布局、配色与排版（保留当前打码设置）`}
-                                                        onClick={() => {
-                                                            setOptions((current) => ({ ...template.options, redaction: current.redaction }))
-                                                            setStatus({ kind: 'ok', text: `已应用模板「${template.name}」，并保留当前打码设置。` })
-                                                        }}
-                                                    >
-                                                        <span>{template.name}</span>
+                                                    <button type="button" className="poster-saved-template-apply" onClick={() => setOptions((current) => ({ ...template.options, redaction: current.redaction }))}>
+                                                        <span translate="no">{template.name}</span>
                                                         <small>{getTemplate(template.options.template).name}</small>
                                                     </button>
-                                                    <button type="button" className="poster-mini-btn" aria-label={`删除模板 ${template.name}`} title="删除模板" onClick={() => setSavedTemplates((current) => current.filter((item) => item.id !== template.id))}>
-                                                        <Trash2 size={11} />
+                                                    <button type="button" className="icon-btn" aria-label={`删除样式 ${template.name}`} title="删除" onClick={() => setSavedTemplates((current) => current.filter((item) => item.id !== template.id))}>
+                                                        <Trash2 size={13} />
                                                     </button>
                                                 </li>
                                             ))}
                                         </ul>
-                                    ) : <span className="poster-redaction-note">保存常用配色、排版和页面设置；重启后仍可使用。</span>}
-                                </div>
-
-                                <div className="poster-step-section poster-style-options">
-                                    <div className="poster-step-section-heading">
-                                        <strong>画面细节</strong>
-                                        <span>改动会同步反映在右侧预览</span>
-                                    </div>
-                                    <PosterStylePanel options={options} onChange={patchOptions} showAvatarToggle={true} />
-                                </div>
-
-                                <details className="poster-advanced-filters poster-advanced-layout">
-                                    <summary>高级分页设置 · 当前 {options.pageMaxHeight / 1000}k px</summary>
-                                    <div className="poster-field">
-                                        <span className="poster-field-label">单页高度上限</span>
-                                        <div className="poster-kind-chips">
-                                            {[8000, 12000, 16000].map((height) => (
-                                                <button
-                                                    key={height}
-                                                    type="button"
-                                                    className="poster-kind-chip"
-                                                    data-on={options.pageMaxHeight === height}
-                                                    aria-pressed={options.pageMaxHeight === height}
-                                                    onClick={() => patchOptions({ pageMaxHeight: height })}
-                                                >
-                                                    {height / 1000}k px
-                                                </button>
-                                            ))}
-                                        </div>
-                                        <span className="poster-redaction-note">用于避免单张画布过高导致图片被裁。调小上限会增加页数和导出耗时。</span>
+                                    ) : null}
+                                    <div className="poster-items-bar">
+                                        <button type="button" className="ui-link" onClick={() => importTemplateRef.current?.click()}>从文件导入</button>
+                                        {savedTemplates.length > 0 ? <button type="button" className="ui-link" onClick={exportTemplates}>导出到文件</button> : null}
+                                        <input ref={importTemplateRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importTemplates(event.target.files?.[0])} />
                                     </div>
                                 </details>
                             </section>
                         ) : null}
 
                         {workflowStep === 'privacy' ? (
-                            <section className="poster-step-card v09-panel" aria-label="隐私检查与导出">
-                                <div className="poster-step-card-heading" data-step="privacy">
-                                    <span className="poster-step-card-icon">
-                                        {options.redaction.enabled ? <ShieldCheck size={17} aria-hidden="true" /> : <ShieldOff size={17} aria-hidden="true" />}
-                                    </span>
-                                    <div>
-                                        <span className="poster-step-card-kicker">第 3 步</span>
-                                        <h3>检查隐私</h3>
-                                        <p>文字打码会直接写入预览和导出图；图片内容需要单独检查。</p>
+                            <section className="poster-form" aria-label="打码">
+                                <PosterRedactionPanel
+                                    options={options}
+                                    onChange={(patch) => setOptions((prev) => ({ ...prev, redaction: { ...prev.redaction, ...patch } }))}
+                                    matches={matches}
+                                    confirmRequired={!redactionConfirmSeen}
+                                    onConfirmDisable={() => setRedactionConfirmSeen(true)}
+                                />
+                                {visibleImages.length > 0 ? (
+                                    <div className="poster-image-privacy">
+                                        <div className="poster-section-title">
+                                            <h3>图片</h3>
+                                            <span>{`${visibleImages.length} 张，已手动遮挡 ${maskedImages} 张`}</span>
+                                        </div>
+                                        <span className="poster-hint">自动打码只处理文字。图片中的姓名、号码和二维码需要手动框选遮挡。</span>
+                                        <div className="poster-privacy-actions">
+                                            <button type="button" className="ghost-btn" onClick={() => setWorkflowStep('content')}><Images size={14} />手动遮挡</button>
+                                            {pendingImages > 0 ? (
+                                                <button type="button" className="ghost-btn" onClick={() => void onLoadVisibleImages()} disabled={loadingItems}>
+                                                    {loadingItems ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}
+                                                    {`载入图片（${Math.min(pendingImages, 9)}）`}
+                                                </button>
+                                            ) : null}
+                                            <button type="button" className="ghost-btn" onClick={() => void onDetectQr()} disabled={loadedImages === 0}><QrCode size={14} />查找二维码</button>
+                                        </div>
+                                        {qrNote ? <span className="poster-hint" role="status">{qrNote}</span> : null}
                                     </div>
-                                </div>
-
-                                <div className="poster-step-section">
-                                    <div className="poster-step-section-heading">
-                                        <strong>文字保护</strong>
-                                        <span>{options.redaction.enabled ? `${maskedCount} 处已在预览遮挡` : '请确认敏感信息是否可见'}</span>
-                                    </div>
-                                    <PosterRedactionPanel
-                                        options={options}
-                                        onChange={(patch) => setOptions((prev) => ({ ...prev, redaction: { ...prev.redaction, ...patch } }))}
-                                        matches={matches}
-                                        confirmRequired={!redactionConfirmSeen}
-                                        onConfirmDisable={() => setRedactionConfirmSeen(true)}
-                                    />
-                                </div>
-
-                                <div className="poster-step-section poster-image-privacy">
-                                    <div className="poster-step-section-heading">
-                                        <strong>图片保护</strong>
-                                        <span>{visibleImages.length > 0 ? `${maskedImages}/${visibleImages.length} 张已手动遮挡` : '当前没有可见图片'}</span>
-                                    </div>
-                                    <p className="poster-redaction-note">自动打码只识别文字。二维码、头像和图片中的姓名或号码，请在「内容」步骤的条目上用方框工具手动遮挡。</p>
-                                    <div className="poster-privacy-actions">
-                                        <button type="button" className="poster-mini-btn" onClick={() => setWorkflowStep('content')}>
-                                            <Images size={12} />编辑图片遮挡
-                                        </button>
-                                        <button type="button" className="poster-mini-btn" onClick={() => void onLoadVisibleImages()} disabled={loadingItems || pendingImages === 0}>
-                                            {loadingItems ? <Loader2 size={12} className="spin" /> : <Camera size={12} />}
-                                            {pendingImages > 0 ? `载入图片（${Math.min(pendingImages, 9)} 张）` : '图片已载入'}
-                                        </button>
-                                        <button type="button" className="poster-mini-btn" onClick={() => void onDetectQr()} disabled={loadedImages === 0}>
-                                            <QrCode size={12} />检测二维码
-                                        </button>
-                                    </div>
-                                    {qrNote ? <div className="poster-redaction-note" role="status">{qrNote}</div> : null}
-                                </div>
-
-                                <div className="poster-export-options">
-                                    <label className="poster-scale-control" title="导出像素倍率：3× 最清晰，文件也最大">
-                                        <span>PNG</span>
-                                        <select value={exportScale} disabled={exporting} onChange={(event) => setExportScale(Number(event.target.value) as 1 | 2 | 3)} aria-label="导出像素倍率">
-                                            <option value={1}>1×</option>
-                                            <option value={2}>2×</option>
-                                            <option value={3}>3×</option>
-                                        </select>
-                                    </label>
-                                    <button type="button" className="ghost-btn" disabled={exportDisabled} onClick={() => void runExport('clipboard')} title={dragging ? '拖动中不能抓图' : '复制第 1 页到剪贴板'}>
-                                        <ClipboardCopy size={14} />
-                                        复制到剪贴板
-                                    </button>
-
-                                </div>
-
-                                <div className="poster-final-check" data-safe={options.redaction.enabled}>
-                                    {options.redaction.enabled ? <ShieldCheck size={15} /> : <AlertTriangle size={15} />}
-                                    <div>
-                                        <strong>{options.redaction.enabled ? '自动打码已开启' : '自动打码已关闭'}</strong>
-                                        <span>{options.redaction.enabled ? `${summary.map((item) => `${item.label} ${item.count}`).join(' · ') || '当前内容未命中已选规则'}。导出倍率 ${exportScale}×。` : '手机号、微信 ID、证件号与昵称可能以原文出现在图片中。'}</span>
-                                    </div>
-                                </div>
-
-                                <div className="poster-mask-strip" data-enabled={!cost.over2s}>
-                                    {cost.over2s ? <AlertTriangle size={13} /> : <ShieldCheck size={13} />}
-                                    预计 {cost.pages} 页 · {cost.blocks} 块 · {cost.megapixels} Mpx · 约 {cost.estMs}ms
-                                    {cost.over2s ? '（较长的导出可减少条目数）' : ''}
-                                </div>
-
-                                <div className="poster-redaction-note poster-final-note">
-                                    {items.length === 0
-                                        ? '还没有内容。返回第 1 步载入会话、朋友圈动态或手写引用。'
-                                        : `画布宽 ${POSTER_WIDTH}px · ${pages.length} 页 · 当前预览已遮挡 ${maskedCount} 处。`}
-                                </div>
+                                ) : null}
                             </section>
                         ) : null}
                     </div>
 
                     <div className="poster-step-footer">
-                        <button type="button" className="poster-step-back" onClick={() => previousStep && setWorkflowStep(previousStep.id)} disabled={!previousStep}>
-                            <ArrowLeft size={14} />上一步
+                        {cost.over2s ? <span className="poster-hint">内容较多，导出可能需要几秒。</span> : null}
+                        <select className="ui-input" value={exportScale} disabled={exporting} title="图片清晰度" aria-label="图片清晰度" onChange={(event) => setExportScale(Number(event.target.value) as 1 | 2 | 3)}>
+                            <option value={1}>标准</option>
+                            <option value={2}>高清</option>
+                            <option value={3}>超清</option>
+                        </select>
+                        <button type="button" className="ghost-btn" disabled={exportDisabled} onClick={() => void runExport('clipboard')} title={pages.length > 1 ? '复制第 1 页' : '复制图片'}>
+                            <ClipboardCopy size={14} />复制
                         </button>
-                        <span className="poster-step-footer-count">{currentStepIndex + 1} / {POSTER_WORKFLOW_STEPS.length}</span>
-                        {nextStep ? (
-                            <button
-                                type="button"
-                                className="poster-step-next"
-                                disabled={workflowStep === 'content' && visibleItems.length === 0}
-                                onClick={() => setWorkflowStep(nextStep.id)}
-                            >
-                                {workflowStep === 'content' ? '继续：选择样式' : '继续：检查隐私'}
-                                <ArrowRight size={14} />
-                            </button>
-                        ) : (
-                            <button type="button" className="poster-step-next poster-step-export" disabled={exportDisabled} onClick={() => void runExport('save')}>
-                                {exporting ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-                                {exporting ? '导出中…' : `导出 PNG（${exportScale}×）`}
-                            </button>
-                        )}
+                        <button type="button" className="primary-btn poster-step-export" disabled={exportDisabled} onClick={() => void runExport('save')}>
+                            {exporting ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+                            {exporting ? '正在导出…' : '导出图片'}
+                        </button>
                     </div>
                 </section>
 
@@ -890,11 +786,11 @@ export default function PosterPage({ sourceRequest }: { sourceRequest?: PosterRe
                         ctx={renderCtx}
                         zoom={options.zoom}
                         onZoomChange={(zoom) => patchOptions({ zoom })}
-                        onMasked={setMaskedCount}
+                        onMasked={noop}
                         totalHeight={previewHeight}
                         busy={exporting}
-                        busyText={exportStage || '导出中，请勿切页（抓取在当前页面内进行）'}
-                        onStartContent={() => setWorkflowStep('content')}
+                        busyText={exportStage || '正在导出，请勿离开此页面'}
+                        onShowSample={showSample}
                     />
                 </div>
             </div>

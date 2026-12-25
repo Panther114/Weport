@@ -9,6 +9,7 @@
  */
 
 import { app } from 'electron'
+import { sessionKindOf } from '../../src/utils/sessionKind'
 import { registerCommands, type CommandResult, type CommandSpec } from './weportCommands'
 import { chatService } from './chatService'
 import { snsService } from './snsService'
@@ -16,6 +17,7 @@ import { analyticsService } from './analyticsService'
 import { groupAnalyticsService } from './groupAnalyticsService'
 import { connectorsService } from './connectors/connectorsService'
 import { weportAiService } from './weportAiService'
+import { latestAnswer } from './ai/turnAnswer'
 import { weCloneService } from './weCloneService'
 import { ConfigService } from './config'
 
@@ -48,10 +50,7 @@ function asInt(value: unknown, fallback: number, min: number, max: number): numb
   return Math.max(min, Math.min(max, n))
 }
 
-function sessionTypeOf(username: unknown): 'group' | 'official' | 'private' {
-  const id = String(username)
-  return id.endsWith('@chatroom') ? 'group' : id.startsWith('gh_') ? 'official' : 'private'
-}
+const sessionTypeOf = sessionKindOf
 
 /**
  * The last-resort text of a message.
@@ -366,12 +365,12 @@ export function registerCliCommands(): void {
         const consumer = (String(args.consumer || 'chat') as 'chat' | 'weclone' | 'webot')
         const result = await weportAiService.runChat(chatId, text, { consumer })
         if (!result.success) return { success: false, error: result.error }
+        // A stopped run reports success with a reason; its partial text is not an answer.
+        if (result.error) return { success: false, error: result.error }
         // The run streams; the persisted conversation is the authoritative answer.
         const stored = weportAiService.getChat(chatId)
-        const answer = [...((stored?.messages || []) as Array<{ role: string; content: string }>)]
-          .reverse()
-          .find((message) => message.role === 'assistant')
-        return { success: true, data: { chatId, answer: answer?.content || '' }, text: answer?.content || '' }
+        const answer = latestAnswer(stored?.messages || [])
+        return { success: true, data: { chatId, answer }, text: answer }
       },
     },
 
@@ -638,8 +637,8 @@ export function registerCliCommands(): void {
             const names = listed.clones.map((c) => c.displayName).filter(Boolean)
             return {
               success: false,
-              error: `没有名字包含「${wanted}」的本地克隆`,
-              hint: names.length ? `本机现有：${names.join('、')}` : '先在「WeClone」页面生成一个。',
+              error: `没有名字包含“${wanted}”的本地克隆`,
+              hint: names.length ? `本机现有：${names.join('、')}` : '先在“WeClone”页面生成一个。',
             }
           }
           matches.sort((a, b) => String(b.generatedAt || '').localeCompare(String(a.generatedAt || '')))

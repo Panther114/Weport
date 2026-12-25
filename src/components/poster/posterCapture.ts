@@ -211,7 +211,7 @@ export async function captureNode(node: HTMLElement, options: CaptureOptions = {
     // at 2×. Use the integer CSS border box so a 1080px poster is exactly 2160px.
     const width = node.offsetWidth
     const height = node.offsetHeight
-    if (width <= 0 || height <= 0) throw new Error('导出节点没有可抓取的布局尺寸')
+    if (width <= 0 || height <= 0) throw new Error('内容尚未排版完成，请重试')
     const canvas = await html2canvas(node, {
         // html2canvas parses both document backgrounds even for a nested page.
         // Keep Chromium's color(srgb ...) workspace tints out of the cloned canvas.
@@ -237,7 +237,7 @@ export async function captureNode(node: HTMLElement, options: CaptureOptions = {
     try {
         dataUrl = canvas.toDataURL('image/png')
     } catch (e) {
-        throw new Error(`canvas 被外部图片污染，无法导出（${String(e)}）—— 请关闭「真实头像」或换成已解密图片后重试`)
+        throw new Error(`部分图片无法导出（${String(e)}），请先载入图片后重试`)
     }
     return { dataUrl, width: canvas.width, height: canvas.height, bytes: dataUrlBytes(dataUrl) }
 }
@@ -312,7 +312,7 @@ export async function saveImage(payload: { dataUrl: string; fileName: string; di
         try {
             const result = await channel(payload)
             if (result?.success) return { success: true, path: result.path }
-            return { success: false, error: result?.error || '引擎未能写入文件' }
+            return { success: false, error: result?.error || '文件写入失败' }
         } catch (e) {
             return { success: false, error: String(e) }
         }
@@ -483,7 +483,7 @@ export async function capturePoster(input: PosterExportInput): Promise<PosterExp
         const area = scaledHeight * scaledWidth
         if (scaledHeight > SAFE_CANVAS_EDGE || area > SAFE_CANVAS_AREA) {
             warnings.push(
-                `第 ${page.index + 1} 页在 ${scale}× 下是 ${scaledWidth}×${scaledHeight}（${(area / 1_000_000).toFixed(0)} Mpx），超过 canvas 安全边界（单边 ${SAFE_CANVAS_EDGE}px / 面积 ${SAFE_CANVAS_AREA / 1_000_000}Mpx）：部分显卡驱动会给出被裁掉底部的图。把「分页上限」调小（建议 ≤ ${Math.floor(SAFE_CANVAS_EDGE / scale)}）或把导出倍率降到 1× 再试。`
+                `第 ${page.index + 1} 页过长，底部可能不完整。请减少内容，或选择较低的清晰度。`
             )
         }
     }

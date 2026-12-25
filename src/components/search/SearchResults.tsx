@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
-import { AlertTriangle, SearchX } from 'lucide-react'
+import { AlertTriangle, Search, SearchX } from 'lucide-react'
 import { EmptyState } from '../EmptyState'
 import { SearchResultRow } from './SearchResultRow'
 import { useHitAt, type HitsStore, type SearchRequestState } from '../../hooks/useSearchQuery'
@@ -128,14 +128,14 @@ export default function SearchResults(props: SearchResultsProps) {
   }
 
   if (!state.available) {
-    return <EmptyState icon={SearchX} title="搜索通道不可用" hint="当前版本未接入全局搜索，请升级或在设置中检查引擎状态" />
+    return <EmptyState icon={SearchX} title="搜索暂不可用" hint="搜索暂不可用，请更新 Weport" />
   }
 
   if (empty) {
     return state.searched ? (
       <EmptyState icon={SearchX} title="没有匹配的结果" hint="试试减少筛选条件，或换一个关键词" />
     ) : (
-      <EmptyState icon={SearchX} title="输入关键词开始搜索" hint="支持 标签: / 会话: / 发送者: / 从: / 到: / 类型: 这样的前缀条件" />
+      <EmptyState icon={Search} title="输入关键词开始搜索" hint="搜索范围是全部聊天。点“筛选”可以限定会话、日期与消息类型。" />
     )
   }
 

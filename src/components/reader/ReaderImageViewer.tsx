@@ -8,10 +8,10 @@
  * 2. **预取**：只解密「当前 ± 1」三张（V12 §3 的"灯箱预取相邻 N 张"）。整会话的
  *    图片一次性解密会把几 GB 的 base64 顶进渲染进程，绝对不能那么做。
  *
- * 未就绪的相邻图传空 `src`：灯箱渲染一块空白，几十毫秒后 IPC 回来就补上。
+ * 未就绪的图标记为 pending：查看器显示加载状态，IPC 回来后替换。
  */
 import { lazy, Suspense, useMemo } from 'react'
-import { X } from 'lucide-react'
+import type { SnsPreviewItem } from '../../utils/snsMedia'
 import type { ReaderMessage } from './readerTypes'
 import { useReaderImage } from './MessageBlocks'
 
@@ -42,24 +42,20 @@ export function ReaderImageViewer({ images, index, onIndex, onClose }: ReaderIma
     if (current && currentState.url) resolved.set(current.key, currentState.url)
     if (previous && previousState.url) resolved.set(previous.key, previousState.url)
     if (next && nextState.url) resolved.set(next.key, nextState.url)
-    return images.map((image) => ({ src: resolved.get(image.key) || '' }))
-  }, [images, current, previous, next, currentState.url, previousState.url, nextState.url])
+    return images.map((image): SnsPreviewItem => {
+      const src = resolved.get(image.key)
+      if (src) return { id: image.key, src, isVideo: false }
+      return { id: image.key, isVideo: false, pending: image !== current || !currentState.error, error: image === current ? currentState.error : undefined }
+    })
+  }, [images, current, previous, next, currentState.url, currentState.error, previousState.url, nextState.url])
 
   if (!current) return null
 
   return (
     <>
-      {currentState.error && !currentState.url && (
-        <div className="reader-viewer-error" role="alert">
-          <span>{currentState.error}</span>
-          <button type="button" className="icon-btn-ghost" onClick={onClose} title="关闭">
-            <X size={16} />
-          </button>
-        </div>
-      )}
       <Suspense fallback={<div className="reader-viewer-loading">正在打开图片查看器…</div>}>
         <SnsPreviewLightbox
-          items={items.map((item) => ({ src: item.src, isVideo: false }))}
+          items={items}
           index={safeIndex}
           onClose={onClose}
           onNavigate={(nextIndex) => {

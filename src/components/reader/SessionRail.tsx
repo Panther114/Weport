@@ -9,7 +9,7 @@
  * 注解的真实状态在 `annotations:list` 的返回里（`src/hooks/useAnnotations.ts`）。
  */
 import { memo } from 'react'
-import { Bell, BellOff, Star } from 'lucide-react'
+import { Bell, BellOff, Search, Star } from 'lucide-react'
 import { Virtuoso } from 'react-virtuoso'
 import { Avatar } from '../Avatar'
 import type { ReaderSession, ReaderSessionKind } from './readerTypes'
@@ -132,13 +132,10 @@ export const SessionRail = memo(function SessionRail({
   return (
     <aside className="reader-rail" aria-label="会话列表">
       <div className="reader-rail-head">
-        <input
-          className="filter-input reader-rail-search"
-          value={keyword}
-          onChange={(event) => onKeyword(event.target.value)}
-          placeholder="搜索会话名 / wxid"
-          aria-label="搜索会话"
-        />
+        <label className="ui-search reader-rail-search">
+          <Search size={14} aria-hidden="true" />
+          <input value={keyword} onChange={(event) => onKeyword(event.target.value)} placeholder="搜索会话" aria-label="搜索会话" />
+        </label>
         <div className="ui-segmented reader-rail-filters" role="group" aria-label="会话类型">
           {KIND_FILTERS.map((option) => (
             <button
@@ -152,8 +149,8 @@ export const SessionRail = memo(function SessionRail({
           ))}
         </div>
         {!annotationsReady && (
-          <div className="reader-rail-note" title="annotations:list 未接线，标签与收藏无法读取">
-            注解通道未接入：标签 / 收藏暂不显示
+          <div className="reader-rail-note" title="标签与收藏暂时无法读取">
+            标签与收藏暂时无法读取
           </div>
         )}
       </div>
@@ -162,7 +159,7 @@ export const SessionRail = memo(function SessionRail({
         {loading && sessions.length === 0 && <div className="reader-hint">正在读取会话…</div>}
         {!loading && error && <div className="reader-hint reader-hint-error">读取会话失败：{error}</div>}
         {!loading && !error && sessions.length === 0 && (
-          <div className="reader-hint">没有匹配的会话（先到「连接微信」页完成连接与密钥）</div>
+          <div className="reader-hint">没有会话，请先连接微信</div>
         )}
         {sessions.length > 0 && (
           <Virtuoso

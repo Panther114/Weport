@@ -96,7 +96,7 @@ export function classifyContainerAccessError(error: unknown): { state: MacDiagno
   if (code === 'EPERM' || code === 'EACCES' || /operation not permitted/i.test(message)) {
     return {
       state: 'fail',
-      detail: '没有权限读取微信的数据目录。请在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选 Weport，然后重启 Weport。',
+      detail: '没有权限读取微信的数据目录。请在“系统设置 → 隐私与安全性 → 完全磁盘访问权限”中勾选 Weport，然后重启 Weport。',
     }
   }
   if (code === 'ENOENT') {

@@ -34,7 +34,7 @@ export const POSTER_TEMPLATES: PosterTemplateDef[] = [
     {
         id: 'long',
         name: '长图',
-        hint: '整段对话竖排拼接，可读性优先；超过画布上限自动分页',
+        hint: '完整对话从上到下排列',
         preview: 'long',
         relevant: { bubble: true, avatar: true, timestamp: true, crop: false, reorder: true, media: true },
         defaults: {
@@ -49,8 +49,8 @@ export const POSTER_TEMPLATES: PosterTemplateDef[] = [
     },
     {
         id: 'quote',
-        name: '引用卡',
-        hint: '单条消息大字排版，适合语录；只取第一条可见消息',
+        name: '单句',
+        hint: '放大显示第一条消息',
         preview: 'quote',
         relevant: { bubble: false, avatar: false, timestamp: false, crop: false, reorder: false, media: true },
         defaults: {
@@ -65,8 +65,8 @@ export const POSTER_TEMPLATES: PosterTemplateDef[] = [
     },
     {
         id: 'grid9',
-        name: '九宫格拼贴',
-        hint: '最多 9 张图，3×3 拼贴；每格可裁剪与遮挡',
+        name: '九宫格',
+        hint: '最多 9 张图片拼在一起',
         preview: 'grid',
         relevant: { bubble: false, avatar: false, timestamp: false, crop: true, reorder: true, media: true },
         defaults: {
@@ -81,8 +81,8 @@ export const POSTER_TEMPLATES: PosterTemplateDef[] = [
     },
     {
         id: 'summary',
-        name: '小结卡',
-        hint: '复用分析页的统计形状：总量 / 收发 / 活跃天数',
+        name: '统计',
+        hint: '消息数量与活跃天数',
         preview: 'summary',
         relevant: { bubble: false, avatar: true, timestamp: false, crop: false, reorder: false, media: false },
         defaults: {

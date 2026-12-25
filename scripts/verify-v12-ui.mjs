@@ -109,12 +109,16 @@ try {
     await page.mouse.wheel(0, 1600)
     await page.waitForTimeout(350)
     if (JSON.stringify(await scrollState()) !== JSON.stringify(before)) throw new Error('Wheel over navigation moved layout at ' + height)
-    await page.mouse.move(650, 250)
+    // The export settings column scrolls on its own; the page and its start button stay put.
+    await page.mouse.move(900, 250)
     await page.mouse.wheel(0, 900)
     // mouse.wheel acknowledges dispatch, not completed compositor scrolling.
     // On macOS 26 the movement can arrive after the former fixed 350ms delay.
-    await page.waitForFunction(before => document.querySelector('.workspace').scrollTop > before,
-      before.workspace, { timeout: 5000, polling: 100 })
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('.export-side')
+      return panel.scrollTop > 0 || panel.scrollHeight <= panel.clientHeight + 1
+    }, null, { timeout: 5000, polling: 100 })
+    if (!(await page.getByRole('button', { name: '开始导出', exact: true }).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))) throw new Error('Start export left the viewport at ' + height)
     await capture('nav-fixed-' + height)
   }
   await tab('连接微信')
@@ -165,7 +169,7 @@ try {
   await page.getByTitle('收藏这个会话', { exact: true }).click()
   await page.getByTitle('取消收藏这个会话', { exact: true }).waitFor()
   await tab('导出数据')
-  if (await page.getByRole('button', { name: '仅选中', exact: true }).getAttribute('aria-pressed') !== 'true') throw new Error('Fresh export must default to selected-only')
+  if (await page.getByRole('button', { name: '开始导出', exact: true }).isEnabled()) throw new Error('Export must stay disabled until a chat is selected')
   await page.locator('.export-session-favorite[aria-pressed="true"]').first().waitFor()
   await page.getByRole('group', { name: '会话类型', exact: true }).getByRole('button', { name: '收藏', exact: true }).click()
   if (!(await page.locator('.export-session-favorite[aria-pressed="true"]').count())) throw new Error('Reader favorites did not reach the export picker')
@@ -196,17 +200,18 @@ try {
   await page.locator('.reader-row-wrap[data-active="true"]').waitFor()
   await capture('search-exact-reader')
   await tab('海报')
-  const workflow = page.locator('.poster-workflow-step')
-  if (await workflow.count() !== 3 || await page.locator('.poster-workflow-step[data-step="content"]').getAttribute('aria-current') !== 'step') {
-    throw new Error('Poster must open on the first content step')
+  await page.locator('.poster-workflow-step').first().waitFor()
+  if (await page.locator('.poster-workflow-step').count() !== 3 || await page.locator('.poster-workflow-step[data-step="content"]').getAttribute('aria-pressed') !== 'true') {
+    throw new Error('Poster must open on the content tab: ' + await page.locator('.poster-steps').innerHTML())
   }
   if (!(await page.locator('.poster-preview-empty').isVisible())) throw new Error('Empty poster preview must explain how to start')
-  const continueWithoutContent = page.locator('.poster-step-footer .poster-step-next')
-  if (!(await continueWithoutContent.isDisabled())) throw new Error('Poster must not advance with no visible content')
+  if (!(await page.locator('.poster-step-export').isDisabled())) throw new Error('Poster must not export with no visible content')
   const sourceTabs = page.locator('.poster-src-tabs > button')
   if (await sourceTabs.count() !== 3) throw new Error('Poster must expose chat, Moments, and manual quote sources')
+  await page.locator('.poster-session-row').first().click()
+  await page.locator('.pp-bubble').first().waitFor({ timeout: 15000 })
   const fitButton = page.locator('.poster-fit-toggle')
-  await assertPosterFits('at laptop startup')
+  await assertPosterFits('after the first chat')
   await page.getByRole('button', { name: '放大预览' }).click()
   const manualZoom = (await posterFitMetrics())?.zoom
   if (!manualZoom || (await fitButton.getAttribute('aria-pressed')) !== 'false') throw new Error('Explicit zoom did not leave fit mode')
@@ -228,42 +233,34 @@ try {
   })
   await page.waitForTimeout(120)
   await assertPosterFits('after fit-mode resize')
-  await page.locator('.poster-session-row').first().click()
-  const advancedFilters = page.locator('.poster-advanced-filters')
-  await advancedFilters.locator('summary').click()
-  await page.getByLabel('条数上限', { exact: true }).fill('60')
-  await advancedFilters.locator('summary').click()
-  if (await advancedFilters.getAttribute('open') !== null) throw new Error('Poster filters did not collapse')
-  await page.getByRole('button', { name: /载入「.*」的消息/ }).click()
-  await page.locator('.pp-bubble').first().waitFor({ timeout: 15000 })
   if ((await page.locator('.poster-item-row').count()) === 0) throw new Error('Seeded chat messages did not reach the poster item editor')
   await capture('poster-populated')
 
   // Follow the visible workflow and exercise the inline template controls.
-  await page.locator('.poster-step-footer .poster-step-next').click()
+  await page.locator('.poster-workflow-step[data-step="style"]').click()
   const templateCards = page.locator('.poster-template-card')
   if (await templateCards.count() !== 4) throw new Error('Poster design step must show all four templates')
-  const gridTemplate = templateCards.filter({ hasText: '九宫格拼贴' })
+  const gridTemplate = templateCards.filter({ hasText: '九宫格' })
   await gridTemplate.click()
   if (await gridTemplate.getAttribute('aria-pressed') !== 'true') throw new Error('Poster template selection did not update')
   await templateCards.filter({ hasText: '长图' }).click()
   await page.getByLabel('标题', { exact: true }).fill('验收海报')
   await page.locator('.poster-stage .pp-title').filter({ hasText: '验收海报' }).waitFor({ timeout: 10000 })
-  await page.getByLabel('个人模板名称').fill('验收模板')
+  await page.locator('.poster-saved > summary').click()
+  await page.getByLabel('样式名称').fill('验收模板')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.locator('.poster-saved-template-list').getByText('验收模板').waitFor()
   await capture('poster-style-step')
 
-  await page.locator('.poster-step-footer .poster-step-next').click()
-  await page.locator('.poster-final-check strong').waitFor()
-  if (!(await page.getByRole('button', { name: '已开启', exact: true }).isVisible())) throw new Error('Poster privacy step must show the default redaction state')
-  await page.getByRole('button', { name: '已开启', exact: true }).click()
+  await page.locator('.poster-workflow-step[data-step="privacy"]').click()
+  const redaction = page.getByRole('checkbox', { name: '自动遮住文字中的隐私信息' })
+  if (!(await redaction.isChecked())) throw new Error('Poster redaction must be on by default')
+  await redaction.click()
   await page.locator('.modal.danger').getByRole('button', { name: '保持开启' }).click()
-  if (!(await page.getByRole('button', { name: '已开启', exact: true }).isVisible())) throw new Error('Poster redaction confirmation did not preserve the safe default')
+  if (!(await redaction.isChecked())) throw new Error('Poster redaction confirmation did not preserve the safe default')
   await capture('poster-privacy-step')
 
-  // PNG export follows the final privacy step; the duplicate header action was removed.
-  await page.locator('.poster-step-footer').getByRole('button', { name: /导出 PNG/ }).click()
+  await page.locator('.poster-step-footer').getByRole('button', { name: /导出图片/ }).click()
   let payloads = []
   for (let i = 0; i < 100 && !payloads.length; i++) {
     await page.waitForTimeout(300)
@@ -272,7 +269,7 @@ try {
     payloads = await app.evaluate(() => globalThis.__weportQaExports)
   }
   if (!payloads.length) throw new Error('Poster export did not produce a PNG')
-  await page.getByText(/已保存 \d+ 张：/).waitFor({ timeout: 30000 })
+  await page.getByText(/已保存 \d+ 张海报/).waitFor({ timeout: 30000 })
   const bytes = Buffer.from(String(payloads[0].dataUrl).split(',')[1], 'base64')
   if (bytes.subarray(1, 4).toString() !== 'PNG') throw new Error('Expected PNG capture')
   writeFileSync(join(out, 'exported-poster.png'), bytes)
@@ -282,26 +279,27 @@ try {
 
   // Moments uses the seeded timeline and image proxy; manual quotes are local-only.
   await page.locator('.poster-workflow-step[data-step="content"]').click()
-  await page.locator('.poster-src-tabs button[data-source="sns"]').click()
-  await page.getByRole('button', { name: '载入朋友圈动态', exact: true }).click()
-  await page.getByText(/已载入 \d+ 条朋友圈动态/).waitFor({ timeout: 15000 })
+  const pickSource = async (source) => {
+    if (await page.locator('.poster-items-panel').isVisible()) await page.locator('.poster-items-panel .poster-section-title .ui-link').click()
+    await page.locator(`.poster-src-tabs button[data-source="${source}"]`).click()
+  }
+  await pickSource('sns')
+  await page.getByRole('button', { name: '读取最近 30 条动态', exact: true }).click()
+  await page.locator('.poster-item-row').first().waitFor({ timeout: 15000 })
   const momentsCount = await page.locator('.poster-item-row').count()
   if (momentsCount === 0 || (await page.locator('.pp-page').count()) === 0) throw new Error('Seeded Moments did not reach the poster preview')
   await capture('poster-moments')
 
-  await page.locator('.poster-src-tabs button[data-source="manual"]').click()
-  await page.getByLabel('引用文本').fill('验收手写引用：我的号码是 13800138000。')
-  await page.getByLabel('引用署名').fill('验收用户')
+  await pickSource('manual')
+  await page.getByLabel('文字内容').fill('验收手写引用：我的号码是 13800138000。')
+  await page.getByLabel('署名').fill('验收用户')
   await page.getByRole('button', { name: '加入海报', exact: true }).click()
   await page.locator('.poster-item-row').filter({ hasText: '验收手写引用' }).waitFor()
   await page.locator('.pp-page').getByText('验收手写引用').waitFor({ timeout: 10000 })
   if ((await page.locator('.pp-mask').count()) === 0) throw new Error('Default redaction did not mask the seeded manual phone number')
   await capture('poster-manual-quote')
 
-  await page.locator('.poster-src-tabs button[data-source="session"]').click()
-  await page.locator('.poster-step-footer .poster-step-next').click()
-  await page.locator('.poster-step-footer .poster-step-next').click()
-  await page.locator('.poster-workflow-step[data-step="content"]').click()
+  await pickSource('session')
   await tab('诊断')
   await page.locator('.dx-page').waitFor()
   await page.locator('.dx-check').first().waitFor()
@@ -339,10 +337,10 @@ try {
           clippedSearchCards: [...document.querySelectorAll('.sp-rail-sec')].filter(card => card.scrollHeight > card.clientHeight + 2).length,
           exportColumnsOverlap: Boolean(exportPicker && exportSettings && innerWidth > 760 && exportPicker.right > exportSettings.left + 1),
           clippedExportControls: [...document.querySelectorAll('.export-side .ui-field, .export-side .opt-row, .export-main .export-session-picker-toolbar')]
-            .filter(control => control.scrollWidth > control.clientWidth + 2).length,
+            .filter(control => control.scrollWidth > control.clientWidth + 2).map(control => `${control.className} ${control.scrollWidth}>${control.clientWidth} ${control.textContent.slice(0, 40)}`),
         }
       })
-      if (structure.readerGap > 20 || structure.aiOverflow > 2 || structure.clippedSearchCards || structure.exportColumnsOverlap || structure.clippedExportControls) throw new Error(`Clipped page structure: ${label.trim()} at ${width}px ${JSON.stringify(structure)}`)
+      if (structure.readerGap > 20 || structure.aiOverflow > 2 || structure.clippedSearchCards || structure.exportColumnsOverlap || structure.clippedExportControls.length) throw new Error(`Clipped page structure: ${label.trim()} at ${width}px ${JSON.stringify(structure)}`)
       await capture(`${width}-${label.trim().replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-')}`)
     }
 
@@ -365,20 +363,17 @@ try {
       }
       return {
         viewportWidth: innerWidth,
-        editor: read('.poster-workflow-column'),
+        editor: read('.poster-side-panel'),
         stepScroll: read('.poster-step-scroll'),
         source: read('.poster-src'),
         preview: read('.poster-preview-pane'),
         canvas: read('.poster-stage'),
-        workflowSteps: [...document.querySelectorAll('.poster-workflow-step')].map(button => ({
-          step: button.dataset.step,
-          iconColor: getComputedStyle(button.querySelector('.poster-flow-icon svg')).color,
-        })),
         sourceTabs: [...document.querySelectorAll('.poster-src-tabs > button')].map(button => {
           const rect = button.getBoundingClientRect()
           return { left: rect.left, right: rect.right, width: rect.width, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth }
         }),
-        loadAction: read('.poster-src > button:not(.poster-more-sessions)'),
+        exportAction: read('.poster-step-export'),
+        viewportHeight: innerHeight,
       }
     })
     const { editor, stepScroll, source, preview, canvas } = posterLayout
@@ -392,8 +387,7 @@ try {
     if (posterLayout.sourceTabs.length !== 3 || posterLayout.sourceTabs.some(button => button.left < source.left || button.right > source.right + 1 || button.scrollWidth > button.clientWidth + 1)) {
       throw new Error(`Poster source selector clipped at ${width} DIP: ${JSON.stringify(posterLayout)}`)
     }
-    if (!posterLayout.loadAction || posterLayout.loadAction.bottom > source.bottom + 2) throw new Error(`Poster load action hidden below source pane at ${width} DIP`)
-    if (new Set(posterLayout.workflowSteps.map(step => step.iconColor)).size !== 3) throw new Error(`Poster workflow icons lost their color palette at ${width} DIP`)
+    if (!posterLayout.exportAction || posterLayout.exportAction.bottom > posterLayout.viewportHeight) throw new Error(`Poster export button left the viewport at ${width} DIP`)
     const stacked = width <= 700
     const overlaps = stacked ? editor.bottom > preview.top + 2 : editor.right > preview.left + 2
     if (overlaps) throw new Error(`Poster inspector and preview overlap at ${width} DIP: ${JSON.stringify(posterLayout)}`)

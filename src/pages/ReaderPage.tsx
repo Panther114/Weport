@@ -24,6 +24,7 @@
  * - 页面不订阅导出进度（铁律 3），切页不会丢进度也不会重渲染。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { sessionKindOf } from '../utils/sessionKind'
 import { AlertTriangle, Lock, Search } from 'lucide-react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { useAnnotations } from '../hooks/useAnnotations'
@@ -108,7 +109,7 @@ function OlderHeader({ context }: { context?: HeaderContext }) {
   return (
     <div className="reader-older" data-state={state.loading ? 'loading' : state.hasMore ? 'more' : 'end'}>
       {state.channelMissing
-        ? '引擎未提供历史分页通道'
+        ? '暂时无法读取消息'
         : state.loading
           ? '正在加载更早的消息…'
           : state.hasMore
@@ -190,7 +191,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
   const filteredSessions = useMemo(() => {
     const needle = sessionKeyword.trim().toLowerCase()
     return sessions.filter((session) => {
-      if (kind !== 'all' && session.kind !== kind) return false
+      if (kind === 'all' ? session.kind === 'official' : session.kind !== kind) return false
       if (!needle) return true
       return `${session.name} ${session.id} ${session.summary}`.toLowerCase().includes(needle)
     })
@@ -301,7 +302,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
       if (jump) {
         targetIndex = exactMessageKey ? initial.messages.findIndex((message) => message.key === exactMessageKey) : -1
         setActiveHitKey(targetIndex >= 0 ? initial.messages[targetIndex].key : '')
-        if (targetIndex < 0) setMessagesError(identityError || '已载入附近消息，但没有匹配到搜索命中；索引可能已过期。')
+        if (targetIndex < 0) setMessagesError(identityError || '未能定位到这条消息，搜索索引可能已过期。')
       } else {
         setActiveHitKey('')
       }
@@ -349,7 +350,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
       session = {
         id: openRequest.sessionId,
         name: openRequest.sessionName || openRequest.sessionId,
-        kind: openRequest.sessionId.endsWith('@chatroom') ? 'group' : 'private',
+        kind: sessionKindOf(openRequest.sessionId),
         lastAt: targetMilliseconds(openRequest.ts),
         messageCount: null,
         unreadCount: 0,
@@ -561,7 +562,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     setLocked(chosen.map((message) => message.key), true)
     setPickMode(false)
     setPicked([])
-    setLockNote(`已锁定 ${chosen.length} 条消息。可以在「设置 → 隐私 → 已锁定」中解除。`)
+    setLockNote(`已锁定 ${chosen.length} 条消息。可以在“设置 → 隐私 → 已锁定”中解除。`)
   }, [messages, picked, selected, setLocked])
   const lockChat = useCallback(async () => {
     const api = window.electronAPI?.privacy
@@ -572,7 +573,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     setSessions((current) => current.filter((session) => session.id !== selected.id))
     setSelectedId('')
     setMessages([])
-    setLockNote(`已锁定「${selected.name}」。它不再出现在列表中，可以在「设置 → 隐私 → 已锁定」中打开或解除。`)
+    setLockNote(`已锁定“${selected.name}”。它不再出现在列表中，可以在“设置 → 隐私 → 已锁定”中打开或解除。`)
   }, [selected])
   const unlockChat = useCallback(async () => {
     const api = window.electronAPI?.privacy
@@ -580,7 +581,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     const result = await api.unlockSessions([selected.id])
     if (!result?.success) { setLockNote(result?.error || '解除锁定没有保存，请重试'); return }
     setSessions((current) => current.map((session) => session.id === selected.id ? { ...session, privacyLocked: undefined } : session))
-    setLockNote(`已解除锁定「${selected.name}」`)
+    setLockNote(`已解除锁定“${selected.name}”`)
     void refreshSessions()
   }, [refreshSessions, selected])
   useEffect(() => {
@@ -718,11 +719,11 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
         {!selected && (
           <div className="reader-empty">
             <Search size={22} />
-            <div className="reader-empty-title">选一个会话开始读</div>
+            <div className="reader-empty-title">选择一个会话</div>
             <div className="reader-empty-hint">
-              在左侧按名称搜索或按会话类型筛选。
+              从左侧列表中选择要阅读的聊天。
             </div>
-            {gapText && <div className="reader-empty-gap">{gapText}</div>}
+            {gapText && <div className="reader-empty-gap">部分内容暂时无法读取，请更新 Weport。</div>}
           </div>
         )}
 
@@ -730,12 +731,9 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
           <div className="reader-gap" role="alert">
             <AlertTriangle size={18} />
             <div>
-              <div className="reader-gap-title">引擎尚未接入消息分页通道</div>
+              <div className="reader-gap-title">暂时无法读取消息</div>
               <div className="reader-gap-body">
-                阅读器需要 `chat:getMessages(sessionId, offset, limit, startTime?, endTime?)`
-                （对应 `chatService.getMessages`，`electron/services/chatService.ts:2613`）才能翻历史。
-                在它接线之前，这一页不会拿 `chat:getNewMessages` 冒充历史 —— 那个通道给的是"某个时间点
-                之后的前 N 条"，不是最新的一批。
+                当前版本缺少读取聊天记录的组件，请重新安装 Weport。
               </div>
               {messagesError && <div className="reader-gap-error">{messagesError}</div>}
               <button type="button" className="secondary-btn" onClick={() => void loadFirstPage(selected.id, null)}>

@@ -39,7 +39,7 @@ export async function verifyPackagedMomentsImage(userData: string) {
     const fixture = Object.create(Object.getPrototypeOf(snsService))
     const cachePath = join(root, 'fixture.png')
     Object.assign(fixture, { getCacheFilePath: () => cachePath, normalizeCacheUrl: (url: string) => url,
-      migrateLegacyCacheFile: () => {}, rememberFailedResource: () => {} })
+      migrateLegacyCacheFile: () => {}, rememberFailedResource: () => {}, mediaIndex: { find: () => undefined } })
     const result = await fixture.fetchAndDecryptImage('https://weport-fixture.invalid/image', key)
     if (!result.success || !result.data?.equals(png) || !readFileSync(cachePath).equals(png)) throw new Error('Packaged SNS image decryption failed')
     const size = nativeImage.createFromBuffer(result.data).getSize()

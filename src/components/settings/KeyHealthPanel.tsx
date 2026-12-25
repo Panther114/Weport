@@ -179,7 +179,7 @@ export default function KeyHealthPanel({ accountDir, onChanged, blockers }: KeyH
     if (confirmCopy !== entry.kind) {
       // 二次确认：指纹虽然不足以还原密钥，但仍是"这把密钥的身份"，不静默外带
       setConfirmCopy(entry.kind)
-      setNotice('再点一次「复制指纹」确认复制（复制的是掩码指纹，不是完整密钥）。')
+      setNotice('再点一次“复制指纹”确认复制（复制的是掩码指纹，不是完整密钥）。')
       return
     }
     try {
@@ -249,7 +249,7 @@ export default function KeyHealthPanel({ accountDir, onChanged, blockers }: KeyH
           <Loader2 size={13} className="wkh-spin" /> 正在逐个检查数据库密钥是否匹配…
         </p>
       ) : databases.length === 0 ? (
-        <p className="wkh-empty">还没有可检查的数据库。请先在「连接微信」里选择微信数据目录。</p>
+        <p className="wkh-empty">还没有可检查的数据库。请先在“连接微信”里选择微信数据目录。</p>
       ) : (
         <ul className="wkh-list">
           {databases.map((entry) => {

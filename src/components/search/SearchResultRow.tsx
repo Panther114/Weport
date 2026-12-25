@@ -119,7 +119,7 @@ function SearchResultRowInner({ hit, selected, tags, favorite, onOpen, onCreateP
                 type="button"
                 className="sp-tag"
                 data-tone={tagTone(tag)}
-                title={`按标签「${tag}」筛选`}
+                title={`按标签“${tag}”筛选`}
                 onClick={(event) => {
                   event.stopPropagation()
                   onTagClick?.(tag)

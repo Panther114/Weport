@@ -765,8 +765,8 @@ export class ImageDecryptService {
   private describeMissingImageKeyHint(wxid: string): string {
     const account = wxid ? `当前账号 ${wxid} 尚未保存图片密钥。` : '当前账号尚未保存图片密钥。'
     const steps = process.platform === 'win32'
-      ? '请回到导出页勾选「导出图片」，点击「获取图片密钥」并等待完成后再导出。'
-      : '请在导出页勾选「导出图片」，点击「获取图片密钥」——Weport 会从微信的 kvcomm 缓存推导密钥，不需要附加微信进程。'
+      ? '请回到导出页勾选“导出图片”，点击“获取图片密钥”，完成后再导出。'
+      : '请在导出页勾选“导出图片”，点击“获取图片密钥”。'
     const fallback = process.platform === 'darwin'
       ? '若缓存读取失败：保持微信已登录并打开几张图片大图，并在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中允许 Weport，然后重新获取。'
       : '若失败：保持微信已登录并打开几张图片后重试。'
@@ -775,6 +775,21 @@ export class ImageDecryptService {
 
   private resolveAccountDir(dbPath: string, wxid: string): string | null {
     return this.configService.getAccountDir(dbPath, wxid)
+  }
+
+  /** 当前账号目录与密钥下解密一个本地图片文件；密钥缺失或解不出图片时返回 null。 */
+  async decryptLocalImage(locate: (accountDir: string) => string | null): Promise<Buffer | null> {
+    const accountDir = this.resolveCurrentAccountDir()
+    const file = accountDir ? locate(accountDir) : null
+    if (!file) return null
+    const { xorKey, aesKey } = this.getConfiguredImageKeys()
+    const text = String(xorKey ?? '').trim()
+    const xor = typeof xorKey === 'number' ? xorKey : parseInt(text, /^0x/i.test(text) ? 16 : 10)
+    if (Number.isNaN(xor)) return null
+    const plain = await this.tryDecryptDatWithNative(file, xor, String(aesKey || '').trim() || undefined)
+    if (!plain) return null
+    const { data } = await this.unwrapWxgf(plain.data)
+    return this.detectImageExtension(data) ? data : null
   }
 
   private resolveCurrentAccountDir(): string | null {

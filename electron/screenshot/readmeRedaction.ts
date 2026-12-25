@@ -301,7 +301,8 @@ export function redactReadmeValue(value: unknown, key = '', group = false, depth
     for (const [k, v] of Object.entries(obj)) {
       // 群会话对象里的 displayName 是群名；群成员 / 发送者字段仍是人名
       const nameIsGroup = groupHere && (k === 'displayName' || k === 'remark' || k === 'nickName' || k === 'name' || k === 'groupName')
-      out[k] = redactReadmeValue(v, k, nameIsGroup || (group && k === key), depth + 1)
+      const isReference = k === 'label' && typeof v === 'string' && typeof obj.id === 'string' && /^(group|private|official)$/.test(String(obj.kind))
+      out[k] = isReference ? pseudonym(v, obj.kind === 'group') : redactReadmeValue(v, k, nameIsGroup || (group && k === key), depth + 1)
     }
     questionMode = outerQuestion
     return out

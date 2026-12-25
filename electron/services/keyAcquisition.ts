@@ -216,7 +216,7 @@ export function describeAcquisitionFailure(args: {
   if (args.reasons.scan) lines.push(`免登录扫描：${args.reasons.scan}`)
   else if (!args.plan.scanSupported && args.plan.notes.length > 0) lines.push(`免登录扫描：${args.plan.notes[0]}`)
   if (args.plan.steps.includes('hook') && args.reasons.hook) lines.push(`登录捕获：${args.reasons.hook}`)
-  lines.push('可以在「连接微信」中粘贴 64 位数据库密钥；也可以完全退出微信后重新打开，再试一次自动获取。')
+  lines.push('可以在“连接微信”中粘贴 64 位数据库密钥；也可以完全退出微信后重新打开，再试一次自动获取。')
   return lines.join('\n')
 }
 

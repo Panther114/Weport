@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useEscape } from '../../utils/useEscape'
 import {
   CheckCircle2,
   ChevronDown,
@@ -27,7 +28,7 @@ import type { AiAction, ProviderCatalogEntry, ProviderModelMetadata, ProviderPro
  * 这份样式**必须由本组件自己引入**。
  *
  * 它原来只被 `WeportAiPanel.tsx` 引入，而两个组件都是 `React.lazy` 的独立 chunk：
- * 用户从「设置 → AI 服务」直接进来（没先进过 WeportAI 页）时，`providerProfiles.css`
+ * 用户从“设置 → AI 服务”直接进来（没先进过 WeportAI 页）时，`providerProfiles.css`
  * 根本没被加载 —— `.ai-profile-layout` 的栅格、`.ai-add-*` 弹层、表单行全部失效，
  * 面板塌成一堆没排版的输入框，弹窗掉到页面最下面（实测：`position:fixed` 缺失时
  * 一个 780×906 的 dialog 落在 y=650 处，正好在视口之外）。用户报的「AI 提供商 UI 坏掉」
@@ -39,7 +40,7 @@ export const TOOL_LABELS: Array<[string, string]> = [
   ['list_sessions', '会话列表'],
   ['get_social_overview', '社交活动概览'],
   ['get_relationship_candidates', '关系候选多维筛选'],
-  ['sample_session_history', '早中近期分层抽样'],
+  ['sample_session_history', '按时间分段抽样'],
   ['review_prior_analyses', '回顾既往分析'],
   ['get_group_members', '群成员名单'],
   ['read_session_messages', '读取会话消息'],
@@ -239,7 +240,7 @@ export default function AiSettingsModal({
       const catalogEntry = catalog.find((c) => c.id === addDraft.providerId)
       const needsKey = catalogEntry ? catalogEntry.apiKeyOptional !== true : true
       if (needsKey && !addDraft.apiKey.trim()) {
-        setAddError('请填写 API key（本地服务除外）')
+        setAddError('请填写 API 密钥（本机服务除外）')
         return
       }
       if (!addDraft.model.trim()) {
@@ -492,7 +493,7 @@ export default function AiSettingsModal({
     setActions((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)))
   }
 
-  // 主体单独拎出来，因为这个面板有两种挂载方式：「设置 → AI 服务」内联（provider
+  // 主体单独拎出来，因为这个面板有两种挂载方式：“设置 → AI 服务”内联（provider
   // 配置只允许在设置里改）和 WeportAI 页里的快捷弹窗。二者共用同一份状态与逻辑。
   const body = (
     <>
@@ -501,7 +502,7 @@ export default function AiSettingsModal({
         <div className="ai-profile-layout">
           <section className="ai-settings-section ai-provider-block" aria-label="AI 服务列表">
             <div className="ai-settings-sec-head">
-              <KeyRound size={13} /> AI 服务
+              <KeyRound size={13} /> 已添加的服务
               <span className="ai-sec-hint">
                 {profiles.length > 0 ? `${profiles.length} 个 · 密钥只保存在本机` : '还没有添加'}
               </span>
@@ -601,21 +602,23 @@ export default function AiSettingsModal({
           </section>
         </div>
 
-        <div className="ai-settings-section"><div className="ai-settings-sec-head"><FolderOpen size={13} /> 工作区</div><div className="field"><label htmlFor="aiWorkspaceRoot">工作区根目录</label><div className="path-row"><input id="aiWorkspaceRoot" className="path-input" value={workspaceRoot} onChange={(e) => setWorkspaceRoot(e.target.value)} /><button className="ghost-btn" type="button" onClick={() => void pickWorkspace()}>浏览</button></div></div></div>
-        <div className="ai-settings-section"><div className="ai-settings-sec-head"><FilePenLine size={13} /> 提示词</div><textarea id="aiCustomPrompt" className="ai-prompt-textarea" value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} rows={4} spellCheck={false} /></div>
+        <div className="ai-settings-section"><div className="ai-settings-sec-head"><FolderOpen size={13} /> 对话文件</div><div className="field"><label htmlFor="aiWorkspaceRoot">保存位置</label><div className="path-row"><input id="aiWorkspaceRoot" className="path-input" value={workspaceRoot} onChange={(e) => setWorkspaceRoot(e.target.value)} /><button className="ghost-btn" type="button" onClick={() => void pickWorkspace()}>浏览</button></div></div></div>
+        <div className="ai-settings-section"><div className="ai-settings-sec-head"><FilePenLine size={13} /> 补充要求</div><textarea id="aiCustomPrompt" placeholder="每次对话都会附带，例如：回答尽量简短" className="ai-prompt-textarea" value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} rows={4} spellCheck={false} /></div>
         <div className="ai-settings-section"><div className="ai-settings-sec-head"><Zap size={13} /> 快捷动作</div>{actions.map((a) => <div className="ai-action-edit" key={a.id}><input className="path-input ai-action-name" value={a.name} onChange={(e) => updateAction(a.id, { name: e.target.value })} /><textarea className="ai-prompt-textarea ai-action-prompt" value={a.prompt} onChange={(e) => updateAction(a.id, { prompt: e.target.value })} rows={2} /><button type="button" className="ghost-btn danger-text" onClick={() => setActions((prev) => prev.filter((item) => item.id !== a.id))}><Trash2 size={12} /></button></div>)}<button type="button" className="ghost-btn" onClick={() => setActions((prev) => [...prev, { id: `action-${Date.now()}`, name: '新动作', prompt: '' }])}><Plus size={12} /> 添加动作</button></div>
         <div className="ai-settings-section"><div className="ai-settings-sec-head"><ImageIcon size={13} /> 图片输入</div>
           <label className="ai-tool-toggle">
             <input type="checkbox" checked={imageInputs} onChange={(e) => setImageInputs(e.target.checked)} />
             <span>把聊天里的图片交给模型看</span>
-            <code>imageInputs</code>
           </label>
-          <p className="ai-settings-hint">开着时 <code>read_chat_images</code> 会把图片本体（最近 3 张）随请求发给模型 —— 作业照片、截图这类任务必须开着。若网关/模型不支持视觉（收到图片会 400），关掉它只保留"谁在什么时候发了一张图"的文字线索。默认开。</p>
+          <p className="ai-settings-hint">允许 AI 查看聊天中的图片，每次最多 3 张。模型不支持图片时请关闭。</p>
         </div>
-        <div className="ai-settings-section"><div className="ai-settings-sec-head"><Settings2 size={13} /> 工具开关</div><div className="ai-tool-toggles">{TOOL_LABELS.map(([name, label]) => <label key={name} className={`ai-tool-toggle${disabledTools.has(name) ? ' off' : ''}`}><input type="checkbox" checked={!disabledTools.has(name)} onChange={() => toggleTool(name)} /><span>{label}</span><code>{name}</code></label>)}</div></div>
+        <div className="ai-settings-section"><div className="ai-settings-sec-head"><Settings2 size={13} /> 工具开关</div><div className="ai-tool-toggles">{TOOL_LABELS.map(([name, label]) => <label key={name} className={`ai-tool-toggle${disabledTools.has(name) ? ' off' : ''}`}><input type="checkbox" checked={!disabledTools.has(name)} onChange={() => toggleTool(name)} /><span>{label}</span></label>)}</div></div>
         <div className="modal-actions ai-settings-footer">{!inline && <button className="secondary-btn" type="button" disabled={saving} onClick={onClose}>取消</button>}<button className="primary-btn" type="button" disabled={saving} onClick={() => void saveAll()}><KeyRound size={13} /> 保存设置</button></div>
     </>
   )
+
+  useEscape(() => { if (!saving) onClose?.() }, !inline)
+  useEscape(() => { if (!addSaving) setAddOpen(false) }, addOpen)
 
   const addDialog = (
         <div className="ai-add-overlay" onClick={() => !addSaving && setAddOpen(false)}>          <div className="ai-add-dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="ai-add-title">
@@ -683,7 +686,7 @@ export default function AiSettingsModal({
                       {addFetching ? '获取中…' : '获取模型'}
                     </button>
                   </div>
-                  <span className="ai-profile-discovery-hint">{addDiscoveryDone ? `密钥有效，${addFetchedModels.length} 个模型可用` : addFetching ? '正在连接服务…' : '点「获取模型」检查密钥并读取模型列表'}</span>
+                  <span className="ai-profile-discovery-hint">{addDiscoveryDone ? `密钥有效，${addFetchedModels.length} 个模型可用` : addFetching ? '正在连接服务…' : '点“获取模型”检查密钥并读取模型列表'}</span>
                 </div>
               </div>
             </div>
@@ -694,7 +697,7 @@ export default function AiSettingsModal({
                 {addSaving ? '正在添加…' : '添加并使用'}
               </button>
             </div>
-            <p className="hint" style={{ marginTop: 8, textAlign: 'center', fontSize: 11 }}>添加后立即开始使用；之后可以在列表中点「设为使用」切换</p>
+            <p className="hint" style={{ marginTop: 8, textAlign: 'center', fontSize: 11 }}>添加后立即开始使用；之后可以在列表中点“设为使用”切换</p>
           </div>
         </div>
   )

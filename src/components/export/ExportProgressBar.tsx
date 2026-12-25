@@ -43,6 +43,10 @@ export interface ExportProgressBarHandle {
   complete: () => void
   /** 开始新一次导出：清掉上一次的完成态，回到"准备中"。 */
   reset: () => void
+  /** 导出以失败或取消收尾。任务可能还没启动就返回了错误，此时没有任务快照可依据。 */
+  settle: (result: 'failed' | 'cancelled') => void
+  /** 收起进度，回到空闲摘要。 */
+  clear: () => void
 }
 
 /** 一次导出期间会用到的字段，其余负载字段这里不关心。 */
@@ -72,6 +76,7 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
 ): JSX.Element | null {
   const [progress, setProgress] = useState<ProgressPayload | null>(null)
   const [confirmedComplete, setConfirmedComplete] = useState(false)
+  const [settled, setSettled] = useState<'failed' | 'cancelled' | null>(null)
   /**
    * 任务 id **在这里**从进度负载里取。
    *
@@ -134,16 +139,16 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
   const lastAnnouncedRef = useRef('')
   useEffect(() => {
     if (!progress) return
-    const phase = live.status === 'aborted' ? 'cancelled'
+    const phase = settled ?? (live.status === 'aborted' ? 'cancelled'
       : live.status === 'failed' ? 'failed'
         : isExportCompletionAuthoritative({ busy, taskStatus: live.status, confirmedByResult: confirmedComplete })
-          ? 'complete' : progress.phase || 'running'
+          ? 'complete' : progress.phase || 'running')
     if (lastAnnouncedRef.current === phase) return
     lastAnnouncedRef.current = phase
     setAnnouncement(
       phase === 'complete' ? '导出完成' : phase === 'failed' ? '导出失败' : phase === 'preparing' ? '正在准备导出' : phase === 'verifying' ? '正在校验导出结果' : phase === 'cancelled' ? '导出已取消' : '正在导出会话',
     )
-  }, [progress, live.status, busy, confirmedComplete])
+  }, [progress, live.status, busy, confirmedComplete, settled])
 
   useImperativeHandle(
     ref,
@@ -159,6 +164,7 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
       complete: () => {
         // App calls this only after the export IPC result confirms success.
         setConfirmedComplete(true)
+        setSettled(null)
         setProgress((p) => {
           const total = Number(p?.total || 0) || 1
           return { current: total, total, phase: 'complete', currentSession: '' }
@@ -166,7 +172,21 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
       },
       reset: () => {
         setConfirmedComplete(false)
+        setSettled(null)
         setProgress({ current: 0, total: 0, phase: 'preparing' })
+        setTaskId(null)
+      },
+      settle: (result) => {
+        setConfirmedComplete(false)
+        setSettled(result)
+        setProgress((p) => p ?? { current: 0, total: 0, phase: 'preparing' })
+      },
+      clear: () => {
+        // 上一轮的任务快照还在，不拦住的话恢复逻辑会立刻把进度条带回来。
+        restoredRef.current = true
+        setConfirmedComplete(false)
+        setSettled(null)
+        setProgress(null)
         setTaskId(null)
       },
     }),
@@ -184,13 +204,13 @@ const ExportProgressBar = forwardRef<ExportProgressBarHandle, ExportProgressBarP
   // Session-complete events and 100% counters are not task completion: manifest
   // writing and integrity verification still follow. Only the IPC result or an
   // authoritative task snapshot may finish the bar.
-  const complete = isExportCompletionAuthoritative({
+  const complete = !settled && isExportCompletionAuthoritative({
     busy,
     taskStatus: live.status,
     confirmedByResult: confirmedComplete,
   })
-  const failed = live.status === 'failed'
-  const aborted = live.status === 'aborted'
+  const failed = settled === 'failed' || (!settled && !busy && live.status === 'failed')
+  const aborted = settled === 'cancelled' || (!settled && !busy && live.status === 'aborted')
   const terminal = complete || failed || aborted
   const shownCurrent = complete ? total : Math.min(current, total)
   const pct = complete ? 100 : total > 0 ? (shownCurrent / total) * 100 : 0

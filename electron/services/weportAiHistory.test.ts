@@ -28,7 +28,7 @@ describe('AI history investigation', () => {
       expect(result).toContain('ordinary conversation 399')
       expect(result).toContain('nextOffset=800')
       expect(JSON.parse(result.split('\nCoverage: ')[1])).toMatchObject({ offset: 400, returned: 400, hasMore: true, completeHistory: false })
-      expect(tool.friendly({ sessionId: 'room', offset: 400 }, { getSessionName: () => 'Room' })).toContain('起点 400')
+      expect(tool.friendly({ sessionId: 'room', offset: 400 }, { getSessionName: () => 'Room' })).toContain('从第 401 条起')
     } finally { cite.mockRestore() }
   })
   it('resolves unique display names and rejects ambiguous or missing sessions before reading', async () => {

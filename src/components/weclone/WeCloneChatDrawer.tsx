@@ -137,7 +137,7 @@ export default function WeCloneChatDrawer({
                 `语气样本 ${m.voiceSamples ?? 0} 条`,
                 // 敏感话题策略也摆在这里：它是**每个克隆自己的设置**，
                 // 用户看到"它怎么什么都答"时，这一句就是解释
-                m.refusal === 'off' ? '敏感话题：不设限' : '敏感话题：以本人方式带过',
+                m.refusal === 'off' ? '敏感话题：不设限' : '敏感话题：自然回避',
                 `用时 ${m.retrieveCostMs}ms`,
               ].join(' · ')
             : null
@@ -308,8 +308,7 @@ export default function WeCloneChatDrawer({
                   {chatId ? <span className="weclone-chat-topic"> · {chats.find((c) => c.id === chatId)?.title || '对话'}</span> : null}
                 </h3>
                 <span className="hint">
-                  人格档案与语料都在本机；每轮先在本机检索相关历史片段，再取几条你在同一话题上
-                  说过的原话作语气参照，一起交给你的模型。会跟着你的语言回答。
+                  回答参考档案和相关的聊天记录，内容会发送给所选的 AI 服务
                 </span>
               </div>
             </div>
@@ -321,7 +320,7 @@ export default function WeCloneChatDrawer({
           <div className="weclone-chat-thread" ref={threadRef}>
             {turns.length === 0 && (
               <div className="weclone-chat-empty">
-                <p>说点什么试试。它会用你聊天语料里学到的方式回答。</p>
+                <p>发送一条消息开始对话。</p>
               </div>
             )}
             {turns.map((t, i) => {

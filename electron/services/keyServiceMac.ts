@@ -23,7 +23,7 @@ export const MAC_DEBUG_GUIDE = [
   '2. 打开「实用工具 → 终端」，运行 csrutil enable --without debug，然后重启。',
   '3. 确认已安装 Xcode 命令行工具（终端运行 xcode-select --install），再回到 Weport 点「自动获取」。Weport 会重新打开微信，登录后即可取得密钥。',
   '4. 取得密钥后，可以再次进入恢复模式运行 csrutil enable 恢复完整保护。',
-  '这项功能仍在测试中。也可以直接在「连接微信」中手动填入数据库密钥。',
+  '这项功能仍在测试中。也可以直接在“连接微信”中手动填入数据库密钥。',
 ].join('\n')
 
 export class KeyServiceMac {
@@ -251,7 +251,7 @@ export class KeyServiceMac {
           onStatus?.('密钥获取成功', 1)
           return { success: true, key: captured.key }
         }
-        const message = `${captured.error || '没有取得密钥'}\n也可以在「连接微信」中手动填入数据库密钥。`
+        const message = `${captured.error || '没有取得密钥'}\n也可以在“连接微信”中手动填入数据库密钥。`
         onStatus?.(message, 2)
         return { success: false, error: message }
       }
@@ -1001,7 +1001,7 @@ export class KeyServiceMac {
       return { success: true, xorKey, aesKey, verified: false }
     } catch (e: any) {
       console.error('[KeyServiceMac] autoGetImageKey failed:', e?.stack || e)
-      return { success: false, error: `未获取到图片密钥。\n${e.message}\n请确认微信已登录、数据目录选择正确，并在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中允许 Weport 后重试。` }
+      return { success: false, error: `未获取到图片密钥。\n${e.message}\n请确认微信已登录、数据目录选择正确，并在“系统设置 → 隐私与安全性 → 完全磁盘访问权限”中允许 Weport 后重试。` }
     }
   }
 
@@ -1121,7 +1121,7 @@ export class KeyServiceMac {
       }
     } catch (e: any) {
       console.error('[KeyServiceMac] autoGetImageKeyByMemoryScan failed:', e?.stack || e)
-      return { success: false, error: `内存扫描失败: ${e.message}\n下一步：优先改用磁盘路径（保持微信登录并打开几张图片后重新点击「获取图片密钥」）。` }
+      return { success: false, error: `内存扫描失败: ${e.message}\n下一步：优先改用磁盘路径（保持微信登录并打开几张图片后重新点击“获取图片密钥”）。` }
     }
   }
 

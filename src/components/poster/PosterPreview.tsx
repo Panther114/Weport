@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Images, Loader2, Minus, Plus } from 'lucide-react'
+import { Images, Loader2, Minus, Plus } from 'lucide-react'
 import type { PosterOptions } from './posterTypes.ts'
 import type { PosterPage as PosterPageModel } from './posterLayout.ts'
 import { renderPosterPages, type PosterRenderContext } from './posterDom.ts'
@@ -48,7 +48,7 @@ interface PosterPreviewProps {
     /** busy 时覆盖在预览上的说明 */
     busyText?: string
     /** 预览为空时进入内容选择步骤 */
-    onStartContent?: () => void
+    onShowSample?: () => void
 }
 
 const ZOOM_MIN = 0.18
@@ -59,14 +59,13 @@ const ZOOM_STEP = 0.06
 export const PREVIEW_PAGE_GAP = 22
 
 export const PosterPreview = forwardRef<PosterPreviewHandle, PosterPreviewProps>(function PosterPreview(props, ref) {
-    const { pages, options, ctx, zoom, onZoomChange, onMasked, totalHeight, busy, busyText, onStartContent } = props
+    const { pages, options, ctx, zoom, onZoomChange, onMasked, totalHeight, busy, busyText, onShowSample } = props
     const [fitMode, setFitMode] = useState(true)
     const fitModeRef = useRef(true)
     const zoomRef = useRef(zoom)
     const stageRef = useRef<HTMLDivElement | null>(null)
     const stageFrameRef = useRef<HTMLDivElement | null>(null)
     const exportRef = useRef<HTMLDivElement | null>(null)
-    const [renderMs, setRenderMs] = useState<number | null>(null)
     zoomRef.current = zoom
     fitModeRef.current = fitMode
 
@@ -78,9 +77,7 @@ export const PosterPreview = forwardRef<PosterPreviewHandle, PosterPreviewProps>
     useLayoutEffect(() => {
         const host = stageRef.current
         if (!host) return
-        const startedAt = performance.now()
         const result = renderPosterPages(host, pages, ctx)
-        setRenderMs(Math.round(performance.now() - startedAt))
         onMasked?.(result.masked)
         // onMasked 是稳定回调（页面用 useCallback 包了）；pages/ctx 变化才重画
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,7 +119,7 @@ export const PosterPreview = forwardRef<PosterPreviewHandle, PosterPreviewProps>
 
     return (
         <div className="poster-stage-wrap">
-            <div className="poster-stage-toolbar">
+            {pages.length > 0 ? <div className="poster-stage-toolbar">
                 <button type="button" className="poster-mini-btn" onClick={() => setManualZoom(zoom - ZOOM_STEP)} aria-label="缩小预览">
                     <Minus size={12} />
                 </button>
@@ -139,20 +136,17 @@ export const PosterPreview = forwardRef<PosterPreviewHandle, PosterPreviewProps>
                     100%
                 </button>
                 <span className="poster-session-meta">
-                    {pages.length} 页 · 画布宽 {POSTER_WIDTH}px
-                    {renderMs !== null ? ` · 预览重绘 ${renderMs}ms` : ''}
+                    {`共 ${pages.length} 页`}
                 </span>
-            </div>
+            </div> : null}
 
             <div className="poster-stage" ref={stageFrameRef}>
                 {pages.length === 0 ? (
                     <div className="poster-preview-empty">
                         <span className="poster-preview-empty-mark"><Images size={22} aria-hidden="true" /></span>
-                        <strong>预览会显示在这里</strong>
-                        <span>先选择聊天会话、朋友圈动态，或粘贴一段手写引用。</span>
-                        <button type="button" className="ghost-btn compact" onClick={onStartContent}>
-                            选择内容<ArrowRight size={13} />
-                        </button>
+                        <strong>把聊天做成一张图片</strong>
+                        <span>在左侧选择一段聊天、朋友圈动态或手写文字，这里会显示排版后的长图。手机号、微信号等信息会自动遮挡。</span>
+                        <button type="button" className="secondary-btn" onClick={onShowSample}>查看示例</button>
                     </div>
                 ) : null}
                 {/* transform 不占布局，所以由这一层**显式占位**（缩放后的尺寸）：

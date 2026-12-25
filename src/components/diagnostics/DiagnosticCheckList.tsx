@@ -27,7 +27,7 @@ const GROUPS: Array<{ id: string; title: string; hint: string }> = [
   { id: 'app', title: '应用与构建', hint: '版本、平台、运行形态' },
   { id: 'wechat', title: '微信连接', hint: '安装、运行、版本、数据目录与账号' },
   { id: 'db', title: '数据库与密钥', hint: '逐库打开状态、密钥标识与数据库密钥校验' },
-  { id: 'engine', title: '数据库服务', hint: '子进程存活、动态库路径、初始化错误' },
+  { id: 'engine', title: '数据库服务', hint: '数据库组件是否正常运行' },
   { id: 'config', title: '配置', hint: '路径、可读性与配置计数' },
   { id: 'logs', title: '日志', hint: '文件与最新错误行' },
   { id: 'env', title: '运行环境', hint: '磁盘、内存、WebView2、提权、系统版本' },

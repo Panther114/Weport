@@ -47,12 +47,12 @@
   min-width: 0;
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
   }
 
   span {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-faint);
   }
 }
@@ -112,7 +112,7 @@
   border-top: 1px solid var(--line);
 
   > span {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.5;
     color: var(--text-faint);
   }
@@ -184,8 +184,8 @@
   min-width: 0;
 
   strong {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
   }
 
   .ng-group-hint {
@@ -223,12 +223,12 @@
 
   strong {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.35;
   }
 
   span {
-    font-size: 10.5px;
+    font-size: 11px;
     line-height: 1.35;
     color: var(--text-faint);
   }
@@ -330,7 +330,7 @@
 }
 
 .ng-inline-label {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 
@@ -418,7 +418,6 @@
   overscroll-behavior: contain;
   padding: 2px 4px 2px 2px;
   border-radius: 8px;
-  scrollbar-width: thin;
 }
 
 .ng-preset {
@@ -445,7 +444,7 @@
 }
 
 .ng-preset-name {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.2;
   color: var(--text-faint);
   white-space: nowrap;
@@ -537,8 +536,8 @@
   height: 24px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -731,7 +730,7 @@
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--text-faint);
 

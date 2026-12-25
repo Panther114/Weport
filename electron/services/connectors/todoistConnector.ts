@@ -37,14 +37,14 @@ const BASE = 'https://api.todoist.com/api/v1'
 const DESCRIPTOR = {
   id: 'todoist',
   name: 'Todoist',
-  description: '把 WeportAI 或定时代理整理出来的待办写进 Todoist。',
+  description: '把 WeportAI 或 WeBot 整理出的待办添加到 Todoist。',
   authKind: 'token' as const,
   capabilities: { read: true, write: true, hasTargets: true },
   credentialUrl: 'https://app.todoist.com/app/settings/integrations/developer',
   credentialHelp: [
     '打开 Todoist 网页版 → 左下角头像 → 设置 → 集成 → 开发者。',
-    '在「API 令牌」下点「复制」，它会复制一整串 40 位十六进制字符。',
-    '粘贴到下面的输入框并保存，Weport 会立刻验证一次。',
+    '在“API 令牌”下点击“复制”。',
+    '粘贴到下方并保存。',
   ],
   credentialPlaceholder: '粘贴 40 位 API 令牌',
 }

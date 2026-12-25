@@ -32,10 +32,6 @@ export interface NotifyScopeSummary {
   blockedCount: number | null
 }
 
-function plural(count: number, unit = '个会话'): string {
-  return `${count} ${unit}`
-}
-
 export function summarizeNotifyScope(input: NotifyScopeInput): NotifyScopeSummary {
   const selected = Math.max(0, Math.floor(Number(input.selectedCount) || 0))
   const mutedExtra = input.mutedExtraCount === null ? null : Math.max(0, Math.floor(Number(input.mutedExtraCount) || 0))
@@ -49,7 +45,7 @@ export function summarizeNotifyScope(input: NotifyScopeInput): NotifyScopeSummar
     if (followMute && mutedExtra !== null && mutedExtra > 0) {
       return {
         primary: '接收所有会话的通知',
-        detail: `其中 ${mutedExtra} 个会话在微信里是「消息免打扰」，跟随设置不会弹窗`,
+        detail: `其中 ${mutedExtra} 个会话在微信里是“消息免打扰”，跟随设置不会弹窗`,
         blockedCount: mutedExtra,
       }
     }
@@ -59,13 +55,13 @@ export function summarizeNotifyScope(input: NotifyScopeInput): NotifyScopeSummar
   if (input.mode === 'whitelist') {
     if (followMute && mutedExtra !== null && mutedExtra > 0) {
       return {
-        primary: `仅通知已选 ${plural(selected)}`,
+        primary: `仅通知已选 ${selected} 个会话`,
         // 白名单里的免打扰会话同样不弹：数字不能骗人，说明白"已选 X 个，其中 Y 个没声"。
-        detail: `其中 ${mutedExtra} 个会话在微信里是「消息免打扰」，实际不会弹窗`,
+        detail: `其中 ${mutedExtra} 个会话在微信里是“消息免打扰”，实际不会弹窗`,
         blockedCount: mutedExtra,
       }
     }
-    return { primary: `仅通知已选 ${plural(selected)}`, blockedCount: null }
+    return { primary: `仅通知已选 ${selected} 个会话`, blockedCount: null }
   }
 
   // blacklist：屏蔽数 = 已选 ∪ 跟随免打扰。
@@ -74,8 +70,8 @@ export function summarizeNotifyScope(input: NotifyScopeInput): NotifyScopeSummar
   if (selected > 0 || mutedExtra !== null) detailParts.push(`已选 ${selected}`)
   if (followMute && mutedExtra !== null && mutedExtra > 0) detailParts.push(`跟随微信免打扰 ${mutedExtra}`)
   return {
-    primary: `屏蔽 ${plural(blocked)}的通知`,
-    detail: detailParts.length > 1 ? detailParts.join(' + ') : undefined,
+    primary: `屏蔽 ${blocked} 个会话的通知`,
+    detail: detailParts.length > 1 ? detailParts.join(' · ') : undefined,
     blockedCount: followMute && mutedExtra === null ? null : blocked,
   }
 }

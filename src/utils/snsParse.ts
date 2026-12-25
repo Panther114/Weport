@@ -1,4 +1,5 @@
 import { localFileUrl } from './mediaUrl'
+import { isSnsVideoUrl } from './snsMediaUrl'
 /**
  * 朋友圈（SNS）解析工具 —— 从 WeFlow SnsPostItem 提取的纯函数部分，
  * 用于从原始 XML / URL 中还原链接卡片、位置、媒体地址等。
@@ -10,12 +11,6 @@ const LINK_XML_URL_TAGS = ['url', 'shorturl', 'weburl', 'webpageurl', 'jumpurl']
 const LINK_XML_DIRECT_URL_TAGS = ['contentUrl', ...LINK_XML_URL_TAGS]
 const LINK_XML_TITLE_TAGS = ['title', 'linktitle', 'webtitle']
 const MEDIA_HOST_HINTS = ['mmsns.qpic.cn', 'vweixinthumb', 'snstimeline', 'snsvideodownload']
-
-export const isSnsVideoUrl = (url?: string): boolean => {
-  if (!url) return false
-  const lower = url.toLowerCase()
-  return (lower.includes('snsvideodownload') || lower.includes('.mp4') || lower.includes('video')) && !lower.includes('vweixinthumb')
-}
 
 export const decodeHtmlEntities = (text: string): string => {
   if (!text) return ''

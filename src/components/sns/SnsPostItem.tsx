@@ -1,9 +1,11 @@
 import { normalizeLocalMediaUrl } from '../../utils/mediaUrl'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Code2, Heart, ImageIcon, MapPin, Trash2 } from 'lucide-react'
+import { ChevronRight, Code2, Heart, ImageIcon, ImagePlus, MapPin, Trash2 } from 'lucide-react'
 import type { SnsLinkCardData, SnsPost } from '../../types/sns'
-import { buildLinkCardData, buildLocationText, decodeHtmlEntities, formatSnsTime, isSnsVideoUrl, snsMediaProtocolUrl } from '../../utils/snsParse'
+import { buildLocationText, decodeHtmlEntities, formatSnsTime, snsMediaProtocolUrl } from '../../utils/snsParse'
+import { snsPostLayout } from '../../utils/snsMedia'
+import { pushToast } from '../ui/ToastStack'
 import { renderTextWithEmoji } from '../../utils/renderTextWithEmoji'
 import { Avatar } from '../Avatar'
 import { SnsMediaGrid } from './SnsMediaGrid'
@@ -169,10 +171,12 @@ const SnsLinkCard: React.FC<{ card: SnsLinkCardData; thumbKey?: string }> = ({ c
 
 interface SnsPostItemProps {
   post: SnsPost
-  onPreview: (src: string, isVideo?: boolean, liveVideoPath?: string, mediaIndex?: number) => void
-  onDecrypt?: (mediaIndex: number, src: string, isVideo?: boolean) => void
+  /** 打开本条动态的第几张图片/视频。 */
+  onPreview: (mediaIndex: number) => void
+  /** 打开一张已在本地的图片（评论表情）。 */
+  onPreviewImage: (src: string) => void
   onPoster?: (post: SnsPost) => void
-  onDebug: (post: SnsPost) => void
+  onDebug?: (post: SnsPost) => void
   onDelete?: (postId: string, username: string) => void
   onOpenAuthorPosts?: (post: SnsPost) => void
   hideAuthorMeta?: boolean
@@ -181,7 +185,7 @@ interface SnsPostItemProps {
 export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem({
   post,
   onPreview,
-  onDecrypt,
+  onPreviewImage,
   onPoster,
   onDebug,
   onDelete,
@@ -191,13 +195,11 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
   const [dbDeleted, setDbDeleted] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const linkCard = useMemo(() => buildLinkCardData(post), [post])
+  const { card: linkCard, showGrid: showMediaGrid } = useMemo(() => snsPostLayout(post), [post])
   const linkCardThumbKey = linkCard?.thumbKey || post.media[0]?.key
   const locationText = useMemo(() => buildLocationText(post.location), [post.location])
-  const hasVideoMedia = post.type === 15 || post.media.some((item) => isSnsVideoUrl(item.url))
-  const isLinkCardType = post.type === 3 || post.type === 5
-  const showLinkCard = Boolean(linkCard) && !hasVideoMedia && (isLinkCardType || post.media.length <= 1)
-  const showMediaGrid = post.media.length > 0 && !showLinkCard
+
+  const hasInteractions = post.likes.length > 0 || post.comments.length > 0
 
   const handleDeleteConfirm = async () => {
     setShowDeleteConfirm(false)
@@ -207,7 +209,9 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
       if (r.success) {
         setDbDeleted(true)
         onDelete?.(post.id, post.username)
-      }
+      } else pushToast('err', '删除失败', r.error)
+    } catch (error) {
+      pushToast('err', '删除失败', error instanceof Error ? error.message : String(error))
     } finally {
       setDeleting(false)
     }
@@ -259,7 +263,7 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                   <span>本地记录已删除</span>
                 </span>
               )}
-              {onPoster && <button type="button" className="chip" onClick={e => { e.stopPropagation(); onPoster(post) }}>制作海报</button>}
+              {onPoster && <button type="button" className="icon-btn-ghost" title="用这条动态制作海报" onClick={e => { e.stopPropagation(); onPoster(post) }}><ImagePlus size={14} /></button>}
               <button
                 className="icon-btn-ghost delete-btn"
                 onClick={(e) => {
@@ -268,11 +272,12 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                   setShowDeleteConfirm(true)
                 }}
                 disabled={deleting || dbDeleted}
-                title="从数据库删除此条记录"
+                title="删除本地记录"
               >
                 <Trash2 size={14} />
               </button>
-              <button
+              {onDebug && <button
+                type="button"
                 className="icon-btn-ghost"
                 onClick={(e) => {
                   e.stopPropagation()
@@ -281,10 +286,12 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                 title="查看原始数据"
               >
                 <Code2 size={14} />
-              </button>
+              </button>}
             </div>
           </div>
 
+          <div className="post-columns" data-split={hasInteractions && post.media.length > 0}>
+          <div className="post-body">
           {post.contentDesc && <div className="post-text" translate="no">{renderTextWithEmoji(decodeHtmlEntities(post.contentDesc))}</div>}
 
           {locationText && (
@@ -294,7 +301,7 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
             </div>
           )}
 
-          {showLinkCard && linkCard && <SnsLinkCard card={linkCard} thumbKey={linkCardThumbKey} />}
+          {linkCard && <SnsLinkCard card={linkCard} thumbKey={linkCardThumbKey} />}
 
           {showMediaGrid && (
             <div className="post-media-container">
@@ -302,12 +309,11 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                 mediaList={post.media}
                 postType={post.type}
                 onPreview={onPreview}
-                onDecrypt={onDecrypt}
               />
             </div>
           )}
-
-          {(post.likes.length > 0 || post.comments.length > 0) && (
+          </div>
+          {hasInteractions && (
             <div className="post-interactions">
               {post.likes.length > 0 && (
                 <div className="likes-block">
@@ -329,13 +335,14 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
                       <span className="comment-colon">：</span>
                       {c.content && <span className="comment-content">{renderTextWithEmoji(c.content)}</span>}
                       {c.emojis &&
-                        c.emojis.map((emoji, ei) => <CommentEmoji key={ei} emoji={emoji} onPreview={(src) => onPreview(src)} />)}
+                        c.emojis.map((emoji, ei) => <CommentEmoji key={ei} emoji={emoji} onPreview={onPreviewImage} />)}
                     </div>
                   ))}
                 </div>
               )}
             </div>
           )}
+          </div>
         </div>
       </div>
 
@@ -346,8 +353,8 @@ export const SnsPostItem: React.FC<SnsPostItemProps> = memo(function SnsPostItem
               <div className="wp-dialog-icon danger">
                 <Trash2 size={20} />
               </div>
-              <div className="wp-dialog-title">删除这条记录？</div>
-              <div className="wp-dialog-desc">将从本地数据库中永久删除，无法恢复。</div>
+              <div className="wp-dialog-title">删除这条动态的本地记录？</div>
+              <div className="wp-dialog-desc">只删除本机微信数据库中的记录，删除后无法恢复。</div>
               <div className="wp-dialog-actions">
                 <button className="ghost-btn" onClick={() => setShowDeleteConfirm(false)}>
                   取消

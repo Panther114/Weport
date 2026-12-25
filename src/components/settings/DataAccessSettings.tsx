@@ -1,5 +1,6 @@
 import '../v13Controls.css'
 import { useEffect, useState } from 'react'
+import { isOfficialSession } from '../../utils/sessionKind'
 import { KeyRound } from 'lucide-react'
 import './settingsManagement.css'
 
@@ -33,21 +34,21 @@ export default function DataAccessSettings() {
     } catch (error) { setError(error instanceof Error ? error.message : String(error)) }
     finally { setBusy(false) }
   }
-  const filteredSessions = sessions.filter(session => `${session.displayName || ''} ${session.username}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const filteredSessions = sessions.filter(session => (query.trim() || !isOfficialSession(session.username)) && `${session.displayName || ''} ${session.username}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
   return <section className="panel v13-controls settings-management">
-    <div className="panel-head"><h2><KeyRound size={15} />外部客户端数据范围</h2></div>
-    <p className="hint">为 MCP / HTTP 客户端分别授权账号、会话和日期范围。令牌 30 天后到期，撤销立即生效。</p>
+    <div className="panel-head"><h2><KeyRound size={15} />外部应用授权</h2></div>
+    <p className="hint">限制每个外部应用可以读取的账号、会话和日期。授权 30 天后到期，可以随时撤销。</p>
     {grants.length ? <ul className="settings-grant-list">{grants.map(grant => <li key={grant.id}>
-      <div><strong>{grant.name}</strong><span>{grant.sessionIds.length} 个会话 · {new Date(grant.from).toLocaleDateString()} – {new Date(grant.to).toLocaleDateString()}<br />{new Date(grant.expiresAt).toLocaleDateString()} 到期</span></div>
+      <div><strong>{grant.name}</strong><span>{grant.sessionIds.length} 个会话 · {new Date(grant.from).toLocaleDateString('zh-CN')} – {new Date(grant.to).toLocaleDateString('zh-CN')}<br />{new Date(grant.expiresAt).toLocaleDateString('zh-CN')} 到期</span></div>
       <button type="button" className="ghost-btn danger" disabled={busy} aria-label={`撤销 ${grant.name} 的授权`} onClick={() => {
         setBusy(true); setError('')
         void window.electronAPI.dataAccess.revoke(grant.id).then(() => window.electronAPI.dataAccess.list()).then(setGrants).catch(error => setError(String(error))).finally(() => setBusy(false))
       }}>撤销</button>
-    </li>)}</ul> : <p className="hint">尚未创建客户端授权。</p>}
+    </li>)}</ul> : <p className="hint">还没有授权。</p>}
     <details className="settings-disclosure">
-      <summary>添加客户端授权</summary>
+      <summary>添加授权</summary>
       <div className="settings-disclosure-body">
-        <p className="hint">总令牌可读取全部数据；这里生成的是受限令牌，只能访问指定账号、会话和日期范围。</p>
+        <p className="hint">生成的令牌只能读取下面选择的账号、会话和日期。</p>
         <label>客户端名称<input value={name} onChange={event => setName(event.target.value)} placeholder="例如：本地研究助手" /></label>
         <div className="settings-field-pair">
           <label>开始日期<input type="date" max={to || undefined} value={from} onChange={event => setFrom(event.target.value)} /></label>
@@ -61,10 +62,10 @@ export default function DataAccessSettings() {
             {!filteredSessions.length ? <p className="hint">{sessions.length ? '没有匹配的会话' : '当前账号暂无可授权会话'}</p> : null}
           </div>
         </fieldset>
-        <div className="settings-action-row"><button type="button" className="primary-btn" disabled={busy || !account || !name.trim() || !from || !to || from > to || !selected.length} onClick={() => void create()}>{busy ? '正在处理…' : '生成受限令牌'}</button></div>
+        <div className="settings-action-row"><button type="button" className="primary-btn" disabled={busy || !account || !name.trim() || !from || !to || from > to || !selected.length} onClick={() => void create()}>{busy ? '正在处理…' : '生成令牌'}</button></div>
       </div>
     </details>
-    {token ? <div className="settings-task-state" role="status"><p>令牌仅在这里显示一次，请交给指定客户端。</p><input aria-label="新客户端令牌" readOnly value={token} onFocus={event => event.target.select()} /><div className="settings-action-row"><button type="button" className="ghost-btn" onClick={() => setToken('')}>隐藏令牌</button></div></div> : null}
+    {token ? <div className="settings-task-state" role="status"><p>令牌只显示一次，请立即复制到对应的应用中。</p><input aria-label="新令牌" readOnly value={token} onFocus={event => event.target.select()} /><div className="settings-action-row"><button type="button" className="ghost-btn" onClick={() => setToken('')}>隐藏令牌</button></div></div> : null}
     {error ? <p role="alert">{error}</p> : null}
   </section>
 }

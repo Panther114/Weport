@@ -46,17 +46,17 @@ export const VIDEO_QUALITY_OPTIONS: ReadonlyArray<{
   {
     id: 'native',
     label: '原生',
-    hint: '按屏幕分辨率解码、低压缩。观感最接近原片，解码量与显存占用最高',
+    hint: '画质最高，占用资源较多',
   },
   {
     id: 'balanced',
     label: '平衡',
-    hint: '默认。长边不超过屏幕宽度，压缩率较高，画质与开销折中',
+    hint: '画质与占用资源均衡',
   },
   {
     id: 'compact',
     label: '精简',
-    hint: '长边约为屏幕的 2/3。最省，配合较大的背景模糊几乎看不出差别',
+    hint: '画质较低，占用资源最少',
   },
 ]
 
@@ -123,9 +123,9 @@ export const APPEARANCE_DEFAULT: Appearance = {
 }
 
 export const ACCENT_STRENGTH_OPTIONS: Array<{ id: AccentStrength; label: string; hint: string }> = [
-  { id: 'soft', label: '淡雅', hint: '只在选中态与图表上着色' },
-  { id: 'standard', label: '标准', hint: '按钮、数值、图标都用强调色' },
-  { id: 'vivid', label: '浓郁', hint: '面板与卡片也带强调色底' },
+  { id: 'soft', label: '淡雅', hint: '只用于选中项和图表' },
+  { id: 'standard', label: '标准', hint: '用于按钮、数值和图标' },
+  { id: 'vivid', label: '浓郁', hint: '面板和卡片也使用主题色' },
 ]
 
 export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; swatch: string }> = [
@@ -141,8 +141,8 @@ export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; swatch: string
 export const PRESET_ACCENTS = ACCENT_OPTIONS.filter((option) => option.id !== 'custom')
 
 export const MODE_OPTIONS: Array<{ id: Mode; label: string; hint: string }> = [
-  { id: 'dark', label: '深色', hint: '默认，长时间阅读更省眼' },
-  { id: 'light', label: '浅色', hint: '白天 / 强光环境下更清晰' },
+  { id: 'dark', label: '深色', hint: '适合较暗的环境' },
+  { id: 'light', label: '浅色', hint: '适合明亮的环境' },
 ]
 
 /** 视频背景支持的扩展名（Chromium 能直接播的容器）。 */

@@ -98,7 +98,11 @@ export default function ReferencePicker({
   const listRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
 
-  const filtered = useMemo(() => filterReferenceCandidates(candidates, query, 60), [candidates, query])
+  const filtered = useMemo(
+    // 公众号不是聊天，只在输入名称查找时出现。
+    () => filterReferenceCandidates(query.trim() ? candidates : candidates.filter((item) => item.kind !== 'official'), query, 60),
+    [candidates, query],
+  )
   const picked = useMemo(() => new Set((pickedIds || []).map((id) => String(id || '').trim()).filter(Boolean)), [pickedIds])
   const isPicked = useCallback((index: number) => picked.has(String(filtered[index]?.id || '')), [picked, filtered])
 

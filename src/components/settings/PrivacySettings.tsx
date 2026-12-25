@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Lock, LockOpen, MessageSquare } from 'lucide-react'
+import { Lock, LockOpen, MessageSquare, ShieldCheck } from 'lucide-react'
 import './settingsManagement.css'
 
 type LockList = NonNullable<Awaited<ReturnType<Window['electronAPI']['privacy']['list']>>>
@@ -51,8 +51,7 @@ function LockedItems({ onOpen }: PrivacySettingsProps) {
     <section className="panel v13-controls settings-management">
       <div className="panel-head"><h2><Lock size={15} />已锁定</h2></div>
       <p className="hint">
-        锁定的聊天不会出现在会话列表中；锁定的聊天与消息不会被 WeportAI、WeBot、WeClone、搜索、分析、导出或外部工具（MCP、HTTP）读取。
-        在阅读器中，可以通过工具栏的「锁定」锁定整个聊天，通过消息时间旁的操作菜单锁定单条消息。
+        锁定的聊天不会出现在会话列表中；锁定的聊天与消息不会被 WeportAI、WeBot、WeClone、搜索、分析、导出或外部工具（MCP、HTTP）读取。 在阅读器中，可以通过工具栏的“锁定”锁定整个聊天，通过消息时间旁的操作菜单锁定单条消息。
       </p>
       <p className="hint">锁定不是密码保护：能打开 Weport 的人都可以在这里解除锁定。微信中的原始记录不会被修改。</p>
       {error ? <p className="hint" role="alert">{error}</p> : null}
@@ -120,11 +119,13 @@ export default function PrivacySettings({ onOpen }: PrivacySettingsProps) {
     <>
       <LockedItems onOpen={onOpen} />
       <section className="panel">
-        <div className="panel-head"><h2>数据使用</h2></div>
-        <p>Weport 不收集安装统计，也不会自动上传错误报告、诊断日志或聊天记录。</p>
-        <p>聊天阅读、搜索、分析与导出在本机处理。数据库与图片密钥保存在本机配置中。</p>
-        <p>启用 AI 功能后，所选模型服务会收到回答所需的聊天内容；连接器会向你配置的第三方服务发送执行任务所需的数据。</p>
-        <p>诊断包保存在你选择的位置。问题反馈由你在 GitHub 编辑和提交，提交前请检查内容与截图。</p>
+        <div className="panel-head"><h2><ShieldCheck size={15} />数据使用</h2></div>
+        <ul className="settings-facts">
+          <li>阅读、搜索、分析与导出都在本机进行，密钥保存在本机。</li>
+          <li>Weport 不收集使用统计，也不会自动上传错误报告、日志或聊天记录。</li>
+          <li>使用 AI 功能时，回答所需的聊天内容会发送给所选的 AI 服务；使用连接器时，所需内容会发送给对应的第三方服务。</li>
+          <li>诊断包只保存到你选择的位置，问题反馈由你在 GitHub 上提交。</li>
+        </ul>
       </section>
     </>
   )

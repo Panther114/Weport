@@ -37,7 +37,7 @@ export interface ReaderExportOptions {
 export async function exportReaderSession(session: ReaderSession, options: ReaderExportOptions = {}): Promise<SessionExportResult> {
   const api = typeof window !== 'undefined' ? window.electronAPI : undefined
   if (!api?.export?.exportSessions) {
-    return { ok: false, error: '导出通道不可用（export:exportSessions）' }
+    return { ok: false, error: '导出暂不可用' }
   }
 
   const read = async <T,>(key: string): Promise<T | undefined> => {

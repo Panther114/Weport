@@ -132,6 +132,7 @@ function AvatarImage({ src, name, size = 48, shape = 'rounded', className = '', 
             className={`avatar-component ${shape} ${className}`}
             style={style}
             onClick={onClick}
+            translate="no"
         >
             {hasValidUrl ? (
                 <>

@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronRight, Clock, History, PenLine, Pin, Play, P
 import AiMarkdown from '../components/weportAi/AiMarkdown'
 import ReferencePicker, { type ReferenceCandidate, type ReferencePickerHandle } from '../components/reference/ReferencePicker'
 import { findActiveMention, referenceKindLabel, rewriteMentionQuery, stripMention, type ChatReference } from '../utils/mentionTrigger'
+import { useEscape } from '../utils/useEscape'
 import { loadReferenceCandidates } from '../utils/sessionCandidates'
 import {
   CATCH_UP_OPTIONS,
@@ -84,12 +85,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
     else minimizedNoteIds.add(id)
     setMinimized(new Set(minimizedNoteIds))
   }
-  useEffect(() => {
-    if (!deleteTarget) return
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !deletingNote) setDeleteTarget(null) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [deleteTarget, deletingNote])
+  useEscape(() => { if (!deletingNote) setDeleteTarget(null) }, Boolean(deleteTarget))
   const [runs, setRuns] = useState<WeBotRun[]>([])
   const [candidates, setCandidates] = useState<ReferenceCandidate[]>([])
   const [candidatesState, setCandidatesState] = useState<{ loading: boolean; ok: boolean; error?: string }>({
@@ -568,7 +564,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
               {draft.references.length > 0 ? (
                 <div className="ref-chips">
                   {draft.references.map((reference) => (
-                    <span className="ref-chip" key={reference.id}>
+                    <span className="ref-chip" key={reference.id} translate="no">
                       @{reference.label}
                       <button type="button" onClick={() => removeReference(reference.id)} aria-label={`移除引用 ${reference.label}`}>
                         <X size={11} />
@@ -582,18 +578,18 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
 
                 <div className="webot-editor-col">
                   <div className="webot-field">
-                    <label htmlFor="webot-trigger-mode">触发方式</label>
-                    <select id="webot-trigger-mode" value={draft.triggerMode} onChange={event => setDraft(previous => ({ ...previous, triggerMode: event.target.value as 'schedule' | 'message' }))}>
-                      <option value="schedule">按时间执行</option><option value="message">新消息匹配正则</option>
+                    <span>触发方式</span>
+                    <select id="webot-trigger-mode" aria-label="触发方式" value={draft.triggerMode} onChange={event => setDraft(previous => ({ ...previous, triggerMode: event.target.value as 'schedule' | 'message' }))}>
+                      <option value="schedule">按时间执行</option><option value="message">收到匹配的新消息时</option>
                     </select>
                   </div>
                   {draft.triggerMode === 'message' ? <div className="webot-field">
-                    <label htmlFor="webot-trigger-pattern">正则表达式</label>
+                    <label htmlFor="webot-trigger-pattern">匹配内容（正则表达式）</label>
                     <input id="webot-trigger-pattern" value={draft.triggerPattern} maxLength={512} placeholder="例如：截止|提交|deadline" onChange={event => setDraft(previous => ({ ...previous, triggerPattern: event.target.value }))} />
-                    <label htmlFor="webot-trigger-flags">正则标志</label><input id="webot-trigger-flags" value={draft.triggerFlags} onChange={event => setDraft(previous => ({ ...previous, triggerFlags: event.target.value }))} />
-                    <span className="hint">可选标志：i 忽略大小写，m 多行匹配，s 让点号匹配换行，u 使用 Unicode 模式。</span>
-                    <label htmlFor="webot-trigger-cooldown">冷却时间（秒）</label><input id="webot-trigger-cooldown" type="number" min={1} max={86400} value={draft.triggerCooldown} onChange={event => setDraft(previous => ({ ...previous, triggerCooldown: Number(event.target.value) || 60 }))} />
-                    <span className="hint">只匹配开启任务后收到的新消息；可用 @ 指定会话。任务绑定创建时的账号；暂停期间的新消息不会补跑。</span>
+                    <label htmlFor="webot-trigger-flags">匹配选项</label><input id="webot-trigger-flags" value={draft.triggerFlags} onChange={event => setDraft(previous => ({ ...previous, triggerFlags: event.target.value }))} />
+                    <span className="hint">i 忽略大小写，m 多行匹配，s 让点号匹配换行，u 使用 Unicode。</span>
+                    <label htmlFor="webot-trigger-cooldown">最短间隔（秒）</label><input id="webot-trigger-cooldown" type="number" min={1} max={86400} value={draft.triggerCooldown} onChange={event => setDraft(previous => ({ ...previous, triggerCooldown: Number(event.target.value) || 60 }))} />
+                    <span className="hint">只匹配任务启用后收到的新消息，可以用 @ 指定会话。</span>
                   </div> : null}
                   <div className="webot-field" hidden={draft.triggerMode === 'message'}>
                     <span>执行频率</span>
@@ -743,30 +739,30 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                   checked={draft.allowParallel}
                   onChange={(e) => setDraft((prev) => ({ ...prev, allowParallel: e.target.checked }))}
                 />
-                <span>允许与其他任务同时运行（默认串行，避免同时抢占数据库）</span>
+                <span>允许与其他任务同时运行</span>
               </label>
                   {draft.digestTemplate !== 'custom' ? (
                     <details className="webot-budget">
-                      <summary>高级设置 · 运行限制</summary>
-                      <p className="webot-hint">只读取所选账号与会话的新增消息；首次检查近七天。来源范围创建后固定。</p>
+                      <summary>运行限制</summary>
+                      <p className="webot-hint">只读取所选会话的新消息，首次运行读取最近 7 天。创建后不能更改会话。</p>
                       <div className="webot-budget-grid">
                         <label className="webot-field"><span>每次最多消息数</span><input type="number" min={1} max={1000} value={draft.maxMessages} onChange={e => setDraft(prev => ({ ...prev, maxMessages: Number(e.target.value) }))} /></label>
-                        <label className="webot-field"><span>文本字符上限</span><input type="number" min={1000} max={100000} value={draft.maxInputChars} onChange={e => setDraft(prev => ({ ...prev, maxInputChars: Number(e.target.value) }))} /></label>
-                        <label className="webot-field"><span>Token（词元）用量上限</span><input type="number" min={256} max={32000} value={draft.maxTotalTokens} onChange={e => setDraft(prev => ({ ...prev, maxTotalTokens: Number(e.target.value) }))} /></label>
-                        <label className="webot-field"><span>超时秒数</span><input type="number" min={1} max={300} value={draft.timeoutSeconds} onChange={e => setDraft(prev => ({ ...prev, timeoutSeconds: Number(e.target.value) }))} /></label>
+                        <label className="webot-field"><span>每次最多字数</span><input type="number" min={1000} max={100000} value={draft.maxInputChars} onChange={e => setDraft(prev => ({ ...prev, maxInputChars: Number(e.target.value) }))} /></label>
+                        <label className="webot-field"><span>Token 用量上限</span><input type="number" min={256} max={32000} value={draft.maxTotalTokens} onChange={e => setDraft(prev => ({ ...prev, maxTotalTokens: Number(e.target.value) }))} /></label>
+                        <label className="webot-field"><span>超时（秒）</span><input type="number" min={1} max={300} value={draft.timeoutSeconds} onChange={e => setDraft(prev => ({ ...prev, timeoutSeconds: Number(e.target.value) }))} /></label>
                       </div>
-                      <p className="webot-hint">没有新增时不调用模型、不通知。每次最多一次请求；Token（词元）用量上限不是账单硬上限，结论需复核。</p>
+                      <p className="webot-hint">没有新消息时不会调用模型，也不会通知。Token 上限用于控制用量，实际费用以服务商账单为准。</p>
                     </details>
                   ) : null}
                 </div>
               </div>
 
-              <p className="webot-hint">{draft.triggerMode === 'schedule' ? describeSchedule(buildSchedule(draft)) : '匹配新消息时运行'} · 需保持 Weport 运行。退出或休眠期间不会执行，恢复后按补跑设置处理。</p>
+              <p className="webot-hint">{draft.triggerMode === 'schedule' ? describeSchedule(buildSchedule(draft)) : '匹配新消息时运行'} · 需要保持 Weport 运行</p>
               <div className="webot-editor-actions">
                 <button type="button" className="ghost-btn" onClick={closeEditor}>
                   取消
                 </button>
-                {!editingId && draft.triggerMode === 'schedule' && <button type="button" className="secondary-btn" disabled={saving} title="保存为暂停状态并真实运行一次，可能产生模型费用" onClick={() => void save(true)}>保存并试运行（暂不启用）</button>}
+                {!editingId && draft.triggerMode === 'schedule' && <button type="button" className="secondary-btn" disabled={saving} title="保存任务并立即运行一次，可能产生费用" onClick={() => void save(true)}>保存并试运行（暂不启用）</button>}
                 <button type="button" className="primary-btn" disabled={saving} onClick={() => void save()}>
                   <Check size={14} />
                   {editingId ? '保存修改' : '创建任务'}
@@ -778,7 +774,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
           <div className="webot-list">
             {tasks.length === 0 ? (
               <div className="webot-empty">
-                还没有定时任务。点击右上角「新建任务」创建，例如每天早上 8:30 整理群消息。
+                还没有定时任务。点击右上角“新建任务”创建，例如每天早上 8:30 整理群消息。
               </div>
             ) : null}
 
@@ -793,15 +789,15 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                   <div className="webot-card-overview">
                     <header>
                       <h3 className="webot-card-title">{task.title}</h3>
-                      <label className="webot-switch" title={task.enabled ? '已启用，点击停用' : '已停用，点击启用'}>
+                      <label className="switch" title={task.enabled ? '已启用，点击停用' : '已停用，点击启用'}>
                         <input type="checkbox" checked={task.enabled} aria-label={`${task.enabled ? '停用' : '启用'}任务 ${task.title}`} onChange={() => void toggleEnabled(task)} />
-                        <span />
+                        <span className="track" />
                       </label>
                     </header>
 
                     <div className="webot-card-meta">
                       <span>
-                        <Clock size={12} /> {task.trigger ? `消息正则：/${task.trigger.pattern}/${task.trigger.flags} · 冷却 ${task.trigger.cooldownSeconds} 秒` : describeSchedule(task.schedule)}
+                        <Clock size={12} /> {task.trigger ? `匹配“${task.trigger.pattern}” · 间隔至少 ${task.trigger.cooldownSeconds} 秒` : describeSchedule(task.schedule)}
                       </span>
                       <span>{!task.enabled ? '已暂停' : task.trigger ? '等待新消息匹配' : `下次 ${describeNextRun(task.nextRunAt)}`}</span>
                     </div>
@@ -810,7 +806,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                       <div className="ref-chips">
                         {task.references.map((reference) => (
                           <span className="ref-chip" key={reference.id}>
-                            @{reference.label}
+                            <span translate="no">@{reference.label}</span>
                             <span className="webot-chip-kind">{referenceKindLabel(reference.kind)}</span>
                           </span>
                         ))}
@@ -834,11 +830,10 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                       onClick={() => toggleLog(task.id)}
                       aria-expanded={logOpen}
                       data-busy={running || undefined}
-                      title="运行历史"
+                      title="运行记录"
                       aria-label={`${logOpen ? '收起' : '查看'} ${task.title} 的运行记录`}
                     >
-                      <History size={13} /> 运行历史
-                      {taskRuns.length > 0 ? taskRuns.length : ''}
+                      <History size={13} /> {taskRuns.length > 0 ? `运行记录 ${taskRuns.length}` : '运行记录'}
                       {logOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                     </button>
                     <button
@@ -865,7 +860,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                               <span className="webot-run-status" data-status={run.status}>
                                 {runStatusLabel(run.status)}
                               </span>
-                              <span className="webot-run-outcome">{outcome(run)}</span>
+                              <span className="webot-run-outcome">{outcome(run) === task.title ? '' : outcome(run)}</span>
                               <span className="webot-run-detail">查看详情</span>
                               <span className="webot-run-duration">{formatDuration(run.durationMs)}</span>
                             </div>
@@ -883,7 +878,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
       ) : (
         <div className="webot-notes">
           {notes.length === 0 ? (
-            <div className="webot-empty">还没有笔记。任务跑完后，结果会以简短卡片的形式出现在这里。</div>
+            <div className="webot-empty">还没有笔记。任务运行后，结果会显示在这里。</div>
           ) : null}
 
           <div className="webot-note-filters">
@@ -911,7 +906,7 @@ export default function WeBotModule({ section, onSectionChange, onOpenInAi }: Pr
                 <footer>
                   <span className="webot-note-task" translate="no">{note.taskTitle}</span>
                   {note.references.map((reference) => (
-                    <span className="ref-chip" key={reference.id}>
+                    <span className="ref-chip" key={reference.id} translate="no">
                       @{reference.label}
                     </span>
                   ))}

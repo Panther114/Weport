@@ -60,7 +60,7 @@ export default function BugReportPanel() {
   async function chooseImages(): Promise<void> {
     const reportApi = window.electronAPI.bugReport
     if (!reportApi) {
-      setError('当前运行版本没有提供截图选择接口。')
+      setError('当前版本无法选择图片。')
       return
     }
     setBusy(true)
@@ -92,7 +92,7 @@ export default function BugReportPanel() {
   async function copyImage(image: ReportImage): Promise<void> {
     const reportApi = window.electronAPI.bugReport
     if (!reportApi) {
-      setError('当前运行版本没有提供图片剪贴板接口。')
+      setError('当前版本无法复制图片。')
       return
     }
     setError('')
@@ -119,7 +119,7 @@ export default function BugReportPanel() {
     }
     const reportApi = window.electronAPI.bugReport
     if (!reportApi) {
-      setError('当前运行版本没有提供 GitHub 问题编辑器接口。')
+      setError('当前版本无法打开 GitHub。')
       return
     }
     setBusy(true)
@@ -167,12 +167,12 @@ export default function BugReportPanel() {
     <section className="panel bug-report-panel" aria-labelledby="bug-report-title">
       <div className="panel-head">
         <h2 id="bug-report-title"><Bug size={15} />问题反馈</h2>
-        <span>本机草稿 · GitHub 手动提交</span>
+        <span>草稿保存在本机</span>
       </div>
 
       <div className="bug-report-content">
         <p className="bug-report-intro">
-          标题和正文先保存在本机。打开 GitHub 后请自行检查并提交；Weport 不会代你发送报告。
+          填写后会在 GitHub 中打开，由你检查并提交。
         </p>
 
         <label className="bug-report-field" htmlFor="bug-report-title-input">
@@ -232,7 +232,7 @@ export default function BugReportPanel() {
           )}
           <ol className="bug-report-upload-note">
             <li>打开 GitHub 新建问题页面。</li>
-            <li>点击每张图片旁的「复制图片」，再粘贴到正文。</li>
+            <li>点击每张图片旁的“复制图片”，再粘贴到正文。</li>
             <li>检查无误后提交。</li>
           </ol>
         </div>
