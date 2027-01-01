@@ -283,13 +283,13 @@
   color: var(--text);
 }
 .shell .rail-group { flex-shrink: 0; }
-@media (max-height: 760px) {
+@media (max-height: 800px) {
   .shell .rail-group-label { font-size: 11px; padding-block: 0; line-height: 15px; }
   .shell .rail-group-items { gap: 0; }
   .shell .rail-group { gap: 0; }
   .shell .rail-nav { gap: 5px; }
 }
-@media (max-height: 670px) {
+@media (max-height: 740px) {
   .shell .rail-group-label { display: none; }
   .shell .rail-group + .rail-group { border-top: 1px solid var(--line); padding-top: 3px; }
 }
