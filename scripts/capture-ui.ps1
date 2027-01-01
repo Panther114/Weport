@@ -369,7 +369,7 @@ Write-Output "Screenshots written to $OutputDir"
 
 if ($PublishToDocs) {
   # README screenshots now come from the redacted real-profile workflow
-  # (npm run screenshots:readme). Publishing demo captures here would silently
+  # (a maintainer-local script). Publishing demo captures here would silently
   # overwrite them, so this switch only reports where the captures are.
-  Write-Warning "-PublishToDocs no longer writes docs/screenshots. Use: npm run screenshots:readme (see docs/development.md). Demo captures remain in $OutputDir"
+  Write-Warning "-PublishToDocs no longer writes docs/screenshots. README images are produced separately by the maintainer. Demo captures remain in $OutputDir"
 }

@@ -5,7 +5,7 @@
  * is applied after rendering: rendered text and the `title` / `placeholder` /
  * `aria-label` / `alt` attributes are replaced by exact match (`strings`) or by template
  * (`patterns`, `{0}`… for the interpolated parts). The catalogs are produced by
- * `scripts/i18n-extract.mjs` and translated per language in `./locales/<lang>.json`.
+ * a maintainer script and translated per language in `./locales/<lang>.json`.
  *
  * Rules:
  * - **Chinese costs nothing.** With `zh-CN` nothing is installed and no catalog is loaded.

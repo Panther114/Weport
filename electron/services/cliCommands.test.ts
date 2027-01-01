@@ -90,26 +90,6 @@ describe('TUI engine discovery', () => {
   })
 })
 
-describe('WeClone voice corpus builder', () => {
-  const builderPath = join(root, 'scripts/build-weclone-voice.mjs')
-
-  it('exists and reads the real message store', () => {
-    expect(existsSync(builderPath)).toBe(true)
-    const source = readFileSync(builderPath, 'utf8')
-    // The corpus must come from the engine's message stream, not from a previous clone's
-    // chunks — that reuse is exactly the defect this builder was written to remove.
-    expect(source).toContain('messages.list')
-    expect(source).toContain('sessions.jsonl')
-  })
-
-  it('keeps only the user own utterances', () => {
-    const source = readFileSync(builderPath, 'utf8')
-    expect(source).toContain("message.from === 'me'")
-    // Media/XML/system lines must be filtered before they reach a voice sheet.
-    expect(source).toContain('isUsable')
-  })
-})
-
 describe('WeClone 命令面', () => {
   /**
    * WeClone 的命令面必须跟得上功能的扩张（v1.0.1）。

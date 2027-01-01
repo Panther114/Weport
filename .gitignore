@@ -196,3 +196,13 @@ desktop.ini
 .playwright-mcp/
 /test-results/
 /playwright-report/
+
+# 本机维护工具（README 素材、翻译、语料构建、本地验收）：只在本地使用
+/scripts/build-weclone-voice.mjs
+/scripts/capture-readme-screenshots.ps1
+/scripts/i18n-extract.mjs
+/scripts/i18n-work.mjs
+/scripts/render-infographic.mjs
+/scripts/verify-decision-ui.mjs
+/docs/media/infographic/
+/docs/screenshots/popup.png

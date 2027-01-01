@@ -14,7 +14,7 @@
  *    每次截图前扫描文本节点 / 输入框 / title 属性，把仍然出现的真实姓名、微信号、
  *    群 ID 与用户目录替换掉，并统计替换次数写进日志 —— 次数不为零说明有字段漏过了第 1 层。
  *
- * 不修改真实数据库或配置；副本由 scripts/capture-readme-screenshots.ps1 在临时目录创建并删除。
+ * 不修改真实数据库或配置；副本由 维护者本机的截图脚本在临时目录创建并删除。
  */
 import { createHash } from 'crypto'
 import { homedir } from 'os'
