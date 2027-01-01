@@ -7,11 +7,13 @@
 
 Weport is a local WeChat chat history tool for reading, searching, exporting, archiving and analysing one's own WeChat 4.x data. Reading, search, export and statistics run entirely on the local machine; chat content is not sent to any service for these functions.
 
+![Weport feature overview (in Chinese)](docs/media/weport-infographic.png)
+
 **Downloads:** [Latest release](https://github.com/Panther114/Weport/releases/latest) · [All releases](https://github.com/Panther114/Weport/releases) · [Release notes (Chinese)](RELEASE_NOTES.md)
 
 > The screenshots on this page are taken from a real account. Contact and group names are replaced with fictitious names, message, Moments and note text is replaced with sample sentences, and avatars and images are blurred.
 >
-> The application interface is available in Chinese only. Interface labels below are given in Chinese, followed by an English translation.
+> The interface is available in nine languages, selectable in Settings. Interface labels below are given in Chinese, followed by an English translation.
 
 ## Installation
 
@@ -158,6 +160,10 @@ WeClone compiles a persona profile of a selected contact from the chat history a
 ![Notifications](docs/screenshots/notifications.png)
 
 ![Recall protection](docs/screenshots/antirecall.png)
+
+### Soft Block (Experimental)
+
+New messages from selected contacts or group members no longer appear in WeChat on this computer. They are kept under "Hidden messages" in Weport, where they can be read or the contact unblocked at any time. The sender is not notified, and WeChat on phones and other devices is not affected.
 
 ### MCP and HTTP Interfaces
 

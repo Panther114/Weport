@@ -292,7 +292,7 @@ export const SnsExportDialog: React.FC<SnsExportDialogProps> = ({ open, authors,
     <>
       {images && <span className="sns-image-count" role="status">{imageSummary}</span>}
       <button type="button" className="ghost-btn" onClick={onClose}>关闭</button>
-      <button type="button" className="primary-btn" disabled={!outputDir.trim() || (images && typeof imageCount === 'object' && imageCount.images === 0)}
+      <button type="button" className="primary-btn" disabled={(images && smart && (!decision || !!decision.error)) || !outputDir.trim() || (images && typeof imageCount === 'object' && imageCount.images === 0)}
         onClick={() => void (images ? startImageExport() : startExport())}>开始导出</button>
     </>
   )

@@ -58,7 +58,7 @@ function parseAnswers(body: any, questions: Record<string, DecisionQuestion>): R
     if (question.type === 'noul') {
       const score = raw?.noul
       if (typeof score === 'number' && score >= 0 && score <= 1) out[id] = { score }
-    } else if (typeof raw?.choice === 'string' && raw.choice in question.criteria) {
+    } else if (typeof raw?.choice === 'string' && Object.prototype.hasOwnProperty.call(question.criteria, raw.choice)) {
       const score = raw.probabilities?.[raw.choice] ?? raw.confidence
       out[id] = { choice: raw.choice, score: typeof score === 'number' ? Math.min(1, Math.max(0, score)) : 0 }
     }
@@ -82,12 +82,16 @@ export class DecisionClient {
   /** 实际作答过的模型，按首次使用排序。 */
   readonly usedModels: string[] = []
 
-  constructor(credentials: DecisionCredential[], private readonly deps: { fetch?: typeof fetch; backoffMs?: number } = {}) {
+  constructor(credentials: DecisionCredential[], private readonly deps: { fetch?: typeof fetch; backoffMs?: number; exclusiveRoute?: Route } = {}) {
+    if (deps.exclusiveRoute) {
+      this.routes = [deps.exclusiveRoute]
+      return
+    }
     this.routes = credentials.map(({ gateway, apiKey }) => ({ url: gateway === 'go' ? GO_URL : ZEN_URL, model: DECISION_MODEL, apiKey }))
     this.routes.push({ url: ZEN_URL, model: DECISION_FREE_MODEL })
   }
 
-  get model(): string { return this.routes[0]?.model || DECISION_FREE_MODEL }
+  get model(): string { return this.routes[0]?.model || this.deps.exclusiveRoute?.model || DECISION_FREE_MODEL }
 
   async ask(state: string | DecisionPart[], questions: Record<string, DecisionQuestion>, signal?: AbortSignal): Promise<Record<string, DecisionAnswer>> {
     let last = '决策服务不可用'
@@ -101,7 +105,7 @@ export class DecisionClient {
         // 并发请求可能已经移除了这条线路；只移除自己用过的那一条。
         if (this.routes[0] === route) {
           this.routes.shift()
-          if (route.apiKey) this.fallbackReason = error.message
+          if (route.apiKey && !this.deps.exclusiveRoute) this.fallbackReason = error.message
         }
       }
     }
@@ -125,7 +129,7 @@ export class DecisionClient {
     let body: any
     try {
       response = await (this.deps.fetch ?? fetch)(route.url, {
-        method: 'POST',
+        method: 'POST', redirect: 'error',
         headers: { 'Content-Type': 'application/json', ...(route.apiKey ? { Authorization: `Bearer ${route.apiKey}` } : {}) },
         body: JSON.stringify({ model: route.model, state, questions }),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -135,7 +139,7 @@ export class DecisionClient {
       if (signal?.aborted) throw error
       throw new RouteError(timeout.aborted ? '请求超时' : '网络连接失败', false)
     }
-    if (!response.ok) throw classify(response.status, body, response.headers.get('retry-after'))
+    if (!response.ok) throw classify(response.status, this.deps.exclusiveRoute ? null : body, response.headers.get('retry-after'))
     const answers = parseAnswers(body, questions)
     if (!Object.keys(answers).length) throw new RouteError('返回内容无法识别', false)
     this.inputTokens += Number(body?.usage?.input_tokens) || 0

@@ -82,9 +82,7 @@ release-notes-current.md
 # 本地 UI 探针（scripts/ui-probe.mjs）：隔离的 userData + 截图，绝不提交
 .ui-probe/
 
-# 海报抓取夹具的构建产物与抓出来的 PNG（v1.2 §4 验证用，可随手重建）：
-#   npx vite build --config scripts/poster-fixture/vite.config.mts
-#   node scripts/poster-capture-fixture.mjs
+# 海报抓取夹具的构建产物
 .poster-fixture/
 
 # tsc 直接编译 electron/ 时落下的 .js 影子文件。
@@ -126,3 +124,75 @@ release-commit-msg.txt
 
 # i18n translation scratch files (scripts/i18n-work.mjs)
 /.i18n-work/
+
+# 运行期数据与缓存：应用在开发目录内运行时产生，可能包含真实账号数据
+/cache/
+/weport-ai/
+/weport-data/
+/exports/
+
+# 一次性探针、历史版本验收与本机调试脚本：只在本地使用，构建、CI 与测试均不依赖
+/scripts/probe-*
+/scripts/verify-v13*
+!/scripts/verify-v13-scan-exports.mjs
+/scripts/poster-fixture/
+/scripts/poster-capture-fixture.mjs
+/scripts/weclone-eval/
+/scripts/lib/*-background.cjs
+/scripts/fixtures/semantic-recall.json
+/scripts/bench-background.mjs
+/scripts/bench-v12-ab.mjs
+/scripts/build-flash.ps1
+/scripts/build-local.ps1
+/scripts/capture-readme-headless.mjs
+/scripts/check-font-coverage.mjs
+/scripts/crop-png.ps1
+/scripts/diagnose-auto-mode.mjs
+/scripts/extract-todoist-due-docs.mjs
+/scripts/fixture-long-chat.mjs
+/scripts/inspect-popup-glass.mjs
+/scripts/local-embedding-server.py
+/scripts/make-dev-app-dir.ps1
+/scripts/measure-weclone-chunks.mjs
+/scripts/run-cli-command.mjs
+/scripts/run-v09-dump.ps1
+/scripts/run-weclone-server.ps1
+/scripts/split-agents-doc.mjs
+/scripts/sync-renderer.mjs
+/scripts/system-safety.ps1
+/scripts/ui-probe*.mjs
+/scripts/verify-ai-answer-ui.mjs
+/scripts/verify-auto-mode.mjs
+/scripts/verify-cache-prefix.mjs
+/scripts/verify-flash.mjs
+/scripts/verify-todoist-connector.mjs
+/scripts/verify-weclone.mjs
+
+# 通用临时文件
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.pid
+*.cpuprofile
+*.heapsnapshot
+*.dmp
+~$*
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+coverage/
+.vitest/
+.vite/
+.npm/
+.eslintcache
+desktop.ini
+.AppleDouble
+.opencode/
+.codex/
+.cursor/
+.playwright-mcp/
+/test-results/
+/playwright-report/

@@ -204,14 +204,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     enrichSessionsContactInfo: (usernames: string[], options?: any) =>
       ipcRenderer.invoke('chat:enrichSessionsContactInfo', usernames, options),
     getSessionStatuses: (usernames: string[]) => ipcRenderer.invoke('chat:getSessionStatuses', usernames),
+    onHeldChanged: (callback: () => void) => subscribe('chat:heldChanged', callback),
+    getHeldMessages: (sessionId: string, startTime: number, endTime: number, offset: number) =>
+      ipcRenderer.invoke('chat:getHeldMessages', sessionId, startTime, endTime, offset),
     getNewMessages: (sessionId: string, minTime: number, limit?: number) =>
       ipcRenderer.invoke('chat:getNewMessages', sessionId, minTime, limit),
     /**
      * v1.2 §3 阅读器用的真实分页：`offset` 是**原始行偏移**（不是消息条数），
      * `offset = 0` 是最近的一窗，页内按时间升序。返回值同时带 `nextOffset`。
      */
-    getMessages: (sessionId: string, offset?: number, limit?: number, startTime?: number, endTime?: number, ascending?: boolean) =>
-      ipcRenderer.invoke('chat:getMessages', sessionId, offset, limit, startTime, endTime, ascending),
+    getMessages: (sessionId: string, offset?: number, limit?: number, startTime?: number, endTime?: number, ascending?: boolean, cursor?: { saved: number; skip: number }) =>
+      ipcRenderer.invoke('chat:getMessages', sessionId, offset, limit, startTime, endTime, ascending, cursor),
     getSessionMessageCounts: (sessionIds: string[], options?: { preferHintCache?: boolean }) =>
       ipcRenderer.invoke('chat:getSessionMessageCounts', sessionIds, options),
     getMessageDates: (sessionId: string) => ipcRenderer.invoke('chat:getMessageDates', sessionId),
@@ -233,6 +236,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     installAntiRevokeTriggers: (sessionIds: string[]) => ipcRenderer.invoke('chat:installAntiRevokeTriggers', sessionIds),
     uninstallAntiRevokeTriggers: (sessionIds: string[]) => ipcRenderer.invoke('chat:uninstallAntiRevokeTriggers', sessionIds),
     onAntiRevokeAutoInstalled: (callback: (sessionIds: string[]) => void) => subscribe('chat:antiRevokeAutoInstalled', callback)
+  },
+
+  // 软屏蔽（v1.3.7 原型）
+  softBlock: {
+    getState: () => ipcRenderer.invoke('softblock:getState'),
+    messages: (offset: number, limit: number, targetUsername?: string, scope?: 'all' | 'private' | 'group') =>
+      ipcRenderer.invoke('softblock:messages', offset, limit, targetUsername, scope),
+    enable: (targetUsername: string, displayName?: string) =>
+      ipcRenderer.invoke('softblock:enable', targetUsername, displayName),
+    disable: (targetUsername: string) => ipcRenderer.invoke('softblock:disable', targetUsername)
   },
 
   // 导出
@@ -346,6 +359,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 决策模式（v1.3.6 实验功能）
   decision: {
     status: () => ipcRenderer.invoke('decision:status'),
+    configure: (settings: import('./services/decision/decisionCredentials').DecisionSettings) => ipcRenderer.invoke('decision:configure', settings),
     list: () => ipcRenderer.invoke('decision:list'),
     get: (id: string) => ipcRenderer.invoke('decision:get', id),
     start: (spec: any) => ipcRenderer.invoke('decision:start', spec),

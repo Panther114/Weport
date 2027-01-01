@@ -776,6 +776,31 @@ export class WcdbService {
     return this.callWorker('uninstallMessageAntiRevokeTriggers', { sessionIds })
   }
 
+  /** v1.3.7 soft block: message triggers + vault + SessionTable guards. */
+  async applySoftBlock(
+    request: import('./softBlockSql').SoftBlockApplyRequest
+  ): Promise<import('./softBlockSql').SoftBlockApplyResult> {
+    return this.callWorker('applySoftBlock', request)
+  }
+
+  async inspectSoftBlocks(
+    request: import('./softBlockSql').SoftBlockInspectRequest
+  ): Promise<import('./softBlockSql').SoftBlockInspectResult> {
+    return this.callWorker('inspectSoftBlocks', request)
+  }
+
+  async readSoftBlockMessages(
+    request: import('./softBlockSql').SoftBlockReadRequest
+  ): Promise<import('./softBlockSql').SoftBlockReadResult> {
+    return this.callWorker('readSoftBlockMessages', request)
+  }
+
+  async removeSoftBlock(
+    request: import('./softBlockSql').SoftBlockRemoveRequest
+  ): Promise<import('./softBlockSql').SoftBlockRemoveResult> {
+    return this.callWorker('removeSoftBlock', request)
+  }
+
   /**
    * 安装朋友圈删除拦截
    */

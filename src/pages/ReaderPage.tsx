@@ -49,7 +49,7 @@ import {
   type ReaderChannelStatus,
 } from '../components/reader/readerSource'
 import type { ReaderMessage, ReaderSearchHit, ReaderSession, ReaderSessionKind } from '../components/reader/readerTypes'
-import { dayKeyOf, dayRangeFromInput, formatDateTime, messageToPlainText, rangeToPlainText } from '../components/reader/readerMessage'
+import { normalizeMessage, dayKeyOf, dayRangeFromInput, formatDateTime, messageToPlainText, rangeToPlainText } from '../components/reader/readerMessage'
 import { annotationIdentityFields } from '../utils/annotationIdentity'
 import {
   INITIAL_FIRST_ITEM_INDEX,
@@ -71,6 +71,7 @@ interface HeaderContext {
 export interface ReaderOpenRequest {
   accountId?: string
   requestId: number
+  messageKey?: string
   sessionId: string
   sessionName?: string
   /** 打开最新消息而不是跳到 `localId`/`ts`（从「设置 → 隐私」打开锁定的聊天）。 */
@@ -134,6 +135,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
   // ---- 消息窗口 ----
   const [messages, setMessages] = useState<ReaderMessage[]>([])
   const [firstItemIndex, setFirstItemIndex] = useState(INITIAL_FIRST_ITEM_INDEX)
+  const vaultCursor = useRef<import('../components/reader/readerSource').VaultCursor | undefined>(undefined)
   const [nextOffset, setNextOffset] = useState(0)
   const [hasMore, setHasMore] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -276,7 +278,26 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
       let windowMessages = result.messages || []
       let identityError: string | undefined
       let exactMessageKey: string | undefined
-      if (jump) {
+      if (jump?.messageKey) {
+        exactMessageKey = jump.messageKey
+        // A very busy group can exceed one full page in the jump window.
+        if (!windowMessages.some(m => m.key === exactMessageKey)) {
+          const seconds = Math.floor(targetMilliseconds(jump.ts) / 1000)
+          let offset = 0
+          while (!stale()) {
+            const held = await window.electronAPI.chat.getHeldMessages(sessionId, seconds, seconds, offset).catch(() => null)
+            if (stale()) return
+            if (!held?.success) break
+            const row = held.messages.find(m => m.messageKey === exactMessageKey)
+            if (row) {
+              windowMessages = mergeMessages(windowMessages, [normalizeMessage(row, sessionId)])
+              break
+            }
+            if (!held.hasMore || held.nextOffset <= offset) break
+            offset = held.nextOffset
+          }
+        }
+      } else if (jump) {
         const exact = await loadMessageByIdentity({
           sessionId: jump.sessionId,
           localId: jump.localId,
@@ -296,6 +317,8 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
       setMessages(initial.messages)
       setFirstItemIndex(initial.firstItemIndex)
       setHasMore(result.hasMore === true)
+      vaultCursor.current = result.vaultCursor
+      if (result.vaultError) setMessagesError(result.vaultError)
       setNextOffset(result.nextOffset || 0)
       setPicked([])
       let targetIndex = -1
@@ -385,6 +408,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
     const result = await loadMessagePage({
       sessionId: selectedId,
       offset: nextOffset,
+      vaultCursor: vaultCursor.current,
       limit: READER_PAGE_SIZE,
       startTime: timeWindow?.start,
       endTime: timeWindow?.end,
@@ -401,11 +425,46 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
       setMessages(merged.messages)
       setFirstItemIndex(merged.firstItemIndex)
       setHasMore(result.hasMore === true)
-      setNextOffset(result.nextOffset || nextOffset)
+      vaultCursor.current = result.vaultCursor
+      if (result.vaultError) setMessagesError(result.vaultError)
+      setNextOffset(result.nextOffset ?? nextOffset)
     }
     loadingOlderRef.current = false
     setLoadingOlder(false)
   }, [channelMissing, firstItemIndex, hasMore, loadingWindow, messages, nextOffset, selectedId, timeWindow])
+
+  // A rejected write does not advance WeChat's normal chat preview. Fetch
+  // deltas independently without resetting the reader's position or selection.
+  useEffect(() => {
+    if (!selectedId || timeWindow || loadingWindow || loadingOlder || !vaultCursor.current) return
+    const seq = loadSeqRef.current
+    const since = Math.floor((messages[messages.length - 1]?.ts || 0) / 1000)
+    let active = true
+    let pending = false
+    const stale = () => !active || seq !== loadSeqRef.current || loadingOlderRef.current
+    const unsubscribe = window.electronAPI.chat.onHeldChanged(async () => {
+      if (pending || stale()) return
+      pending = true
+      try {
+        const incoming: ReaderMessage[] = []
+        let offset = 0
+        do {
+          const held = await window.electronAPI.chat.getHeldMessages(selectedId, since, 0, offset)
+          if (stale() || !held.success) return
+          incoming.push(...held.messages.map(row => normalizeMessage(row, selectedId)))
+          if (!held.hasMore || held.nextOffset <= offset) break
+          offset = held.nextOffset
+        } while (active)
+        if (!incoming.length || !vaultCursor.current) return
+        const merged = mergeMessages(messages, incoming)
+        if (merged.length === messages.length) return
+        vaultCursor.current.saved += merged.length - messages.length
+        setMessages(merged)
+      } catch { /* The next database notification retries transient failures. */ }
+      finally { pending = false }
+    })
+    return () => { active = false; unsubscribe() }
+  }, [selectedId, timeWindow, loadingWindow, loadingOlder, messages])
 
   const handleJumpDate = useCallback(
     (value: string) => {
@@ -766,6 +825,7 @@ export default function ReaderPage({ accountId = '', openRequest, onCreatePoster
               firstItemIndex={firstItemIndex}
               // 数据下标（见 itemContent 上面的说明）：消息列表的新消息在下，首屏落在最后一条
               initialTopMostItemIndex={Math.max(0, messages.length - 1)}
+              followOutput={atBottom => atBottom ? 'auto' : false}
               startReached={() => void loadOlder()}
               computeItemKey={(_, message) => message.key}
               context={headerContext}

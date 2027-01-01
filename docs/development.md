@@ -86,3 +86,7 @@ $env:WEPORT_V09_DUMP_OUT = "$env:TEMP\v09-dump"
 | `src/pages/analytics/` | 分析界面：入口选择（全局/群聊）、全局统计、群聊分析、年度报告（ECharts 双主题：浅蓝 / 黑白） |
 | `src/` | React 渲染层（主界面 + 通知窗口 + WeportAI 面板） |
 | `resources/` | 各平台原生库：`wcdb` / `key` / `wedecrypt` / `welive` / `runtime`（win32 + macos） |
+
+## README 功能图
+
+`docs/media/weport-infographic.png` 由 `docs/media/infographic/index.html` 生成。文字与插图均写在该文件中，修改后运行 `node scripts/render-infographic.mjs` 重新输出图片（需要联网加载字体，并已安装 Edge 或 Chrome）。

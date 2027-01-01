@@ -49,7 +49,7 @@ import { BackgroundVideoService } from './services/backgroundVideoService'
 import { localMediaRange } from './services/localMediaRange'
 import { detectImageMime, snsService, isSnsShareCard, isVideoUrl } from './services/snsService'
 import { collectSnsImages, exportSnsImages, type SnsImageExportOptions, type SnsImageScope } from './services/snsImageExport'
-import { createDecisionClient, decisionStatus } from './services/decision/decisionCredentials'
+import { createDecisionClient, decisionStatus, saveDecisionSettings, type DecisionSettings } from './services/decision/decisionCredentials'
 import { encodeImageForDecision } from './services/decision/decisionImage'
 import { DecisionRunService } from './services/decision/decisionRunService'
 import { accountNamespace } from './services/ai/dataScope'
@@ -86,6 +86,7 @@ import {
 } from './services/v12StablePolicy'
 import { MessagePushService } from './services/messagePushService'
 import { recordAntiRevokeChoice } from './services/antiRevokeOptOut'
+import { softBlockService } from './services/softBlockService'
 import { weportAiService } from './services/weportAiService'
 import { latestAnswer, plainExcerpt } from './services/ai/turnAnswer'
 
@@ -971,8 +972,16 @@ function setupNotificationPipeline() {
     // 静默启动不建主窗口：通知点击时按需创建/显示
     showMainWindow()
   })
+  let heldUpdate: ReturnType<typeof setTimeout> | undefined
   chatService.addDbMonitorListener((type, json) => {
     messagePushService?.handleDbMonitorChange(type, json)
+    softBlockService.handleDbChange()
+    if (!heldUpdate && mainWindow && softBlockService.hasRules()) {
+      heldUpdate = setTimeout(() => {
+        heldUpdate = undefined
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('chat:heldChanged')
+      }, 1200)
+    }
   })
 }
 
@@ -2412,7 +2421,7 @@ function installOwnerReadChannels(): void {
   ownerReadChannelsInstalled = true
   // Never inherit the reader exception in connection, search or indexing operations.
   const ownerChannels = new Set([
-    'chat:getMessages', 'chat:getNewMessages', 'chat:getMessageDates', 'chat:getMessageByIdentity',
+    'chat:getMessages', 'chat:getHeldMessages', 'chat:getNewMessages', 'chat:getMessageDates', 'chat:getMessageByIdentity',
     'chat:getMessageReferences', 'chat:getImageDataByIdentity', 'chat:getImageData', 'chat:getFileData', 'chat:getVideoData',
   ])
   const original = ipcMain.handle.bind(ipcMain)
@@ -2466,7 +2475,7 @@ export function registerIpcHandlers() {
 
   // 配置
   ipcMain.handle('config:get', (_e, key: string) => {
-    if (key === 'privacyLocks') return undefined
+    if (['privacyLocks', 'decisionSettingsBlob', 'weportAiProfilesBlob'].includes(key)) return undefined
     // 视频背景的透明降采样：渲染进程只管拿到「该播哪个文件」，转码与缓存全在
     // 主进程做（见 backgroundVideoService）。第一次返回原文件并启动后台转码，
     // 之后返回缓存 —— 启动路径永远不等 ffmpeg。
@@ -2521,7 +2530,7 @@ export function registerIpcHandlers() {
     return (configService as any)?.get(key)
   })
   ipcMain.handle('config:set', async (_e, key: string, value: unknown) => {
-    if (key === 'privacyLocks') throw new Error('Use the privacy API')
+    if (['privacyLocks', 'decisionSettingsBlob', 'weportAiProfilesBlob'].includes(key)) throw new Error('Use the dedicated settings API')
     if (wcdbService.isMaintenanceActive() && ['dbPath', 'myWxid', 'decryptKey', 'wxidConfigs'].includes(key)) {
       return { success: false, error: '数据库正在恢复快照，暂时无法切换账号' }
     }
@@ -3044,16 +3053,18 @@ export function registerIpcHandlers() {
   // 一批"，当成"最新消息"渲染就是在骗人）。
   ipcMain.handle(
     'chat:getMessages',
-    (_e, sessionId: string, offset?: number, limit?: number, startTime?: number, endTime?: number, ascending?: boolean) =>
-      chatService.getMessages(
+    (_e, sessionId: string, offset?: number, limit?: number, startTime?: number, endTime?: number, ascending?: boolean, cursor?: { saved: number; skip: number }) =>
+      softBlockService.readerPage(
         String(sessionId || ''),
         Number(offset || 0),
         Number(limit || 50),
         Number(startTime || 0),
         Number(endTime || 0),
-        ascending === true
+        ascending === true, cursor
       )
   )
+  ipcMain.handle('chat:getHeldMessages', (_e, sessionId: string, startTime: number, endTime: number, offset: number) =>
+    softBlockService.readerHeldMessages(String(sessionId || ''), startTime, endTime, offset))
   ipcMain.handle('chat:getSessionMessageCounts', (_e, sessionIds: string[], options?: { preferHintCache?: boolean }) =>
     chatService.getSessionMessageCounts((sessionIds || []).map(String), options)
   )
@@ -3108,6 +3119,15 @@ export function registerIpcHandlers() {
     recordAntiRevokeChoice(configService!, account, result.rows, true)
     return result
   })
+
+  // 软屏蔽（v1.3.7）：WeChat 写入时由触发器截留消息并移入暂存表。
+  ipcMain.handle('softblock:getState', () => softBlockService.getState())
+  ipcMain.handle('softblock:messages', (_e, offset: number, limit: number, target?: string, scope?: 'all' | 'private' | 'group') =>
+    softBlockService.messages(offset, limit, target, scope))
+  ipcMain.handle('softblock:enable', (_e, targetUsername: string, displayName?: string) =>
+    softBlockService.enable(String(targetUsername || ''), typeof displayName === 'string' ? displayName : undefined))
+  ipcMain.handle('softblock:disable', (_e, targetUsername: string) =>
+    softBlockService.disable(String(targetUsername || '')))
 
   // 导出
   ipcMain.handle('export:exportSessions', async (_e, outputRoot: string, formatOrOptions?: any, legacyOptions?: any) => {
@@ -3983,6 +4003,7 @@ ipcMain.handle('groupAnalytics:getGroupMediaStats', (_e, chatroomId: string, sta
   const decisionCall = <T>(action: () => T): { success: true; value: T } | { success: false; error: string } => {
     try { return { success: true, value: action() } } catch (e) { return { success: false, error: e instanceof Error ? e.message : String(e) } }
   }
+  ipcMain.handle('decision:configure', (_e, choice: DecisionSettings) => saveDecisionSettings(configService!, choice))
   ipcMain.handle('decision:status', () => decisionStatus(configService!))
   ipcMain.handle('decision:list', () => decisionCall(() => decisionRuns.list()))
   ipcMain.handle('decision:get', (_e, id: string) => decisionRuns.get(String(id || '')))
@@ -4698,6 +4719,66 @@ function installScreenshotDemoHandlers() {
     success: true,
     rows: (sessionIds || []).map((sessionId) => ({ sessionId, success: true })),
   }))
+  // 软屏蔽页（v1.3.7）：演示数据全程在内存里，不碰真实微信库。
+  const demoSoftBlockRules: Array<{
+    targetUsername: string; displayName: string; blockedAt: number; capturedCount: number
+    tableCount: number; sessionCount: number; groupCount: number; directCovered: boolean
+    installed: boolean; warnings: string[]
+  }> = [{
+    targetUsername: 'wxid_zhangwei', displayName: '张伟', blockedAt: Date.now() - 52 * 60 * 1000,
+    capturedCount: 3, tableCount: 4, sessionCount: 3, groupCount: 2, directCovered: true,
+    installed: true, warnings: [],
+  }]
+  const demoSoftBlockCandidates = () => demoSessions()
+    .map((session) => ({
+      username: session.username,
+      displayName: session.displayName,
+      avatarUrl: session.username.startsWith('wxid_') ? undefined : demoSnsAvatarUrl(session.displayName),
+      kind: session.username.endsWith('@chatroom') ? 'group' as const : 'private' as const,
+      lastTimestamp: session.lastTimestamp || 0,
+    }))
+  const demoSoftBlockState = () => ({
+    success: true,
+    rules: demoSoftBlockRules,
+    candidates: demoSoftBlockCandidates(),
+    totalCaptured: demoSoftBlockRules.reduce((sum, rule) => sum + rule.capturedCount, 0),
+  })
+  const demoCaptured = ['会议已调整到周五下午。', '收到，请查收附件。', '明天的安排确认了吗？'].map((text, i) => ({
+    id: 'demo-sb-' + i, text, targetUsername: 'wxid_zhangwei',
+    sessionId: i === 1 ? demoSoftBlockCandidates().find(c => c.kind === 'group')?.username || 'wxid_zhangwei' : 'wxid_zhangwei',
+    createTime: Math.floor(Date.now() / 1000) - 300 * (i + 1),
+  }))
+  override('softblock:messages', (_e, offset, limit, target, scope) => {
+    const rows = demoCaptured.filter(row => (!scope || scope === 'all' || row.sessionId.endsWith('@chatroom') === (scope === 'group')) && (!target || row.targetUsername === target) &&
+      demoSoftBlockRules.some(rule => rule.targetUsername === row.targetUsername && rule.capturedCount))
+    return { success: true, messages: rows.slice(offset, offset + limit), nextOffset: offset + limit, hasMore: rows.length > offset + limit }
+  })
+  override('chat:getHeldMessages', () => ({ success: true, messages: [], hasMore: false, nextOffset: 0 }))
+  override('softblock:getState', () => demoSoftBlockState())
+  override('softblock:enable', (_e, targetUsername: string, displayName?: string) => {
+    const target = String(targetUsername || '')
+    const candidate = demoSoftBlockCandidates().find((item) => item.username === target)
+    if (!candidate || candidate.kind === 'group') return { success: false, error: '演示模式只能选择联系人或群成员' }
+    const existingRule = demoSoftBlockRules.find((rule) => rule.targetUsername === target)
+    if (!existingRule) {
+      demoSoftBlockRules.unshift({
+        targetUsername: target, displayName: String(displayName || '').trim() || candidate.displayName, blockedAt: Date.now(),
+        capturedCount: 0, tableCount: 2, sessionCount: 2, groupCount: 1, directCovered: true,
+        installed: true, warnings: [],
+      })
+    }
+    return { success: true, capturedCount: 0, state: demoSoftBlockState() }
+  })
+  override('softblock:disable', (_e, targetUsername: string) => {
+    const target = String(targetUsername || '')
+    const index = demoSoftBlockRules.findIndex((rule) => rule.targetUsername === target)
+    const removed = index >= 0 ? demoSoftBlockRules.splice(index, 1)[0] : null
+    return {
+      success: true,
+      restoredCount: removed?.capturedCount || 0,
+      state: demoSoftBlockState(),
+    }
+  })
   // 会话列表 + 免打扰状态：通知设置的「屏蔽 n 个会话」与 `@` 选择器都读它们，
   // 不覆盖就会读到真实微信数据（见 demoSessions 的说明）。
   override('chat:getSessions', () => ({ success: true, sessions: demoSessions() }))
@@ -4710,7 +4791,9 @@ function installScreenshotDemoHandlers() {
     rawContent: ['周末一起去公园散步吧。', '可以，下午三点在门口见。', '我会带相机，天气很好。'][index % 3],
     _db_path: 'message_0.db', _table_name: 'Msg_demo',
   }))
-  override('chat:getMessages', (_e, sessionId: string, offset = 0, limit = 50) => ({ success: true, messages: demoMessages(sessionId).slice(offset, offset + limit), hasMore: false }))
+  override('chat:getMessages', (_e, sessionId: string, offset = 0, limit = 50) => ({ success: true, messages: [...demoMessages(sessionId), ...demoCaptured.filter(row => row.sessionId === sessionId).map(row => ({
+    messageKey: row.id, senderUsername: row.targetUsername, createTime: row.createTime, localType: 1, parsedContent: row.text, isSend: 0,
+  }))].sort((a, b) => a.createTime - b.createTime).slice(offset, offset + limit), hasMore: false, vaultCursor: { saved: 0, skip: 0 } }))
   override('chat:getMessageByIdentity', (_e, identity: { sessionId: string; localId: string | number }) => ({ success: true, message: demoMessages(identity.sessionId).find(m => m.localId === Number(identity.localId)) }))
   override('chat:getMessageCount', () => ({ success: true, count: 18 }))
   override('chat:getMessageDates', () => ({ success: true, dates: ['2026-09-01'] }))
@@ -5534,6 +5617,11 @@ function installV09DemoHandlers() {
     return { success: true, images: list.reduce((sum, p) => sum + (p.media?.length || 0), 0), posts: list.length, people: new Set(list.map((p) => p.username)).size }
   })
   override('sns:exportImages', () => ({ success: false, error: '演示模式' }))
+  const demoDecisionConfig = new Map<string, string>()
+  demoDecisionConfig.set('weportAiProfilesBlob', JSON.stringify({ version: 1, profiles: demoAiSetup().profiles, activeProfileId: demoAiSetup().activeProfileId }))
+  const demoConfig = { get: (key: string) => demoDecisionConfig.get(key), set: (key: string, value: string) => demoDecisionConfig.set(key, value) } as unknown as ConfigService
+  override('decision:status', () => decisionStatus(demoConfig))
+  override('decision:configure', (_e, choice: DecisionSettings) => saveDecisionSettings(demoConfig, choice))
   override('decision:start', () => ({ success: false, error: '演示模式' }))
   override('sns:downloadImage', () => ({ success: false, error: '演示模式' }))
   override('sns:debugResource', () => ({ success: true, status: 200, headers: {} }))
@@ -5573,6 +5661,7 @@ function installV09DemoHandlers() {
 
   // 群聊分析
   override('groupAnalytics:getGroupChats', () => ({ success: true, data: group.groups }))
+  override('groupAnalytics:getGroupMembers', () => ({ success: true, data: group.members }))
   override('groupAnalytics:getGroupMembersPanelData', () => ({ success: true, data: group.members }))
   override('groupAnalytics:getGroupMessageRanking', () => ({ success: true, data: group.ranking }))
 override('groupAnalytics:getGroupActiveHours', () => ({ success: true, data: group.activeHours }))
@@ -6520,6 +6609,24 @@ async function runScreenshotMode() {
       }
     } catch (e) {
       log('WARN [screenshot] antirecall capture failed:', e)
+    }
+  }
+
+  // 3.5) 软屏蔽页（v1.3.7：演示规则 + 候选联系人）
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      await clickTab('软屏蔽')
+      if (await waitForDom('.soft-block-page .sb-rule') && await waitForDom('.soft-block-page .sb-candidate')) {
+        await sleep(500)
+        await saveStable(mainWindow, 'softblock.png')
+        await dumpRects('softblock-rects.json', [
+          '.sb-hero', '.sb-rules-panel', '.sb-picker-panel', '.sb-candidate', '.sb-release-btn',
+        ])
+      } else {
+        log('WARN [screenshot] softblock tab did not render')
+      }
+    } catch (e) {
+      log('WARN [screenshot] softblock capture failed:', e)
     }
   }
 
@@ -7631,6 +7738,7 @@ async function runScreenshotMode() {
         ['poster', '海报'],
         ['sns', '朋友圈'],
         ['analytics', '分析'],
+        ['softblock', '软屏蔽'],
         ['antirecall', '防撤回'],
         ['notifications', '消息通知'],
         ['ai', 'WeportAI'],
@@ -8938,6 +9046,10 @@ export async function startEngineServices(
   // 通知服务：推送开关开启时启动（连接数据库并开启监控管道）
   if (!isRealScreenshotMode && (configService.get('messagePushEnabled') || configService.get('antiRevokeAutoApplyNewGroups'))) {
     messagePushService?.start()
+  }
+  // v1.3.7 软屏蔽：只在该账号已有规则时重放触发器（例如微信新建了消息分片）。
+  if (!isRealScreenshotMode && !isDemoScreenshotMode && hasOriginalKey) {
+    void softBlockService.reconcileOnStartup()
   }
 }
 

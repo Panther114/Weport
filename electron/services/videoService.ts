@@ -420,7 +420,8 @@ class VideoService {
     index: Map<string, VideoIndexEntry>,
     md5: string,
     includePoster = true,
-    posterFormat: PosterFormat = 'dataUrl'
+    posterFormat: PosterFormat = 'dataUrl',
+    preferOriginal = false
   ): Promise<VideoInfo | null> {
     const normalizedMd5 = String(md5 || '').trim().toLowerCase()
     if (!normalizedMd5) return null
@@ -432,6 +433,9 @@ class VideoService {
     } else {
       candidates.push(`${normalizedMd5}_raw`)
     }
+
+    // `<md5>_raw.mp4` 是原视频，`<md5>.mp4` 是微信压缩过的播放版（issue #66）。
+    if (preferOriginal) candidates.sort((a, b) => Number(b.endsWith('_raw')) - Number(a.endsWith('_raw')))
 
     for (const key of candidates) {
       const entry = index.get(key)
@@ -520,7 +524,7 @@ class VideoService {
    * 视频存放在: {数据库根目录}/{用户wxid}/msg/video/{年月}/
    * 文件命名: {md5}.mp4, {md5}.jpg, {md5}_thumb.jpg
    */
-  async getVideoInfo(videoMd5: string, options?: { includePoster?: boolean; posterFormat?: PosterFormat }): Promise<VideoInfo> {
+  async getVideoInfo(videoMd5: string, options?: { includePoster?: boolean; posterFormat?: PosterFormat; preferOriginal?: boolean }): Promise<VideoInfo> {
     const normalizedMd5 = String(videoMd5 || '').trim().toLowerCase()
     const includePoster = options?.includePoster !== false
     const posterFormat: PosterFormat = options?.posterFormat === 'fileUrl' ? 'fileUrl' : 'dataUrl'
@@ -535,7 +539,7 @@ class VideoService {
     }
 
     const scopeKey = this.getScopeKey(dbPath, wxid)
-    const cacheKey = `${scopeKey}|${normalizedMd5}|poster=${includePoster ? 1 : 0}|format=${posterFormat}`
+    const cacheKey = `${scopeKey}|${normalizedMd5}|poster=${includePoster ? 1 : 0}|format=${posterFormat}|original=${options?.preferOriginal ? 1 : 0}`
 
     const cachedInfo = this.readTimedCache(this.videoInfoCache, cacheKey)
     if (cachedInfo) return cachedInfo
@@ -554,7 +558,7 @@ class VideoService {
       }
 
       const index = await this.getOrBuildVideoIndex(videoBaseDir)
-      const indexed = await this.getVideoInfoFromIndex(index, realVideoMd5, includePoster, posterFormat)
+      const indexed = await this.getVideoInfoFromIndex(index, realVideoMd5, includePoster, posterFormat, options?.preferOriginal)
       if (indexed) {
         const withPoster = await this.ensurePoster(indexed, includePoster, posterFormat)
         this.writeTimedCache(this.videoInfoCache, cacheKey, withPoster, this.videoInfoCacheTtlMs, this.maxCacheEntries)

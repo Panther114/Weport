@@ -237,11 +237,12 @@ export class DecisionRunService {
     }
     try {
       this.notify(run)
+      const client = this.deps.createClient()
       const candidates = await this.collect(run, check)
       run.total = candidates.length
       this.notify(run)
       if (!run.scanned && run.failedSessions.length === run.spec.sessions.length) throw new Error('无法读取所选会话，请检查微信连接')
-      await this.judge(run, account, candidates, signal, check)
+      await this.judge(run, account, candidates, signal, check, client)
       run.status = 'done'
     } catch (error) {
       run.status = signal.aborted ? 'aborted' : 'failed'
@@ -295,9 +296,8 @@ export class DecisionRunService {
     return out
   }
 
-  private async judge(run: DecisionRun, account: string, candidates: Candidate[], signal: AbortSignal, check: () => void): Promise<void> {
+  private async judge(run: DecisionRun, account: string, candidates: Candidate[], signal: AbortSignal, check: () => void, client: DecisionClient): Promise<void> {
     const labels = run.spec.mode === 'classify' ? parseLabels(run.spec.labels) : undefined
-    const client = this.deps.createClient()
     const row = (item: Candidate): DecisionRow => ({ sender: senderOf(item.message, item.sessionName, item.sessionId), time: timeText(item.message.createTime), text: item.text })
 
     const batches: Array<{ rows: Candidate[]; context: Candidate[] }> = []

@@ -35,6 +35,7 @@ import type { AiAction, ProviderCatalogEntry, ProviderModelMetadata, ProviderPro
  * 就是这个。谁用这些类名，谁就负责把它拉进来（重复 import 由打包器去重）。
  */
 import './providerProfiles.css'
+import { useDecisionSettings } from './DecisionSettings'
 
 export const TOOL_LABELS: Array<[string, string]> = [
   ['list_sessions', '会话列表'],
@@ -75,6 +76,7 @@ export default function AiSettingsModal({
 }) {
   const api = window.electronAPI
   const [profiles, setProfiles] = useState(setup.profiles || [])
+  const decision = useDecisionSettings(profiles)
   const [catalog, setCatalog] = useState(setup.catalog || [])
   const [activeProfileId, setActiveProfileId] = useState(setup.activeProfileId || '')
   // v1.3.5：列表默认全部收起，点「编辑」才展开那一行。
@@ -458,6 +460,7 @@ export default function AiSettingsModal({
       if (editingId) {
         if (!(await saveProfile())) return
       }
+      if (!await decision.save()) return
       await api.ai.setSetup({
         reasoningEffort: effort,
         imageInputs,
@@ -601,6 +604,8 @@ export default function AiSettingsModal({
             )}
           </section>
         </div>
+
+        {decision.section}
 
         <div className="ai-settings-section"><div className="ai-settings-sec-head"><FolderOpen size={13} /> 对话文件</div><div className="field"><label htmlFor="aiWorkspaceRoot">保存位置</label><div className="path-row"><input id="aiWorkspaceRoot" className="path-input" value={workspaceRoot} onChange={(e) => setWorkspaceRoot(e.target.value)} /><button className="ghost-btn" type="button" onClick={() => void pickWorkspace()}>浏览</button></div></div></div>
         <div className="ai-settings-section"><div className="ai-settings-sec-head"><FilePenLine size={13} /> 补充要求</div><textarea id="aiCustomPrompt" placeholder="每次对话都会附带，例如：回答尽量简短" className="ai-prompt-textarea" value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} rows={4} spellCheck={false} /></div>

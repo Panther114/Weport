@@ -89,6 +89,15 @@ describe('database guard', () => {
     expect(await chat.getVoiceTranscript('friend', '2', 200)).toMatchObject({ success: false })
   })
 
+  it('filters mixed held messages and prevents raw vault reads', async () => {
+    const safe = { session_id: 'friend', local_id: 3, create_time: 201 }
+    const rows = [{ session_id: 'secret' }, { session_id: 'friend', local_id: 2, create_time: 200 }, safe]
+    const result = await guardWorkerCall(locks, 'readSoftBlockMessages', {}, async () => ({ success: true, rows }))
+    expect(result).toEqual({ success: true, rows: [safe] })
+    expect(await guardWorkerCall(locks, 'execQuery', { sql: 'SELECT * FROM _weport_soft_block_vault_abc' },
+      async () => ({ success: true, rows }))).toMatchObject({ success: false })
+  })
+
   it('filters raw content rows by table even when there is no session column', async () => {
     const table = 'Msg_' + createHash('md5').update('friend').digest('hex')
     const rows = [{ local_id: 2, create_time: 200, message_content: 'private' }]

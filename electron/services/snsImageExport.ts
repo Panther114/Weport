@@ -139,6 +139,7 @@ export async function exportSnsImages(
   control: SnsImageExportControl = {},
 ): Promise<SnsImageExportResult> {
   const result: SnsImageExportResult = { success: true, postCount: 0, total: 0, saved: 0, rejected: 0, undecided: 0, failed: 0, thumbnails: 0 }
+  const client = options.decision ? deps.createClient() : null
   const stopped = () => control.shouldStop?.() === true
   onProgress({ current: 0, total: 0, status: '正在读取朋友圈…', saved: 0 })
   const found = await collectSnsImages(deps, options, (posts) => {
@@ -177,7 +178,6 @@ export async function exportSnsImages(
     return folder
   }
 
-  const client = options.decision ? deps.createClient() : null
   const abort = new AbortController()
   const rows: unknown[][] = new Array(found.items.length)
   let done = 0

@@ -130,6 +130,8 @@ interface ConfigSchema {
   antiRevokeAutoApplyNewGroups: boolean
   /** Sessions the user turned off by hand, per account; automatic install skips them. */
   antiRevokeOptOuts: Record<string, string[]>
+  /** v1.3.7 soft block rules, per account and blocked contact. Holds only identifiers and timestamps. */
+  softBlockedUsers: Record<string, Record<string, { displayName?: string; blockedAt: number }>>
 
   // 安全相关
   authEnabled: boolean
@@ -239,6 +241,7 @@ interface ConfigSchema {
   // WeportAI（v0.8 原生聊天历史分析助手）
   weportAiApiKey: string
   /** v0.9.6 provider profiles; the complete JSON envelope is safeStorage-encrypted as one value. */
+  decisionSettingsBlob: string
   weportAiProfilesBlob: string
   weportAiBaseUrl: string
   weportAiBaseUrlError: string
@@ -301,6 +304,7 @@ const ENCRYPTED_STRING_KEYS: Set<string> = new Set([
   'aiInsightApiKey',
   'aiInsightWeiboCookie',
   'weportAiApiKey',
+  'decisionSettingsBlob',
   'weportAiProfilesBlob',
   'weportConnectorsBlob'
 ])
@@ -381,6 +385,7 @@ export class ConfigService {
       privacyLocks: {},
       antiRevokeAutoApplyNewGroups: false,
       antiRevokeOptOuts: {},
+      softBlockedUsers: {},
       authEnabled: false,
       authPassword: '',
       authUseHello: false,
@@ -462,6 +467,7 @@ export class ConfigService {
       autoDownloadHighRes: false,
       autoDownloadWhitelist: [],
       weportAiApiKey: '',
+      decisionSettingsBlob: '',
       weportAiProfilesBlob: '',
       weportAiBaseUrl: 'https://api.deepseek.com',
       weportAiBaseUrlError: '',

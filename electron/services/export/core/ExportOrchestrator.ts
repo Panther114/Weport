@@ -184,6 +184,12 @@ export class ExportOrchestrator {
         return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0
     }
 
+    /** issue #66：微信尚未下载到本机的图片和视频数。 */
+    private getRunNotDownloadedCount(): number {
+        const raw = Number(this.context.getMediaTelemetrySnapshot().mediaNotDownloadedFiles || 0)
+        return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0
+    }
+
     /** issue #22：语音拿不到数据而跳过的条数。 */
     private getRunVoiceFailedCount(): number {
         const raw = Number(this.context.getMediaTelemetrySnapshot().mediaVoiceFailedFiles || 0)
@@ -273,6 +279,8 @@ export class ExportOrchestrator {
         imageKeyMissingFiles?: number
         // issue #22：语音数据拿不到而没能导出成文件的条数。
         voiceFailedFiles?: number
+        // issue #66：微信尚未下载到本机的图片和视频数。
+        notDownloadedFiles?: number
         error?: string
         }> {
         // v1.3.5 锁定：锁定的聊天不进入导出（数据库层也会拒绝，这里提前去掉以免算作失败）。
@@ -844,7 +852,7 @@ export class ExportOrchestrator {
               failedSessionErrors,
               sessionOutputPaths,
               imageKeyMissingFiles: this.getRunImageKeyMissingCount(),
-              voiceFailedFiles: this.getRunVoiceFailedCount()
+              voiceFailedFiles: this.getRunVoiceFailedCount(), notDownloadedFiles: this.getRunNotDownloadedCount()
             }
           }
           if (pauseRequested) {
@@ -860,7 +868,7 @@ export class ExportOrchestrator {
               failedSessionErrors,
               sessionOutputPaths,
               imageKeyMissingFiles: this.getRunImageKeyMissingCount(),
-              voiceFailedFiles: this.getRunVoiceFailedCount()
+              voiceFailedFiles: this.getRunVoiceFailedCount(), notDownloadedFiles: this.getRunNotDownloadedCount()
             }
           }
 
@@ -942,7 +950,7 @@ export class ExportOrchestrator {
                         sha256: unit.sha256,
                       })),
                     imageKeyMissingFiles: this.getRunImageKeyMissingCount(),
-                    voiceFailedFiles: this.getRunVoiceFailedCount(),
+                    voiceFailedFiles: this.getRunVoiceFailedCount(), notDownloadedFiles: this.getRunNotDownloadedCount(),
                   }
                 }),
                 // 运行级媒体计数（整次导出一个数）：报告里用它解释"为什么一个媒体都没产出"。
@@ -982,7 +990,7 @@ export class ExportOrchestrator {
             failedSessionErrors,
             sessionOutputPaths,
             imageKeyMissingFiles: this.getRunImageKeyMissingCount(),
-            voiceFailedFiles: this.getRunVoiceFailedCount(),
+            voiceFailedFiles: this.getRunVoiceFailedCount(), notDownloadedFiles: this.getRunNotDownloadedCount(),
             error: failureSummary
           }
         } catch (e) {
@@ -993,7 +1001,7 @@ export class ExportOrchestrator {
             ...(stopped ? { stopped: true } : paused ? { paused: true } : { error: String(e) }),
             pendingSessionIds: sessionIds.filter(id => !successSessionIds.includes(id) && !failedSessionIds.includes(id) && !emptySkippedSessionIds.includes(id)),
             successSessionIds, failedSessionIds, failedSessionErrors, sessionOutputPaths, emptySkippedSessionIds,
-            imageKeyMissingFiles: this.getRunImageKeyMissingCount(), voiceFailedFiles: this.getRunVoiceFailedCount() }
+            imageKeyMissingFiles: this.getRunImageKeyMissingCount(), voiceFailedFiles: this.getRunVoiceFailedCount(), notDownloadedFiles: this.getRunNotDownloadedCount() }
         } finally {
           this.context.clearMediaRuntimeState()
         }

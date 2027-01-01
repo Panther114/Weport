@@ -65,6 +65,15 @@ are recorded in each artifact's `native-provenance.json` and
 - Artifact: `resources/wcdb/win32/x64/SDL2.dll`
 - License copy: `LICENSES/SDL-zlib.txt`
 
+## opus-decoder and libopus (MIT / BSD 3-Clause)
+
+- Project: https://github.com/eshaz/wasm-audio-decoders
+- Copyright (c) Ethan Halsall (opus-decoder, MIT)
+- Bundled codec: libopus, Copyright (c) Xiph.Org Foundation and contributors
+  (BSD 3-Clause, https://opus-codec.org/license/)
+- Use: decodes WeChat voice messages stored as raw Opus
+- License copy: `LICENSES/opus-decoder.txt`
+
 ## Koffi (MIT)
 
 - Project: https://github.com/Koromix/koffi

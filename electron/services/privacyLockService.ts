@@ -344,6 +344,7 @@ export async function guardWorkerCall<T>(
   let sqlSession = ''
   if (type === 'execQuery') {
     const sql = String(p?.sql || '').toLowerCase()
+    if (sql.includes('_weport_soft_block_vault_')) return denied()
     if (locks.lockedTableNames().some((table) => sql.includes(table))) return denied()
     if (sql.includes('msg_')) {
       const sessions = Object.keys(locks.account().messages).filter(id =>
@@ -434,6 +435,19 @@ export function installChatServiceGuards(target: any, locks: PrivacyLockService)
       return result
     })
   }
+
+  wrap('getSoftBlockMessages', async (original, args) => {
+    const session = String(args[0] || '')
+    const owner = Boolean(session) && isOwnerRead()
+    if (!owner && locks.isSessionLocked(session)) return denied()
+    const result = await original(...args)
+    if (result?.success) result.messages = result.messages.flatMap((row: any) => {
+      const id = rowSessionId(row)
+      if (!id || (session && id !== session) || (!owner && locks.isSessionLocked(id))) return []
+      return locks.applyToMessages(id, [row], owner)
+    })
+    return result
+  })
 
   wrap('searchMessages', async (original, args) => {
     const sessionId = String(args[1] ?? '').trim()

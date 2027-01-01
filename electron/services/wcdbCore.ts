@@ -10,6 +10,36 @@ import { wcdbReadOnlyGuard } from './export/readOnlyGuard'
 import { createScannedDbMirror, removeScannedDbMirror, type ScannedDbKeyMaterial } from './scannedDbMirror'
 import { makeAntiRevokeBatchResult, verifyAntiRevokeTransition } from './antiRevokeResults'
 import { migrateAntiRevokeCollisionTrigger } from './antiRevokeCollisionTrigger'
+import {
+  buildDropTriggerSql,
+  buildMessageTriggerSql,
+  buildRestoreStatements,
+  buildSessionGuardStatements,
+  buildSweepStatements,
+  buildVaultStatements,
+  normalizeTableColumns,
+  quoteSqlIdentifier,
+  quoteSqlLiteral,
+  SOFT_BLOCK_VAULT_PREFIX,
+  softBlockMessageTriggerName,
+  softBlockSessionTriggerNames,
+  softBlockTargetKey,
+  softBlockVaultIndexName,
+  softBlockVaultTableName,
+  validateMessageColumns,
+  type SoftBlockApplyRequest,
+  type SoftBlockApplyResult,
+  type SoftBlockCoverageItem,
+  type SoftBlockInspectRequest,
+  type SoftBlockInspectResult,
+  type SoftBlockReadRequest,
+  type SoftBlockReadResult,
+  type SoftBlockRemoveRequest,
+  type SoftBlockRemoveResult,
+  type SoftBlockSessionMode,
+  type SoftBlockStatus,
+  type SoftBlockTableColumn,
+} from './softBlockSql'
 
 // v1.2 §10.3 ③：所有库访问（只读查询 / 游标 / 写操作）都必须经过这一个收口。
 // 默认模式是 read-only；写语句出现在只读上下文里会被**直接拒绝**，不发给引擎。
@@ -5096,6 +5126,673 @@ export class WcdbCore {
       }
     } catch (e) {
       return { success: false, error: String(e) }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // v1.3.7 soft block (local prototype)
+  //
+  // All DDL is issued through this process's single write gate. Message-row
+  // triggers live in every shard where the contact is addressable; session-list
+  // guards live in session.db. Vault rows stay inside WeChat's own message DBs
+  // so WeChat does not know about an external store and unblocking can restore
+  // them transactionally.
+  // -------------------------------------------------------------------------
+
+  private resolveSoftBlockSessionDbPath(): string | null {
+    const dbStorage = this.currentDbStoragePath ||
+      this.resolveDbStoragePath(this.currentPath || '', this.currentWxid || '')
+    if (!dbStorage) return null
+    return this.findSessionDb(join(dbStorage, 'session')) || this.findSessionDb(dbStorage)
+  }
+
+  private async softBlockQuery(kind: string, dbPath: string, sql: string): Promise<any[]> {
+    const result = await this.execQuery(kind, dbPath, sql)
+    if (!result.success) throw new Error(result.error || '数据库查询失败')
+    return Array.isArray(result.rows) ? result.rows : []
+  }
+
+  private async softBlockExec(kind: string, dbPath: string, sql: string): Promise<void> {
+    const result = await this.execQuery(kind, dbPath, sql)
+    if (!result.success) throw new Error(result.error || '数据库写入失败')
+  }
+
+  private async softBlockRollback(kind: string, dbPath: string): Promise<void> {
+    try { await this.execQuery(kind, dbPath, 'ROLLBACK') } catch { /* best effort */ }
+  }
+
+  private async softBlockRunTransaction(kind: string, dbPath: string, statements: string[]): Promise<void> {
+    await this.softBlockExec(kind, dbPath, 'BEGIN IMMEDIATE')
+    try {
+      for (const statement of statements) await this.softBlockExec(kind, dbPath, statement)
+      await this.softBlockExec(kind, dbPath, 'COMMIT')
+    } catch (error) {
+      await this.softBlockRollback(kind, dbPath)
+      throw error
+    }
+  }
+
+  private async softBlockGetColumns(
+    kind: string,
+    dbPath: string,
+    tableName: string
+  ): Promise<SoftBlockTableColumn[]> {
+    const rows = await this.softBlockQuery(kind, dbPath, `PRAGMA table_xinfo(${quoteSqlLiteral(tableName)})`)
+    return normalizeTableColumns(
+      rows
+        .filter((row) => Number((row as any)?.hidden || 0) === 0)
+        .map((row) => ({ name: String((row as any)?.name || ''), type: String((row as any)?.type || '') }))
+    )
+  }
+
+  private async softBlockCollectInventory(sessionIds: string[]): Promise<Array<{
+    sessionId: string
+    tables: Array<{ dbPath: string; tableName: string }>
+  }>> {
+    const unique = Array.from(new Set((sessionIds || []).map((id) => String(id || '').trim()).filter(Boolean)))
+    const inventory: Array<{ sessionId: string; tables: Array<{ dbPath: string; tableName: string }> }> = []
+    for (const sessionId of unique) {
+      try {
+        const result = await this.getMessageTables(sessionId)
+        if (!result.success || !Array.isArray(result.tables) || result.tables.length === 0) continue
+        const tables = result.tables
+          .map((table: any) => ({
+            dbPath: String(table?.db_path || table?.dbPath || '').trim(),
+            tableName: String(table?.table_name || table?.tableName || '').trim(),
+          }))
+          .filter((table) => table.dbPath && table.tableName)
+        if (tables.length > 0) inventory.push({ sessionId, tables })
+      } catch { /* session without a readable shard */ }
+    }
+    return inventory
+  }
+
+  private async softBlockResolveName2Id(
+    dbPath: string,
+    cache: Map<string, { table: string; column: string } | null>
+  ): Promise<{ table: string; column: string } | null> {
+    if (cache.has(dbPath)) return cache.get(dbPath) || null
+    try {
+      const rows = await this.softBlockQuery(
+        'message', dbPath,
+        "SELECT name FROM sqlite_master WHERE type='table' AND lower(name) LIKE 'name2id%' " +
+        "ORDER BY CASE WHEN lower(name)='name2id' THEN 0 ELSE 1 END, name LIMIT 8"
+      )
+      for (const row of rows) {
+        const table = String((row as any)?.name || '').trim()
+        if (!table) continue
+        const columns = await this.softBlockGetColumns('message', dbPath, table)
+        const column = columns.some((item) => item.name === 'user_name')
+          ? 'user_name'
+          : columns.some((item) => item.name === 'username') ? 'username' : ''
+        if (column) {
+          const resolved = { table, column }
+          cache.set(dbPath, resolved)
+          return resolved
+        }
+      }
+    } catch { /* fall through */ }
+    cache.set(dbPath, null)
+    return null
+  }
+
+  private async softBlockResolveLocalId(
+    dbPath: string,
+    name2Id: { table: string; column: string },
+    targetUsername: string
+  ): Promise<number | null> {
+    try {
+      const rows = await this.softBlockQuery(
+        'message', dbPath,
+        `SELECT rowid AS sender_rowid FROM ${quoteSqlIdentifier(name2Id.table)} ` +
+        `WHERE ${quoteSqlIdentifier(name2Id.column)} = ${quoteSqlLiteral(targetUsername)} LIMIT 1`
+      )
+      const value = Number((rows[0] as any)?.sender_rowid)
+      return Number.isFinite(value) && value > 0 ? value : null
+    } catch {
+      return null
+    }
+  }
+
+  /** Trigger definitions already present, so an up-to-date database is never rewritten. */
+  private async softBlockTriggerDefinitions(kind: string, dbPath: string): Promise<Map<string, string>> {
+    const rows = await this.softBlockQuery(
+      kind, dbPath,
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND name LIKE '_weport_soft_block_%'"
+    )
+    return new Map(rows.map((row) => [String((row as any)?.name || ''), String((row as any)?.sql || '')]))
+  }
+
+  private async softBlockIsGroupMember(
+    chatroomId: string,
+    username: string,
+    cache: Map<string, Set<string>>
+  ): Promise<boolean> {
+    let members = cache.get(chatroomId)
+    if (!members) {
+      const result = await this.getGroupMembers(chatroomId)
+      members = new Set((result.members || []).map((member: any) =>
+        String(member?.username || member?.user_name || member?.userName || member || '').trim()))
+      cache.set(chatroomId, members)
+    }
+    return members.has(username)
+  }
+
+  private async softBlockApplyInternal(
+    targetUsername: string,
+    inventory: Array<{ sessionId: string; tables: Array<{ dbPath: string; tableName: string }> }>,
+    options: { blockedAt?: number } = {}
+  ): Promise<SoftBlockApplyResult> {
+    const normalizedTarget = String(targetUsername || '').trim()
+    const warnings: string[] = []
+    if (!normalizedTarget) return { success: false, targetUsername: '', error: '未选择联系人' }
+    if (normalizedTarget.endsWith('@chatroom')) {
+      return { success: false, targetUsername: normalizedTarget, error: '只能屏蔽联系人，不能屏蔽整个群聊' }
+    }
+
+    const blockedAtSec = Math.floor(Number(options.blockedAt || Date.now()) / 1000)
+    const name2IdCache = new Map<string, { table: string; column: string } | null>()
+    const memberCache = new Map<string, Set<string>>()
+    const plansByDb = new Map<string, Array<{
+      sessionId: string
+      tableName: string
+      columns: SoftBlockTableColumn[]
+      name2IdTable: string
+      name2IdColumn: string
+      targetLocalId: number
+      mode: SoftBlockSessionMode
+    }>>()
+    const plannedCoverage: SoftBlockCoverageItem[] = []
+    const seenTables = new Set<string>()
+
+    for (const session of inventory) {
+      const sessionId = session.sessionId
+      const isDirect = sessionId === normalizedTarget
+      const isGroup = /^[^@\s]+@chatroom$/i.test(sessionId)
+      if (!isDirect && !isGroup) continue
+      const mode: SoftBlockSessionMode = isDirect ? 'direct' : 'group'
+      for (const table of session.tables) {
+        const dedupeKey = `${table.dbPath}\u0000${table.tableName}`
+        if (seenTables.has(dedupeKey)) continue
+        seenTables.add(dedupeKey)
+        let columns: SoftBlockTableColumn[] = []
+        try {
+          columns = await this.softBlockGetColumns('message', table.dbPath, table.tableName)
+        } catch {
+          if (isDirect) warnings.push(`无法读取 ${sessionId} 的消息表结构`)
+          continue
+        }
+        const columnError = validateMessageColumns(columns)
+        if (columnError) {
+          if (isDirect) warnings.push(`${sessionId}: ${columnError}`)
+          continue
+        }
+        const name2Id = await this.softBlockResolveName2Id(table.dbPath, name2IdCache)
+        if (!name2Id) {
+          if (isDirect) warnings.push('当前微信版本的消息库缺少 Name2Id，无法识别发件人')
+          continue
+        }
+        const targetLocalId = await this.softBlockResolveLocalId(table.dbPath, name2Id, normalizedTarget)
+        // The direct chat and every shared group are guarded even before the
+        // contact appears in this shard, so that their first message is caught.
+        if (targetLocalId === null && !isDirect &&
+          !(await this.softBlockIsGroupMember(sessionId, normalizedTarget, memberCache))) continue
+        const plan = {
+          sessionId,
+          tableName: table.tableName,
+          columns,
+          name2IdTable: name2Id.table,
+          name2IdColumn: name2Id.column,
+          targetLocalId: targetLocalId || 0,
+          mode,
+        }
+        const list = plansByDb.get(table.dbPath) || []
+        list.push(plan)
+        plansByDb.set(table.dbPath, list)
+        plannedCoverage.push({
+          sessionId,
+          dbPath: table.dbPath,
+          tableName: table.tableName,
+          mode,
+          targetLocalId: targetLocalId || 0,
+        })
+      }
+    }
+
+    if (plannedCoverage.length === 0) {
+      return {
+        success: false,
+        targetUsername: normalizedTarget,
+        warnings,
+        error: warnings[0] || '未找到与该联系人的聊天记录，暂时无法屏蔽',
+      }
+    }
+
+    const acceptedPlans = new Set<string>()
+    for (const [dbPath, plans] of plansByDb.entries()) {
+      try {
+        const installed = await this.softBlockTriggerDefinitions('message', dbPath)
+        const statements: string[] = []
+        for (const plan of plans) {
+          const vault = softBlockVaultTableName(plan.tableName)
+          const existing = await this.softBlockGetColumns('message', dbPath, vault)
+          if (existing.length === 0) {
+            statements.push(...buildVaultStatements(plan.tableName, plan.columns))
+          } else {
+            // A WeChat update may add columns; the vault must accept them first.
+            const known = new Set(existing.map((column) => column.name))
+            for (const column of plan.columns) {
+              if (known.has(column.name)) continue
+              statements.push(`ALTER TABLE ${quoteSqlIdentifier(vault)} ADD COLUMN ${quoteSqlIdentifier(column.name)}`)
+            }
+            const oldIndex = await this.softBlockQuery(
+              'message', dbPath,
+              `SELECT name FROM sqlite_master WHERE type='index' AND name = ${quoteSqlLiteral(`${vault}_uniq`)}`
+            )
+            if (oldIndex.length > 0) {
+              statements.push(`DROP INDEX IF EXISTS ${quoteSqlIdentifier(`${vault}_uniq`)}`)
+              statements.push(buildVaultStatements(plan.tableName, plan.columns)
+                .find((sql) => sql.includes(softBlockVaultIndexName(plan.tableName))) || 'SELECT 1')
+            }
+          }
+          const name = softBlockMessageTriggerName(normalizedTarget, plan.tableName)
+          const sql = buildMessageTriggerSql({
+            targetUsername: normalizedTarget,
+            sessionId: plan.sessionId,
+            tableName: plan.tableName,
+            columns: plan.columns,
+            name2IdTable: plan.name2IdTable,
+            name2IdColumn: plan.name2IdColumn,
+            blockedAtSec,
+          })
+          if (installed.get(name) !== sql) {
+            statements.push(buildDropTriggerSql(name), sql)
+          }
+          const sweep = buildSweepStatements({
+            targetUsername: normalizedTarget,
+            sessionId: plan.sessionId,
+            tableName: plan.tableName,
+            columns: plan.columns,
+            senderRowId: plan.targetLocalId,
+            blockedAtSec,
+          })
+          if (sweep) {
+            const rows = await this.softBlockQuery('message', dbPath, sweep.count)
+            if (Number((rows[0] as any)?.n || 0) > 0) statements.push(...sweep.statements)
+          }
+        }
+        if (statements.length > 0) await this.softBlockRunTransaction('message', dbPath, statements)
+        acceptedPlans.add(dbPath)
+      } catch (error) {
+        warnings.push(`消息库 ${dbPath}: ${String((error as Error)?.message || error)}`)
+      }
+    }
+
+    const coverage = plannedCoverage.filter((item) => acceptedPlans.has(item.dbPath))
+    if (coverage.length === 0) {
+      return {
+        success: false,
+        targetUsername: normalizedTarget,
+        warnings,
+        error: warnings[0] || '无法修改微信数据库，屏蔽未生效',
+      }
+    }
+
+    // Session list guards cover only the sessions whose message tables were
+    // installed successfully.
+    const coveredSessions = new Map<string, SoftBlockSessionMode>()
+    for (const item of coverage) {
+      const mode: SoftBlockSessionMode = item.sessionId === normalizedTarget ? 'direct' : 'group'
+      coveredSessions.set(item.sessionId, mode)
+    }
+    const sessionDbPath = this.resolveSoftBlockSessionDbPath()
+    if (!sessionDbPath) {
+      return {
+        success: false,
+        targetUsername: normalizedTarget,
+        warnings,
+        error: '未找到 session.db，无法保护会话列表',
+      }
+    }
+    let sessionColumns: SoftBlockTableColumn[]
+    try {
+      sessionColumns = await this.softBlockGetColumns('session', sessionDbPath, 'SessionTable')
+    } catch {
+      sessionColumns = []
+    }
+    const sessionColumnNames = sessionColumns.map((column) => column.name)
+    const guardStatements: string[] = []
+    const expectedGuards: string[] = []
+    const installedGuards = await this.softBlockTriggerDefinitions('session', sessionDbPath)
+    for (const [sessionId, mode] of coveredSessions.entries()) {
+      const guard = buildSessionGuardStatements({
+        targetUsername: normalizedTarget,
+        sessionId,
+        mode,
+        sessionColumns: sessionColumnNames,
+      })
+      if (!guard.valid) {
+        warnings.push(`${sessionId}: ${guard.reason || '会话列表保护无法生成'}`)
+        continue
+      }
+      const names = softBlockSessionTriggerNames(normalizedTarget, sessionId)
+      for (const [name, sql] of [[names.insert, guard.insert], [names.update, guard.update]]) {
+        if (installedGuards.get(name) !== sql) guardStatements.push(buildDropTriggerSql(name), sql)
+        expectedGuards.push(name)
+      }
+    }
+    if (expectedGuards.length === 0) {
+      return {
+        success: false,
+        targetUsername: normalizedTarget,
+        warnings,
+        error: warnings[0] || '暂不支持当前微信版本，屏蔽未生效',
+      }
+    }
+    try {
+      if (guardStatements.length > 0) await this.softBlockRunTransaction('session', sessionDbPath, guardStatements)
+      const installedRows = await this.softBlockQuery(
+        'session', sessionDbPath,
+        `SELECT name FROM sqlite_master WHERE type='trigger' AND name IN (${expectedGuards.map(quoteSqlLiteral).join(', ')})`
+      )
+      if (installedRows.length < expectedGuards.length) {
+        return {
+          success: false,
+          targetUsername: normalizedTarget,
+          warnings,
+          error: '会话列表保护安装后未通过校验',
+        }
+      }
+    } catch (error) {
+      return {
+        success: false,
+        targetUsername: normalizedTarget,
+        warnings,
+        error: `会话列表保护安装失败：${String((error as Error)?.message || error)}`,
+      }
+    }
+
+    let capturedCount = 0
+    const countedVaults = new Set<string>()
+    for (const item of coverage) {
+      const key = `${item.dbPath}\u0000${item.tableName}`
+      if (countedVaults.has(key)) continue
+      countedVaults.add(key)
+      try {
+        const rows = await this.softBlockQuery(
+          'message', item.dbPath,
+          `SELECT COUNT(*) AS n FROM ${quoteSqlIdentifier(softBlockVaultTableName(item.tableName))} ` +
+          `WHERE "_sb_target" = ${quoteSqlLiteral(normalizedTarget)}`
+        )
+        capturedCount += Number((rows[0] as any)?.n || 0)
+      } catch { /* count is best-effort */ }
+    }
+
+    return {
+      success: true,
+      targetUsername: normalizedTarget,
+      coverage,
+      capturedCount,
+      sessionCount: coveredSessions.size,
+      groupCount: Array.from(coveredSessions.values()).filter((mode) => mode === 'group').length,
+      tableCount: coverage.length,
+      installed: true,
+      warnings: Array.from(new Set(warnings)),
+    }
+  }
+
+  async applySoftBlock(request: SoftBlockApplyRequest): Promise<SoftBlockApplyResult> {
+    const targetUsername = String(request?.targetUsername || '').trim()
+    if (!this.ensureReady()) return { success: false, targetUsername, error: 'WCDB 未连接' }
+    try {
+      return await this.runWriteOperation('soft-block-apply', 'applySoftBlock', async () => {
+        const inventory = await this.softBlockCollectInventory(request?.sessionIds || [])
+        return this.softBlockApplyInternal(targetUsername, inventory, {
+          blockedAt: request?.blockedAt,
+        })
+      })
+    } catch (error) {
+      return { success: false, targetUsername, error: String((error as Error)?.message || error) }
+    }
+  }
+
+  async inspectSoftBlocks(request: SoftBlockInspectRequest): Promise<SoftBlockInspectResult> {
+    if (!this.ensureReady()) return { success: false, error: 'WCDB 未连接' }
+    const targets = Array.from(new Set((request?.targets || []).map((value) => String(value || '').trim()).filter(Boolean)))
+    if (targets.length === 0) return { success: true, statuses: [] }
+    try {
+      return await this.runWriteOperation('soft-block-inspect', 'inspectSoftBlocks', async () => {
+        const inventory = await this.softBlockCollectInventory(request?.sessionIds || [])
+        const statuses: SoftBlockStatus[] = []
+        for (const targetUsername of targets) {
+          const applied = await this.softBlockApplyInternal(targetUsername, inventory, request?.rules?.[targetUsername])
+          const coverage = applied.coverage || []
+          statuses.push({
+            targetUsername,
+            installed: applied.success === true && applied.installed === true,
+            capturedCount: Number(applied.capturedCount || 0),
+            tableCount: Number(applied.tableCount || 0),
+            sessionCount: Number(applied.sessionCount || 0),
+            groupCount: Number(applied.groupCount || 0),
+            directCovered: coverage.some((item) => item.mode === 'direct'),
+            warnings: applied.warnings || [],
+            error: applied.success ? undefined : applied.error,
+          })
+        }
+        return { success: true, statuses }
+      })
+    } catch (error) {
+      return { success: false, error: String((error as Error)?.message || error) }
+    }
+  }
+
+  private async softBlockDbPaths(): Promise<string[]> {
+    const result = await this.listMessageDbs()
+    const paths = [...new Set(result.data?.map(path => path.trim()).filter(Boolean))]
+    if (!result.success || !paths.length) throw new Error(result.error || '无法列出微信消息库')
+    return paths.sort()
+  }
+
+  /** Page across shards before loading the (potentially large) message bodies. */
+  async readSoftBlockMessages(request: SoftBlockReadRequest): Promise<SoftBlockReadResult> {
+    try {
+      const offset = Math.max(0, Math.trunc(Number(request.offset) || 0))
+      const limit = Math.min(500, Math.max(1, Math.trunc(Number(request.limit) || 50)))
+      const conditions = ['1']
+      if (request.scope === 'group') conditions.push("_sb_session GLOB '*@chatroom'")
+      if (request.scope === 'private') conditions.push("_sb_session NOT GLOB '*@chatroom'")
+      if (request.targetUsername) conditions.push(`_sb_target = ${quoteSqlLiteral(request.targetUsername)}`)
+      if (request.sessionId) conditions.push(`_sb_session = ${quoteSqlLiteral(request.sessionId)}`)
+      if (request.startTime) conditions.push(`create_time >= ${Math.floor(request.startTime)}`)
+      if (request.endTime) conditions.push(`create_time <= ${Math.floor(request.endTime)}`)
+      if (request.serverId) conditions.push(`server_id = ${quoteSqlLiteral(request.serverId)}`)
+      const where = conditions.join(' AND ')
+      const refs: Array<{ dbPath: string; vault: string; uid: number; time: number }> = []
+      // A reader page needs just this chat's vaults. Fall back to discovery
+      // when WeChat no longer lists the session's message tables.
+      const inventory = request.sessionId ? await this.softBlockCollectInventory([request.sessionId]) : []
+      const vaults = new Set(inventory.flatMap(chat => chat.tables.map(t => softBlockVaultTableName(t.tableName))))
+      const names = vaults.size ? ' AND name IN (' + Array.from(vaults, name => quoteSqlLiteral(name)).join(',') + ')' : ''
+      for (const dbPath of await this.softBlockDbPaths()) {
+        const tables = await this.softBlockQuery('message', dbPath,
+          "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB '_weport_soft_block_vault_*'" + names)
+        // Bound compound selects below SQLite's limit even for large group lists.
+        for (let i = 0; i < tables.length; i += 100) {
+          const union = tables.slice(i, i + 100).map(({ name }) =>
+            `SELECT ${quoteSqlLiteral(name)} AS vault, _sb_uid AS uid, create_time AS time FROM ${quoteSqlIdentifier(name)} WHERE ${where}`
+          ).join(' UNION ALL ')
+          const rows = await this.softBlockQuery('message', dbPath,
+            `${union} ORDER BY time DESC, vault ASC, uid DESC LIMIT ${offset + limit + 1}`)
+          for (const row of rows) refs.push({ dbPath, vault: row.vault, uid: Number(row.uid), time: Number(row.time) })
+        }
+      }
+      refs.sort((a, b) => b.time - a.time || a.dbPath.localeCompare(b.dbPath) ||
+        a.vault.localeCompare(b.vault) || b.uid - a.uid)
+      const page = refs.slice(offset, offset + limit)
+      const rows: Record<string, any>[] = []
+      const fetched = new Set<string>()
+      for (const ref of page) {
+        const { dbPath, vault } = ref
+        const source = dbPath + '/' + vault
+        if (fetched.has(source)) continue
+        fetched.add(source)
+        const ids = page.filter(r => r.dbPath === dbPath && r.vault === vault).map(r => r.uid)
+        const data = await this.softBlockQuery('message', dbPath,
+          `SELECT *, _sb_session AS session_id, _sb_target AS sender_username, CAST(server_id AS TEXT) AS __weport_server_id_text ` +
+          `FROM ${quoteSqlIdentifier(vault)} WHERE ${where} AND _sb_uid IN (${ids.join(',')})`)
+        for (const row of data) {
+          const index = page.findIndex(r => r.dbPath === dbPath && r.vault === vault && r.uid === Number(row._sb_uid))
+          rows[index] = { ...row, server_id: row.__weport_server_id_text, _db_path: dbPath, _table_name: row._sb_table,
+            _sb_key: 'sb:' + createHash('sha256').update(source + ':' + row._sb_uid).digest('hex') }
+        }
+      }
+      return { success: true, nextOffset: offset + page.length, rows: rows.filter(Boolean), hasMore: refs.length > offset + limit }
+    } catch (error) {
+      return { success: false, nextOffset: 0, rows: [], hasMore: false, error: String(error) }
+    }
+  }
+
+  async removeSoftBlock(request: SoftBlockRemoveRequest): Promise<SoftBlockRemoveResult> {
+    const targetUsername = String(request?.targetUsername || '').trim()
+    if (!this.ensureReady()) return { success: false, targetUsername, error: 'WCDB 未连接' }
+    if (!targetUsername) return { success: false, targetUsername, error: '未指定联系人' }
+    try {
+      return await this.runWriteOperation('soft-block-remove', 'removeSoftBlock', async () => {
+        const targetKey = softBlockTargetKey(targetUsername)
+        const targetLiteral = quoteSqlLiteral(targetUsername)
+        const warnings: string[] = []
+        const errors: string[] = []
+        let removedMessageTriggers = 0
+        let removedSessionTriggers = 0
+        let capturedCount = 0
+        let restoredCount = 0
+
+        // SessionTable may no longer list a covered chat. Scan every shard.
+        const dbPaths = await this.softBlockDbPaths()
+        for (const dbPath of dbPaths) {
+          try {
+            await this.softBlockExec('message', dbPath, 'BEGIN IMMEDIATE')
+            try {
+              const triggerRows = await this.softBlockQuery(
+                'message', dbPath,
+                "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE '_weport_soft_block_insert_%'"
+              )
+              const targetTriggers = triggerRows
+                .map((row) => String((row as any)?.name || ''))
+                .filter((name) => name.startsWith(`_weport_soft_block_insert_${targetKey}_`))
+              for (const name of targetTriggers) {
+                await this.softBlockExec('message', dbPath, buildDropTriggerSql(name))
+                removedMessageTriggers += 1
+              }
+
+              const vaultRows = await this.softBlockQuery(
+                'message', dbPath,
+                "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB '_weport_soft_block_vault_*'"
+              )
+              for (const vaultRow of vaultRows) {
+                const vault = String((vaultRow as any)?.name || '')
+                if (!vault) continue
+                const targetRows = await this.softBlockQuery(
+                  'message', dbPath,
+                  `SELECT COUNT(*) AS n FROM ${quoteSqlIdentifier(vault)} WHERE "_sb_target" = ${targetLiteral}`
+                )
+                const totalForTarget = Number((targetRows[0] as any)?.n || 0)
+                if (totalForTarget > 0) {
+                  capturedCount += totalForTarget
+                  let restoredForVault = 0
+                  const tableRows = await this.softBlockQuery(
+                    'message', dbPath,
+                    `SELECT "_sb_table" AS table_name, COUNT(*) AS n FROM ${quoteSqlIdentifier(vault)} ` +
+                    `WHERE "_sb_target" = ${targetLiteral} GROUP BY "_sb_table"`
+                  )
+                  for (const tableRow of tableRows) {
+                    const tableName = String((tableRow as any)?.table_name || '').trim()
+                    const rowCount = Number((tableRow as any)?.n || 0)
+                    if (!tableName || rowCount === 0) continue
+                    const existsRows = await this.softBlockQuery(
+                      'message', dbPath,
+                      `SELECT name FROM sqlite_master WHERE type='table' AND name = ${quoteSqlLiteral(tableName)} LIMIT 1`
+                    )
+                    if (existsRows.length === 0) {
+                      throw new Error(`${tableName} 已不存在，${rowCount} 条已拦截的消息无法放回`)
+                    }
+                    const columns = await this.softBlockGetColumns('message', dbPath, tableName)
+                    const restore = buildRestoreStatements(tableName, columns, targetUsername)
+                    if (!restore) throw new Error(`${tableName} 的表结构无法安全恢复`)
+                    const before = await this.softBlockQuery('message', dbPath, restore.missing)
+                    await this.softBlockExec('message', dbPath, restore.insert)
+                    const after = await this.softBlockQuery('message', dbPath, restore.missing)
+                    const failed = Number((after[0] as any)?.n || 0)
+                    restoredForVault += Math.max(0, Number((before[0] as any)?.n || 0) - failed)
+                    if (failed > 0) throw new Error(`${tableName} 有 ${failed} 条消息未能放回，仍保存在 Weport 中`)
+                    await this.softBlockExec('message', dbPath, restore.purge)
+                  }
+                  restoredCount += restoredForVault
+                }
+                // Vault tables are created for every covered message table, so
+                // most of them never receive a row. Drop every vault that is now
+                // empty (shared vaults with other rules' rows stay in place).
+                const remainingRows = await this.softBlockQuery(
+                  'message', dbPath, `SELECT COUNT(*) AS n FROM ${quoteSqlIdentifier(vault)}`
+                )
+                const shared = triggerRows.some(row => String(row.name).endsWith('_' + vault.slice(SOFT_BLOCK_VAULT_PREFIX.length)) &&
+                  !targetTriggers.includes(String(row.name)))
+                if (!shared && Number(remainingRows[0]?.n || 0) === 0) {
+                  await this.softBlockExec('message', dbPath, `DROP TABLE ${quoteSqlIdentifier(vault)}`)
+                }
+              }
+              await this.softBlockExec('message', dbPath, 'COMMIT')
+            } catch (error) {
+              await this.softBlockRollback('message', dbPath)
+              throw error
+            }
+          } catch (error) {
+            errors.push(`消息库 ${dbPath}: ${String((error as Error)?.message || error)}`)
+          }
+        }
+
+        const sessionDbPath = this.resolveSoftBlockSessionDbPath()
+        if (sessionDbPath) {
+          try {
+            await this.softBlockExec('session', sessionDbPath, 'BEGIN IMMEDIATE')
+            try {
+              const rows = await this.softBlockQuery(
+                'session', sessionDbPath,
+                "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE '_weport_soft_block_session_%'"
+              )
+              const targetTriggers = rows
+                .map((row) => String((row as any)?.name || ''))
+                .filter((name) => name.includes(`_${targetKey}_`))
+              for (const name of targetTriggers) {
+                await this.softBlockExec('session', sessionDbPath, buildDropTriggerSql(name))
+                removedSessionTriggers += 1
+              }
+              await this.softBlockExec('session', sessionDbPath, 'COMMIT')
+            } catch (error) {
+              await this.softBlockRollback('session', sessionDbPath)
+              throw error
+            }
+          } catch (error) {
+            errors.push(`会话库 ${sessionDbPath}: ${String((error as Error)?.message || error)}`)
+          }
+        } else if (errors.length === 0) {
+          errors.push('未找到 session.db，无法解除会话列表保护')
+        }
+
+        const success = errors.length === 0
+        return {
+          success,
+          targetUsername,
+          removedMessageTriggers,
+          removedSessionTriggers,
+          capturedCount,
+          restoredCount,
+          warnings,
+          ...(success ? {} : { error: errors[0] || '解除屏蔽未完成' }),
+        }
+      })
+    } catch (error) {
+      return { success: false, targetUsername, error: String((error as Error)?.message || error) }
     }
   }
 

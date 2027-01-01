@@ -9,6 +9,8 @@ Weport 是在本机运行的微信聊天记录工具，用于阅读、搜索、�
 
 Weport v2 is planned to be a full rewrite of the weflow backend so the license can switch from CC BY-NC-SA 4.0 to MIT! It is in active development and will soon drop!
 
+![Weport 功能一览](docs/media/weport-infographic.png)
+
 **下载：** [最新版本](https://github.com/Panther114/Weport/releases/latest) · [全部版本](https://github.com/Panther114/Weport/releases) · [更新记录](RELEASE_NOTES.md)
 
 > 本页截图取自真实账号。联系人与群聊名称已替换为虚构名称，消息、朋友圈和笔记文字已替换为示例句子，头像与图片均已模糊处理。
@@ -158,6 +160,10 @@ WeBot 按设定的时间或新消息规则自动分析聊天，并把结果保�
 ![消息通知](docs/screenshots/notifications.png)
 
 ![防撤回](docs/screenshots/antirecall.png)
+
+### 软屏蔽（实验功能）
+
+屏蔽所选联系人或群成员后，其新消息不再出现在本机微信中，而是保存在 Weport 的「已拦截的消息」里，可随时查看或解除屏蔽。对方不会收到提示，手机和其他设备上的微信不受影响。
 
 ### MCP 与 HTTP 接口
 

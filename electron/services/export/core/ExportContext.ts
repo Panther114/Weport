@@ -674,7 +674,8 @@ export class ExportContext {
           dedupReuseFiles: 0,
           bytesWritten: 0,
           imageKeyMissingFiles: 0,
-          voiceFailedFiles: 0
+          voiceFailedFiles: 0,
+          notDownloadedFiles: 0
         }
     }
 
@@ -746,7 +747,8 @@ export class ExportContext {
           mediaDedupReuseFiles: stats.dedupReuseFiles,
           mediaBytesWritten: stats.bytesWritten,
           mediaImageKeyMissingFiles: stats.imageKeyMissingFiles,
-          mediaVoiceFailedFiles: stats.voiceFailedFiles
+          mediaVoiceFailedFiles: stats.voiceFailedFiles,
+          mediaNotDownloadedFiles: stats.notDownloadedFiles
         }
     }
 
@@ -778,6 +780,10 @@ export class ExportContext {
 
         if (Number.isFinite(delta.voiceFailedFiles)) {
           this.mediaExportTelemetry.voiceFailedFiles += Math.max(0, Math.floor(Number(delta.voiceFailedFiles || 0)))
+        }
+
+        if (Number.isFinite(delta.notDownloadedFiles)) {
+          this.mediaExportTelemetry.notDownloadedFiles += Math.max(0, Math.floor(Number(delta.notDownloadedFiles || 0)))
         }
 
         if (Number.isFinite(delta.bytesWritten)) {
@@ -3572,6 +3578,7 @@ export class ExportContext {
               this.noteMediaTelemetry({ imageKeyMissingFiles: 1 })
               console.log(`[Export] 图片缺解密密钥 (localId=${msg.localId}): imageMd5=${imageMd5 || ''}, imageDatName=${imageDatName || ''} → 将显示 [图片] 占位符，请先获取图片密钥后重新导出`)
             } else {
+              if (msg._archiveMediaFailure !== 'decryption-failed') this.noteMediaTelemetry({ notDownloadedFiles: 1 })
               console.log(`[Export] 缩略图也获取失败，所有方式均失败 → 将显示 [图片] 占位符`)
             }
             if (missingRunCacheKey) {
@@ -3582,6 +3589,8 @@ export class ExportContext {
 
           const imageSourceName = path.basename(sourcePath).toLowerCase()
           msg._archiveImageTier = /_hd\.[^.]+$/.test(imageSourceName) ? 'original' : /(?:_t|_thumb|\.t)\.[^.]+$/.test(imageSourceName) ? 'thumbnail' : 'display'
+          // issue #66：本机只有缩略图，说明微信还没有下载过这张图。
+          if (msg._archiveImageTier === 'thumbnail') this.noteMediaTelemetry({ notDownloadedFiles: 1 })
           if (options?.mediaPolicy === 'original-only' && msg._archiveImageTier !== 'original') {
             msg._archiveMediaFailure = 'original-unavailable'
             return null
@@ -3930,7 +3939,7 @@ export class ExportContext {
           const resolveVideoInfo = async (token: string) => {
             if (!token) return null
             const { videoService } = await import('../../videoService')
-            const videoInfo = await videoService.getVideoInfo(token, { includePoster })
+            const videoInfo = await videoService.getVideoInfo(token, { includePoster, preferOriginal: true })
             if (!videoInfo.exists || !videoInfo.videoUrl) return null
             return videoInfo
           }
@@ -3950,7 +3959,10 @@ export class ExportContext {
               }
             }
           }
-          if (!videoInfo) return null
+          if (!videoInfo) {
+            this.noteMediaTelemetry({ notDownloadedFiles: 1 })
+            return null
+          }
 
           const videosDir = path.join(mediaRootDir, mediaRelativePrefix, 'videos')
           await ensureExportDir(videosDir, control, dirCache)

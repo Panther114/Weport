@@ -31,7 +31,7 @@ const SECRET_CONFIG_KEYS = new Set([
   'decryptKey', 'imageAesKey', 'imageXorKey', 'wxidConfigs', 'authPassword',
   'mcpToken', 'httpApiToken', 'aiModelApiKey', 'aiInsightApiKey',
   'aiInsightWeiboCookie', 'aiInsightTelegramToken', 'weportAiApiKey',
-  'weportAiProfilesBlob', 'weportConnectorsBlob', 'weCloneServerToken',
+  'weportAiProfilesBlob', 'decisionSettingsBlob', 'weportConnectorsBlob', 'weCloneServerToken',
 ])
 
 function configResponseValue(key: string, value: unknown): unknown {

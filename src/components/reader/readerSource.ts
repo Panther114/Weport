@@ -24,7 +24,8 @@ interface ReaderChatBridge {
     startTime?: number,
     endTime?: number,
     ascending?: boolean,
-  ) => Promise<{ success: boolean; messages?: unknown[]; hasMore?: boolean; nextOffset?: number; error?: string }>
+    cursor?: VaultCursor,
+  ) => Promise<{ success: boolean; vaultCursor?: VaultCursor; vaultError?: string; messages?: unknown[]; hasMore?: boolean; nextOffset?: number; error?: string }>
   getImageDataByIdentity?: (identity: { sessionId: string; localId: string | number; ts: number; db?: string; table?: string; idKind?: 'local' | 'server' }, options?: { excludeThumbnail?: boolean }) => Promise<unknown>
   getVoiceData?: (sessionId: string, msgId: string, createTime?: number, serverId?: string | number, senderWxid?: string) => Promise<unknown>
   getMessageByIdentity?: (identity: { sessionId: string; localId: string | number; ts: number; db?: string; table?: string; idKind?: 'local' | 'server' }) => Promise<{ success: boolean; message?: unknown; error?: string }>
@@ -155,7 +156,10 @@ export async function loadAvatar(session: ReaderSession): Promise<string | undef
 // 消息分页
 // ---------------------------------------------------------------------------
 
+export type VaultCursor = { saved: number; skip: number }
+
 export interface MessagePageQuery {
+  vaultCursor?: VaultCursor
   sessionId: string
   offset?: number
   limit?: number
@@ -165,6 +169,8 @@ export interface MessagePageQuery {
 }
 
 export interface MessagePageResult extends Partial<ReaderMessagePage> {
+  vaultCursor?: VaultCursor
+  vaultError?: string
   error?: string
   channelMissing?: boolean
 }
@@ -189,14 +195,14 @@ export async function loadMessagePage(query: MessagePageQuery): Promise<MessageP
   const startTime = query.startTime ? Math.floor(query.startTime / 1000) : 0
   const endTime = query.endTime ? Math.floor(query.endTime / 1000) : 0
   try {
-    const payload = await chat.getMessages(query.sessionId, offset, limit, startTime, endTime, false)
+    const payload = await chat.getMessages(query.sessionId, offset, limit, startTime, endTime, false, ...(query.vaultCursor ? [query.vaultCursor] : []))
     if (!payload?.success) {
       return { error: String(payload?.error || '读取消息失败') }
     }
     const rows = Array.isArray(payload.messages) ? payload.messages : []
     const messages: ReaderMessage[] = rows.map((row, index) => normalizeMessage(row as EngineMessageLike, query.sessionId, index))
     const nextOffset = Number.isFinite(payload.nextOffset) ? Number(payload.nextOffset) : offset + messages.length
-    return { messages, hasMore: payload.hasMore === true, nextOffset }
+    return { messages, hasMore: payload.hasMore === true, nextOffset, vaultCursor: payload.vaultCursor, vaultError: payload.vaultError }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

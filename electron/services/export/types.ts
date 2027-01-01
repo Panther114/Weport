@@ -162,6 +162,8 @@ export interface ExportProgress {
   mediaImageKeyMissingFiles?: number
   /** issue #22：语音数据拿不到（微信里没有完整语音文件）而没能导出成文件的条数。 */
   mediaVoiceFailedFiles?: number
+  /** issue #66：微信尚未下载到本机、只有缩略图或完全没有文件的图片和视频数。 */
+  mediaNotDownloadedFiles?: number
 }
 
 export interface MediaExportTelemetry {
@@ -174,6 +176,7 @@ export interface MediaExportTelemetry {
   imageKeyMissingFiles: number
   /** issue #22：语音拿不到可解码数据（未在微信里播放过 / 定位失败）而跳过的条数。 */
   voiceFailedFiles: number
+  notDownloadedFiles: number
 }
 
 export interface MediaSourceResolution {

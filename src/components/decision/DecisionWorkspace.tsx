@@ -205,7 +205,7 @@ function DecisionForm({ draft, setDraft, status, onStarted }: {
         <DecisionNotice status={status} content="messages" />
         {error && <p className="wp-error" role="alert">{error}</p>}
         <div className="decision-submit">
-          <button type="submit" className="primary-btn" disabled={starting || running || !draft.sessions.size || (draft.mode === 'filter' ? !draft.criterion.trim() : !draft.labels.trim())}>
+          <button type="submit" className="primary-btn" disabled={!status || !!status.error || starting || running || !draft.sessions.size || (draft.mode === 'filter' ? !draft.criterion.trim() : !draft.labels.trim())}>
             {starting ? <Loader2 size={14} className="spin" /> : <Play size={14} />}开始判断
           </button>
           <span className="ui-help">{running ? '已有决策任务正在运行，完成或停止后可开始新的任务。' : '每次最多判断 20,000 条文字消息，超出时优先判断较新的消息。'}</span>

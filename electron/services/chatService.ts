@@ -1,4 +1,4 @@
-import { installChatServiceGuards, privacyLocks } from './privacyLockService'
+import { installChatServiceGuards, isOwnerRead, privacyLocks } from './privacyLockService'
 import { isOfficialSession } from '../../src/utils/sessionKind'
 import { exactServerId, quoteTarget } from './quoteReferences'
 import { taskStatusService, TASK_KEY } from './taskStatusService'
@@ -31,6 +31,7 @@ import { GroupMyMessageCountCacheService, GroupMyMessageCountCacheEntry } from '
 import { exportCardDiagnosticsService } from './exportCardDiagnosticsService'
 import { ImageDecryptService } from './imageDecryptService'
 import { CONTACT_REGION_LOOKUP_DATA } from './contactRegionLookupData'
+import { decodeOpusRawVoice, isOpusRawVoice } from './opusRawVoice'
 import { extractWechatVoiceTranscript, extractWechatVoiceTranscriptFromPackedInfo } from './voiceTranscript'
 import { LRUCache } from '../utils/LRUCache.js'
 import { discoverHistorySessions, type RecoveredHistorySession } from './historySessionRecovery'
@@ -3068,6 +3069,17 @@ class ChatService {
   /**
    * 获取消息列表（支持跨多个数据库合并，已优化）
    */
+  async getSoftBlockMessages(sessionId: string, query: import('./softBlockSql').SoftBlockReadRequest) {
+    const result = await wcdbService.readSoftBlockMessages({ ...query, sessionId })
+    const messages = (result.rows || []).map(row => {
+      const message = this.mapRowsToMessages([{ ...row, computed_is_send: 0 }], row.session_id)[0]
+      return { ...message, sessionId: String(row.session_id), messageKey: String(row._sb_key),
+        ...(message.serverIdRaw && message.serverIdRaw !== '0' ? { idKind: 'server' as const } : {}) }
+    })
+    if (sessionId && messages.length) await this.enrichGroupMessageSenderProfiles(messages, sessionId)
+    return { success: result.success, messages, nextOffset: result.nextOffset, hasMore: result.hasMore, error: result.error }
+  }
+
   async getMessages(
     sessionId: string,
     offset: number = 0,
@@ -10621,6 +10633,8 @@ class ChatService {
    */
   private async decodeSilkToPcm(silkData: Buffer, sampleRate: number): Promise<Buffer | null> {
     try {
+      // issue #65：新版微信把部分语音存成 Opus，silk 解码必然失败。
+      if (isOpusRawVoice(silkData)) return await decodeOpusRawVoice(silkData, sampleRate)
       const appPath = this.runtimeConfig?.appPath ?? app.getAppPath()
       const wasmPath = this.resolveSilkWasmPath()
       if (!wasmPath) {
@@ -11852,6 +11866,10 @@ class ChatService {
         for (const row of result.rows || []) {
           matches.push(await this.parseMessage({ ...row, _db_path: dbPath, _table_name: tableName }, { source: 'detail', sessionId }))
         }
+      }
+      if (!matches.length && isOwnerRead() && identity.idKind === 'server' && this.configService.get('softBlockedUsers')?.[this.configService.getMyWxidCleaned()]) {
+        const saved = await this.getSoftBlockMessages(sessionId, { offset: 0, limit: 2, startTime: timestamp, endTime: timestamp, serverId: id })
+        if (saved.success && saved.messages.length === 1) return { success: true, message: saved.messages[0] }
       }
       if (matches.length !== 1) return { success: false, error: matches.length ? '消息位置不唯一，请重建搜索索引' : '消息已不存在或索引已过期' }
       await this.enrichGroupMessageSenderProfiles(matches, sessionId)

@@ -68,6 +68,7 @@ import {
   Stethoscope as DiagnosticsIcon,
   MessagesSquare as ReaderIcon,
   Palette as PosterIcon,
+  MessageCircleOff,
   AlertTriangle,
   Bug,
 } from 'lucide-react'
@@ -137,6 +138,8 @@ const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage'))
 // v1.2 §3：内置聊天阅读器（只读）。lazy —— 它是这套界面里最重的一页。
 const ReaderPage = lazy(() => import('./pages/ReaderPage'))
 import type { ReaderOpenRequest, ReaderPosterRequest } from './pages/ReaderPage'
+// v1.3.7：软屏蔽（不拉黑对方，让 TA 在本机微信的新消息被自动暂存）。
+const SoftBlockPage = lazy(() => import('./components/softBlock/SoftBlockPage'))
 // v1.2 §4：分享海报工作室（长图 / 引用卡 / 九宫格 / 小结卡，默认开启自动打码）。
 const PosterPage = lazy(() => import('./pages/PosterPage'))
 // v1.2 §10.4：密钥健康面板（每库状态 / 手工粘贴校验 / 合并写入）。设置页「连接」一节的顶部。
@@ -194,7 +197,7 @@ import './components/export/exportWorkspace.css'
 import './styles/foundation.css'
 import { ExportDateFields } from './components/export/ExportDateFields'
 
-type Tab = 'connect' | 'export' | 'archive' | 'reader' | 'antirecall' | 'notifications' | 'ai' | 'webot' | 'webot-notes' | 'weclone' | 'sns' | 'poster' | 'analytics' | 'search' | 'diagnostics' | 'settings'
+type Tab = 'connect' | 'export' | 'archive' | 'reader' | 'softblock' | 'antirecall' | 'notifications' | 'ai' | 'webot' | 'webot-notes' | 'weclone' | 'sns' | 'poster' | 'analytics' | 'search' | 'diagnostics' | 'settings'
 type Format = 'txt' | 'json' | 'arkme-json' | 'html' | 'markdown' | 'excel' | 'sql' | 'chatlab' | 'chatlab-jsonl' | 'weclone'
 type PathStyle = 'auto' | 'posix' | 'windows'
 type ConflictStrategy = 'incremental' | 'overwrite' | 'rename'
@@ -363,6 +366,7 @@ const TABS: Array<{
   { id: 'sns', label: '朋友圈', icon: Images, group: 'wechat', hint: '浏览与导出朋友圈动态' },
   { id: 'poster', label: '海报', icon: PosterIcon, group: 'data', hint: '把一段对话或动态做成可分享的图片' },
   { id: 'analytics', label: '分析', icon: LineChart, group: 'data', hint: '消息数量、活跃时间与年度报告' },
+  { id: 'softblock', label: '软屏蔽', icon: MessageCircleOff, group: 'tools', hint: '不让指定联系人的新消息出现在本机微信中' },
   { id: 'antirecall', label: '防撤回', icon: ShieldCheck, group: 'tools', hint: '保留对方撤回的消息' },
   { id: 'notifications', label: '消息通知设置', icon: Bell, group: 'tools', hint: '弹窗外观、背景效果与接收范围' },
   { id: 'ai', label: 'WeportAI', icon: Sparkles, group: 'intelligence', hint: '用 AI 查询和分析聊天记录' },
@@ -1604,18 +1608,20 @@ export default function App() {
       const imageKeyWarning = imageKeyMissing > 0 ? ` · ${imageKeyMissing} 张图片缺密钥显示为[图片]，请获取图片密钥后重新导出` : ''
       // issue #22：语音拿不到数据时以前是静默丢文件，用户只看到"导出的语音没有文件"。
       const voiceFailed = Math.max(0, Math.floor(Number(result.voiceFailedFiles || 0)))
-      const voiceWarning = voiceFailed > 0 ? ` · ${voiceFailed} 条语音未能导出（微信里没有完整语音文件，先在微信里播放一次再导）` : ''
+      const voiceWarning = voiceFailed > 0 ? ` · ${voiceFailed} 条语音未能导出，请先在微信中播放这些语音，再重新导出` : ''
+      const notDownloaded = Math.max(0, Math.floor(Number(result.notDownloadedFiles || 0)))
+      const notDownloadedWarning = notDownloaded > 0 ? ` · ${notDownloaded} 个图片或视频尚未下载到本机，请先在微信中打开，再重新导出` : ''
       const emptySkipped = Array.isArray(result.emptySkippedSessionIds) ? result.emptySkippedSessionIds.length : 0
       const emptyNote = emptySkipped > 0 ? `（已跳过 ${emptySkipped} 个确认无消息的会话）` : ''
       setOutcome({dir:result.formatDir || '', format, completed:result.successCount || 0, skipped:emptySkipped,
         failed:result.failCount || 0, retry:Array.from(new Set<string>([...(result.failedSessionIds || []), ...(result.pendingSessionIds || [])])),
-        note:[result.stopped ? '已取消' : '', result.error, imageKeyWarning, voiceWarning].filter(Boolean).join(' ')})
+        note:[result.stopped ? '已取消' : '', result.error, imageKeyWarning, voiceWarning, notDownloadedWarning].filter(Boolean).join(' ')})
       if (result.stopped) {
         exportProgressRef.current?.settle('cancelled')
         pushToast(result.success ? 'info' : 'err', '导出已取消',
           result.error || '本次导出已停止，未完成的会话可以重新导出', 7000)
       } else if (result.success) {
-        pushToast('ok', '导出完成', `完成 ${result.successCount ?? 0} 个会话${emptyNote} → ${result.formatFolder}/${imageKeyWarning}${voiceWarning}`, (imageKeyMissing > 0 || voiceFailed > 0) ? 12000 : 7000)
+        pushToast('ok', '导出完成', `完成 ${result.successCount ?? 0} 个会话${emptyNote} → ${result.formatFolder}/${imageKeyWarning}${voiceWarning}${notDownloadedWarning}`, (imageKeyMissing > 0 || voiceFailed > 0 || notDownloaded > 0) ? 12000 : 7000)
         // 让进度条定格到完成态（并**换掉会话名**）：原来只把 phase 改掉，面板上会
         // 留着 `准备中…  189 / 189` —— 数字满了、文字还停在准备阶段。
         exportProgressRef.current?.complete()
@@ -2272,7 +2278,7 @@ export default function App() {
     const Icon = t.icon
     const active = tab === t.id || (tab === 'webot-notes' && t.id === 'webot')
     // Setup and diagnostics must remain available when connection prerequisites fail.
-    const needsDatabase = ['export', 'reader', 'sns', 'poster', 'analytics', 'antirecall', 'search'].includes(t.id)
+    const needsDatabase = ['export', 'reader', 'sns', 'poster', 'analytics', 'softblock', 'antirecall', 'search'].includes(t.id)
     const locked = needsDatabase && (!allReady || (updateInfo?.forced === true && updateInfo.allowReadOnly === false))
     const button = (
       <button
@@ -3307,6 +3313,15 @@ export default function App() {
         {tab === 'analytics' && (
           <Suspense fallback={<LazyFallback label="分析" />}>
             <AnalyticsModule key={selectedWxid} section={analyticsSection} onSectionChange={setAnalyticsSection} />
+          </Suspense>
+        )}
+
+        {tab === 'softblock' && (
+          <Suspense fallback={<LazyFallback label="软屏蔽" />}>
+            <SoftBlockPage key={selectedWxid} accountId={selectedWxid} onToast={pushToast} onOpen={target => {
+              setReaderOpenRequest({ ...target, accountId: selectedWxid, localId: 0, requestId: Date.now() })
+              setTab('reader')
+            }} />
           </Suspense>
         )}
 

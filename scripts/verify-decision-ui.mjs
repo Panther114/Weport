@@ -30,9 +30,114 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(window => window.showInactive()))
   page.setDefaultTimeout(10000)
   page.on('pageerror', error => errors.push(error.message))
-  const shot = name => page.screenshot({ path: join(output, `${name}.png`) })
+  const shot = name => page.screenshot({ path: join(output, `${name}.png`), scale: 'css' })
   const overflow = selector => page.locator(selector).evaluate(node => node.scrollWidth - node.clientWidth)
   await page.locator('.rail-item').first().waitFor()
+  await page.locator('.rail-item[data-tab="softblock"]').click()
+  await page.locator('.sb-rule').first().waitFor()
+  await page.waitForTimeout(350)
+  await shot('softblock')
+  await page.locator('.sb-block-btn').first().click()
+  await page.locator('.sb-dialog').waitFor()
+  assert.equal(await page.locator('.sb-dialog input').count(), 0)
+  await shot('softblock-confirm')
+  await page.locator('.sb-dialog .primary-btn').click()
+  await page.locator('.sb-rule').nth(1).waitFor()
+  await page.locator('.sb-rule-select').filter({ hasText: '张伟' }).click()
+  await page.locator('.sb-message').nth(2).waitFor()
+  await page.locator('.sb-tag').waitFor()
+  await shot('softblock-held')
+  assert.equal(await page.locator('.sb-message-text[translate=no]').count(), 3)
+  await page.locator('.sb-inbox .ui-segmented button').last().click()
+  await page.locator('.sb-message').nth(1).waitFor({ state: 'detached' })
+  await page.locator('.sb-message').first().waitFor()
+  assert.equal(await page.locator('.sb-message').count(), 1)
+  await page.locator('.sb-open').first().click()
+  await page.locator('.reader-messages').getByText('收到，请查收附件。').first().waitFor()
+  await page.locator('.reader-window-banner button').click()
+  await page.locator('.reader-window-banner').waitFor({ state: 'detached' })
+  await page.locator('.reader-messages').getByText('收到，请查收附件。').first().waitFor()
+  // The previous jump and the latest page share the same demo text. Let
+  // the reader commit its new cursor and subscribe before the DB notification.
+  await page.waitForTimeout(500)
+  const readerWindow = await app.browserWindow(page)
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('chat:getHeldMessages')
+    ipcMain.handle('chat:getHeldMessages', () => ({ success: true, messages: [{
+      messageKey: 'demo-held-live', createTime: Math.floor(Date.now() / 1000) + 1,
+      senderUsername: 'wxid_zhangwei', localType: 1, parsedContent: '新到的暂存消息', isSend: 0,
+    }], hasMore: false, nextOffset: 1 }))
+  })
+  await readerWindow.evaluate(win => win.webContents.send('chat:heldChanged'))
+  await page.locator('.reader-messages').getByText('新到的暂存消息').waitFor()
+  await page.locator('.rail-item[data-tab="softblock"]').click()
+  await page.locator('.sb-rule').filter({ hasText: '张伟' }).locator('.sb-release-btn').click()
+  assert.equal(await page.locator('.sb-dialog input').count(), 0)
+  await page.locator('.sb-dialog .primary-btn').click()
+  await page.locator('.sb-rule').nth(1).waitFor({ state: 'detached' })
+  const fixture = await page.evaluate(() => window.electronAPI.softBlock.getState())
+  await app.evaluate(({ ipcMain }, state) => {
+    const names = ['李娜', '王林', '林小雨', '陈晓']
+    state.rules = names.map((displayName, i) => ({
+      ...state.rules[0], displayName, targetUsername: i ? 'wxid_fixture_' + i : 'wxid_lina',
+      blockedAt: Date.now() - (7 + i) * 3600000, capturedCount: 11, groupCount: 2,
+    }))
+    for (const displayName of ['赵敏', '王强', '刘洋', '宋瑜', '周言', '沈浩', '许清', '陈晨']) {
+      state.candidates.push({ username: 'demo_' + state.candidates.length, displayName, kind: 'private' })
+    }
+    const samples = ['收到，请查收附件。', '周五下午三点开会。', '明天的安排确认了吗？', '文件已经整理好。',
+      '今天的照片发到群里了。', '我刚到车站。', '下周一可以安排演示。', '地址发给我一下。', '会议室在三楼。',
+      '周末见！', '这是上次讨论的方案。', '我会提前十分钟到。', '时间已经确认。', '好，稍后联系。']
+    const rows = Array.from({ length: 44 }, (_, i) => {
+      const { targetUsername } = state.rules[i % names.length]
+      return { id: String(i), targetUsername, sessionId: ['family@chatroom', 'proj@chatroom'][i % 5] || targetUsername,
+        text: samples[i % samples.length], createTime: Math.floor(Date.now() / 1000) - i * 500 }
+    })
+    state.totalCaptured = rows.length
+    ipcMain.removeHandler('softblock:getState')
+    ipcMain.handle('softblock:getState', () => state)
+    ipcMain.removeHandler('softblock:messages')
+    ipcMain.handle('softblock:messages', (_e, offset, limit) => ({
+      success: true, messages: rows.slice(offset, offset + limit), hasMore: rows.length > offset + limit, nextOffset: offset + limit,
+    }))
+  }, fixture)
+  await page.locator('.sb-hero button').click()
+  await page.locator('.sb-message').nth(19).waitFor()
+  const capacity = await page.locator('.sb-message-list').evaluate(list => {
+    const end = list.getBoundingClientRect().bottom
+    return [...list.querySelectorAll('.sb-message')].filter(row => row.getBoundingClientRect().bottom <= end).length
+  })
+  console.log('Fully visible messages:', capacity)
+  assert(capacity >= 10)
+  await page.waitForTimeout(4500) // Let the previous action toast dismiss.
+  await shot('softblock-density')
+  await page.locator('.sb-inbox .sb-more').click()
+  await page.locator('.sb-message').nth(39).waitFor()
+  const oldSize = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]; const size = window.getSize()
+    window.setSize(870, 600); return size
+  })
+  await page.waitForTimeout(250)
+  await shot('softblock-narrow')
+  assert(await overflow('.soft-block-page') <= 1)
+  await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), oldSize)
+  await page.locator('.rail-item[data-tab="settings"]').click()
+  await page.locator('.settings-nav-item').filter({ hasText: 'AI 服务' }).click()
+  await page.locator('#decision-provider').selectOption('demo-profile-deepseek')
+  await page.locator('#decision-model').fill('vision-demo')
+  await page.locator('.ai-decision-settings button').click()
+  await page.locator('.ai-decision-settings').getByText('已保存', { exact: true }).waitFor()
+  await shot('decision-settings')
+  const { status, chatModel } = await page.evaluate(async () => ({
+    status: await window.electronAPI.decision.status(), chatModel: (await window.electronAPI.ai.getSetup()).model,
+  }))
+  assert.equal(status.model, 'vision-demo')
+  assert.equal(chatModel, 'deepseek-v4-flash')
+  assert.equal(status.apiKey, undefined)
+  await page.locator('#decision-provider').selectOption('native')
+  await page.locator('#decision-url').fill('https://example.org/v1/systemone')
+  await page.locator('#decision-model').fill('example')
+  await shot('decision-native')
   await app.evaluate(({ ipcMain, BrowserWindow }) => {
     const qa = globalThis.decisionQa = { runs: [], started: null, images: null, tasks: {} }
     const replace = (name, fn) => { ipcMain.removeHandler(name); ipcMain.handle(name, fn) }

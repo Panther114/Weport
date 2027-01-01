@@ -437,6 +437,8 @@ interface ElectronApi {
     getContactAvatar: (username: string, chatroomId?: string) => Promise<{ avatarUrl?: string; displayName?: string } | null>
     enrichSessionsContactInfo: (usernames: string[], options?: any) => Promise<any>
     getSessionStatuses: (usernames: string[]) => Promise<{ map?: Record<string, { isFolded: boolean; isMuted: boolean }> }>
+    onHeldChanged: (callback: () => void) => () => void
+    getHeldMessages: import('../electron/services/softBlockService').SoftBlockService['readerHeldMessages']
     getNewMessages: (sessionId: string, minTime: number, limit?: number) => Promise<{ success: boolean; messages?: any[]; error?: string }>
     /** v1.2 §3 阅读器：真实分页（offset = 原始行偏移，0 为最近一窗，页内升序） */
     getMessages: (
@@ -445,8 +447,9 @@ interface ElectronApi {
       limit?: number,
       startTime?: number,
       endTime?: number,
-      ascending?: boolean
-    ) => Promise<{ success: boolean; messages?: any[]; nextOffset?: number; hasMore?: boolean; error?: string }>
+      ascending?: boolean,
+      cursor?: { saved: number; skip: number }
+    ) => Promise<{ success: boolean; vaultCursor?: { saved: number; skip: number }; vaultError?: string; messages?: any[]; nextOffset?: number; hasMore?: boolean; error?: string }>
     getSessionMessageCounts: (sessionIds: string[], options?: { preferHintCache?: boolean }) => Promise<{
       success: boolean
       counts?: Record<string, number>
@@ -484,6 +487,7 @@ interface ElectronApi {
     uninstallAntiRevokeTriggers: (sessionIds: string[]) => Promise<{ success: boolean; rows?: Array<{ sessionId: string; success: boolean; error?: string }>; error?: string }>
     onAntiRevokeAutoInstalled: (callback: (sessionIds: string[]) => void) => () => void
   }
+  softBlock: Pick<import('../electron/services/softBlockService').SoftBlockService, 'getState' | 'messages' | 'enable' | 'disable'>
   export: {
     exportSessions: (outputRoot: string, options?: ExportRequest) => Promise<any>
     cancelTask: (taskId: string) => Promise<{ success: boolean }>
@@ -497,7 +501,8 @@ interface ElectronApi {
     onProgress: (callback: (payload: any) => void) => () => void
   }
   decision: {
-    status: () => Promise<{ hasKey: boolean; model: string; freeModel: string }>
+    status: () => Promise<import('../electron/services/decision/decisionCredentials').DecisionStatus>
+    configure: (settings: import('../electron/services/decision/decisionCredentials').DecisionSettings) => Promise<import('../electron/services/decision/decisionCredentials').DecisionStatus>
     list: () => Promise<{ success: true; value: import('../electron/services/decision/decisionRunService').DecisionRunMeta[] } | { success: false; error: string }>
     get: (id: string) => Promise<import('../electron/services/decision/decisionRunService').DecisionRun | null>
     start: (spec: import('../electron/services/decision/decisionRunService').DecisionSpec) => Promise<{ success: true; value: string } | { success: false; error: string }>

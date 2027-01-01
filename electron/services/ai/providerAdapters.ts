@@ -52,7 +52,11 @@ export function openAIChatMessages(messages: Array<Record<string, unknown>>): Ar
       // any user turn. An image from the first tool must not split that batch.
       out.push(...pendingImages)
       pendingImages.length = 0
-      out.push(message)
+      const attached = message.role === 'user' ? imageParts(message.userImages) : []
+      out.push(attached.length ? { role: 'user', content: [
+        { type: 'text', text: String(message.content || '') },
+        ...attached.map(image => ({ type: 'image_url', image_url: { url: imageDataUrl(image) } })),
+      ] } : message)
       continue
     }
     const images = imageParts(message.images)
@@ -284,7 +288,12 @@ function openAIInput(messages: Array<Record<string, unknown>>): { instructions: 
       }
       continue
     }
-    input.push({ role: role === 'assistant' ? 'assistant' : 'user', content: String(message.content || '') })
+    const images = role === 'user' ? imageParts(message.userImages) : []
+    const text = String(message.content || '')
+    input.push({ role: role === 'assistant' ? 'assistant' : 'user', content: images.length ? [
+      { type: 'input_text', text },
+      ...images.map(image => ({ type: 'input_image', image_url: imageDataUrl(image) })),
+    ] : text })
   }
   return { instructions: system, input }
 }
@@ -302,7 +311,7 @@ const openAIResponsesAdapter: ProviderAdapter = {
     if (input.toolChoice) body.tool_choice = input.toolChoice
     if (instructions) body.instructions = instructions
     const response = await providerFetch(endpoint(input.profile.baseUrl, '/responses'), {
-      redirect: input.localOnly ? 'error' : undefined,
+      redirect: input.localOnly || input.rejectRedirects ? 'error' : undefined,
       method: 'POST', headers: authHeaders(input.profile), body: JSON.stringify(body), signal: input.signal,
     })
     if (!response.ok) return readError(response)
@@ -384,7 +393,7 @@ const openAICompatibleAdapter: ProviderAdapter = {
   async stream(input) {
     const body = openAIChatBody(input)
     const response = await providerFetch(endpoint(input.profile.baseUrl, '/chat/completions'), {
-      redirect: input.localOnly ? 'error' : undefined,
+      redirect: input.localOnly || input.rejectRedirects ? 'error' : undefined,
       method: 'POST', headers: authHeaders(input.profile), body: JSON.stringify(body), signal: input.signal,
     })
     if (!response.ok) return readError(response)
@@ -467,7 +476,12 @@ export function anthropicMessages(messages: Array<Record<string, unknown>>) {
       result.push({ role: 'assistant', content })
       continue
     }
-    result.push({ role: role === 'assistant' ? 'assistant' : 'user', content: String(message.content || '') })
+    const images = role === 'user' ? imageParts(message.userImages) : []
+    const text = String(message.content || '')
+    result.push({ role: role === 'assistant' ? 'assistant' : 'user', content: images.length ? [
+      { type: 'text', text },
+      ...images.map(image => ({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.data } })),
+    ] : text })
   }
   return { system, messages: result }
 }
@@ -487,7 +501,7 @@ const anthropicAdapter: ProviderAdapter = {
     if (input.tools.length > 0) body.tools = input.tools.map((tool) => ({ name: tool.function.name, description: tool.function.description, input_schema: tool.function.parameters }))
     if (input.toolChoice === 'none') body.tool_choice = { type: 'none' }
     const response = await providerFetch(endpoint(input.profile.baseUrl, '/messages'), {
-      redirect: input.localOnly ? 'error' : undefined,
+      redirect: input.localOnly || input.rejectRedirects ? 'error' : undefined,
       method: 'POST', headers: authHeaders(input.profile), body: JSON.stringify(body), signal: input.signal,
     })
     if (!response.ok) return readError(response)
@@ -597,6 +611,9 @@ export function googleContents(messages: Array<Record<string, unknown>>) {
       continue
     }
     parts.push({ text: String(message.content || '') })
+    if (role === 'user') {
+      for (const image of imageParts(message.userImages)) parts.push({ inlineData: image })
+    }
     contents.push({ role: role === 'assistant' ? 'model' : 'user', parts })
   }
   return { system, contents }
@@ -611,7 +628,7 @@ const googleAdapter: ProviderAdapter = {
     if (input.tools.length > 0) body.tools = [{ functionDeclarations: input.tools.map((tool) => ({ name: tool.function.name, description: tool.function.description, parameters: tool.function.parameters })) }]
     if (input.toolChoice === 'none') body.toolConfig = { functionCallingConfig: { mode: 'NONE' } }
     const url = endpoint(input.profile.baseUrl, `/models/${encodeURIComponent(input.profile.model)}:streamGenerateContent?alt=sse`)
-    const response = await providerFetch(url, { method: 'POST', headers: authHeaders(input.profile), body: JSON.stringify(body), signal: input.signal, redirect: input.localOnly ? 'error' : undefined })
+    const response = await providerFetch(url, { method: 'POST', headers: authHeaders(input.profile), body: JSON.stringify(body), signal: input.signal, redirect: input.localOnly || input.rejectRedirects ? 'error' : undefined })
     if (!response.ok) return readError(response)
     const result = emptyResult()
     for await (const item of sseEvents(response)) {

@@ -355,6 +355,18 @@ export async function dispatch(type: string, payload: any): Promise<{ result?: a
       case 'uninstallMessageAntiRevokeTriggers':
         result = await core.uninstallMessageAntiRevokeTriggers(payload.sessionIds)
         break
+      case 'applySoftBlock':
+        result = await core.applySoftBlock(payload)
+        break
+      case 'inspectSoftBlocks':
+        result = await core.inspectSoftBlocks(payload)
+        break
+      case 'readSoftBlockMessages':
+        result = await core.readSoftBlockMessages(payload)
+        break
+      case 'removeSoftBlock':
+        result = await core.removeSoftBlock(payload)
+        break
       case 'installSnsBlockDeleteTrigger':
         result = await core.installSnsBlockDeleteTrigger()
         break
